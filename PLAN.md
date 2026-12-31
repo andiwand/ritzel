@@ -1,0 +1,95 @@
+# Plan
+
+## Goal
+
+Everything one needs to set up one's own Di2, in a small app that works without an account and without the internet:
+battery and components, button functions, shift modes, multi-shift, shift speed, fine adjustment, backup and restore.
+
+Keep Shimano's app for recovery and all firmware updates. Firmware updates are out of scope for Ritzel.
+
+## Foundation
+
+- Android scaffolding, tests, CI and an empty start page
+- [Portable C++23 library](di2/) with [gear and battery decoders](spec/telemetry.md) tested on synthetic data
+- Keep protocol logic in C++. Each platform handles Bluetooth permissions, device choice, pairing and connections.
+  Kinora stays independent until the library has proved itself on the bike.
+
+## Steps
+
+Each step ends with something that works on the real bike. The next one begins only then.
+
+### 0. Look at the bike (current, by hand)
+
+- [Recorded from E-TUBE](spec/bike.md) – five components and the Customize overview
+- Confirm the RD-R7150 firmware after the update. Recheck the overview and privately save each setting's detail page
+- Disconnect E-TUBE, then [check the gears in Kinora](spec/bike.md#check-the-bike)
+
+**Done when** the model and firmware are recorded, screenshots are saved privately and the Kinora result is known,
+even if it failed to connect. Check that the bike shifts normally again.
+
+### 1. Connect and show what is there
+
+- Call the library from Kotlin through JNI. Use the same decoders for Android BLE and a simulated bike
+- Find the bike, connect, reconnect, and say plainly what is wrong when it doesn't work
+- Battery, gear, model and firmware, as far as the bike tells them freely
+- Test each screen with the simulator, including disconnects and missing data
+
+**Done when** the start page shows the real bike and its battery, reconnects after sleep and lets go on disconnect.
+
+### 2a. Can we read one setting?
+
+- With the bike stationary and the owner's passkey, read one button assignment and compare it with step 0
+- Keep setup separate from listening for gears. Never reconnect to setup automatically
+
+**Done when** the assignment matches and normal shifting returns after disconnect, loss of Bluetooth and app exit.
+**If it doesn't work:** Ritzel stays an app that shows battery and components, or ends here. Kinora loses nothing.
+
+### 2b. Read all settings and back them up
+
+- Compare every setting with step 0. Mark missing or unknown values and block changes
+- Save one readable local file with model, firmware and date. Leave out passkeys and serial numbers
+
+**Done when** two independent reads, saved and reopened, match the screenshots and each other for every setting.
+Compare model and firmware too. Ignore timestamps and live readings. No code to change settings until this works on the bike.
+
+### 3. Buttons
+
+- What each button does, first one button that is easy to notice and to put back
+- Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
+- If interrupted, read the actual value before doing anything else. Never retry a write automatically
+
+**Done when** a button was changed and restored, and Shimano's app shows the same.
+
+### 4. Shift modes
+
+- Synchronized and semi-synchronized shifting, with the points where the front changes
+- Multi-shift and shift speed
+
+### 5. Fine adjustment
+
+- The position of the rear derailleur in its small steps, with the value before always in view
+- Late, because a wrong value makes the bike shift badly
+
+## Risks
+
+| Risk | What we do |
+|---|---|
+| The settings can't be read | Step 2 finds out before much is built |
+| A wrong value | Backup first, one change at a time, read back, undo |
+| A new firmware changes something | Write only to a firmware that was tried; else only read |
+| Shimano's warranty or terms | Unknown. To be looked at before step 3 |
+| Another app holds the connection | Ask to disconnect it before trying again |
+| Setup can prevent shifting | [Disconnect explicitly](spec/bike.md#check-the-bike) and check normal operation before riding |
+
+## Open questions
+
+- Which settings matter most, to order steps 3 and 4
+- Does the name stay? `at.stefl.ritzel` can't change any more once the app is on Google Play
+- Only for oneself, or for others too? For others it needs more bikes to test on, and a look at the terms of Shimano
+
+## Other platforms, later
+
+- Apple – Swift and CoreBluetooth on iOS and macOS
+- Web – compile the library to WebAssembly, with a TypeScript wrapper reusable through npm
+- Start a static web app with a simulator and local backup viewer. Bundle all assets, keep files on the device and
+  run without a backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice
