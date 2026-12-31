@@ -18,7 +18,7 @@ specifies one unsigned byte from 0 to 100 percent. A missing reading is distinct
 **Source.** Kinora listens on Shimano service `000018ef-5348-494d-414e-4f5f424c4500`,
 characteristic `00002ac1-5348-494d-414e-4f5f424c4500`. Only the 17-byte layout is recognized.
 The [source observations](https://github.com/vanderkley/garmin-edge-di2/blob/main/docs/PROTOCOL.md)
-also report 3- and 6-byte packets. The session ignores those without replacing the gear.
+also report 3- and 6-byte packets. The session ignores those without changing the last reading or error.
 
 | Byte | Meaning | Evidence |
 |---|---|---|

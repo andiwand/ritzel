@@ -122,10 +122,15 @@ class Bike:
                         raise
             if readable and client is self._client:
                 try:
-                    receive(item, await client.read_gatt_char(item))
+                    value = await client.read_gatt_char(item)
                 except (BleakError, OSError):
                     if key == "gears" and not notify:
                         raise
+                else:
+                    # An earlier notification takes precedence over a delayed read.
+                    field = "rear" if key == "gears" else key
+                    if getattr(self.snapshot, field) is None:
+                        receive(item, value)
 
     async def _release(self, client, state):
         self._client = None

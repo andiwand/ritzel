@@ -22,7 +22,7 @@ class Session {
     }
 
     void apply(int event, const emscripten::val& input) {
-        std::array<std::uint8_t, 64> bytes{};
+        std::array<std::uint8_t, DI2_MAX_VALUE_SIZE> bytes{};
         const auto size = input["length"].as<unsigned int>();
         if (size > 0 && size <= bytes.size()) {
             auto view = emscripten::val(emscripten::typed_memory_view(size, bytes.data()));

@@ -33,6 +33,8 @@ enum di2_error {
     DI2_INVALID_VALUE = 3,
 };
 
+enum { DI2_MAX_VALUE_SIZE = 64 };
+
 // Zero gear numbers and empty strings mean unknown. Battery 0% is a valid measurement.
 typedef struct di2_state {
     int phase;
@@ -44,8 +46,8 @@ typedef struct di2_state {
     int unverified_front;
     int front_count;
     int simulated;
-    char model[65];
-    char firmware[65];
+    char model[DI2_MAX_VALUE_SIZE + 1];
+    char firmware[DI2_MAX_VALUE_SIZE + 1];
 } di2_state;
 
 // The input is borrowed for this call only. A bad packet preserves earlier valid readings.

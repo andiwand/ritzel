@@ -94,3 +94,14 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
                 await bike.connect(choice)
         choice._device.client.disconnect.assert_awaited_once()
         self.assertEqual(bike.snapshot.phase, "idle")
+
+    @patch.object(ble, "BleakClient", Client)
+    async def test_notification_wins_over_delayed_read(self):
+        async def read(client, item):
+            client.handlers[item.key](item, b"\x00")
+            return b"\x55"
+
+        async with ble.Bike() as bike:
+            with patch.object(Client, "read_gatt_char", read):
+                snapshot = await bike.connect(ble.Choice(None, SimpleNamespace()))
+            self.assertEqual(snapshot.battery, 0)

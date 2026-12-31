@@ -41,7 +41,11 @@ int main() {
     di2_apply(&state, DI2_BATTERY, &bad, 1);
     check(state.error == DI2_INVALID_VALUE && state.has_battery && !state.battery,
           "Keep last reading");
-    std::array<std::uint8_t, 64> model{};
+    for (const auto length : {3U, 6U}) {
+        di2_apply(&state, DI2_GEARS, gears.data(), length);
+        check(state.error == DI2_INVALID_VALUE, "Ignored packets preserve errors");
+    }
+    std::array<std::uint8_t, DI2_MAX_VALUE_SIZE> model{};
     model.fill('a');
     di2_apply(&state, DI2_MODEL, model.data(), model.size());
     check(std::string_view{state.model}.size() == 64 && state.firmware[0] == 0, "Bounded string");

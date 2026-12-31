@@ -55,6 +55,11 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
         state.phase = event == DI2_FAILED ? DI2_CONNECTION_FAILED : DI2_WRONG_DEVICE;
         return;
     }
+    // Non-gear notifications carry no reading and cannot clear a previous error.
+    if (state.phase == DI2_CONNECTED && event == DI2_GEARS &&
+        (bytes.size() == 3 || bytes.size() == 6)) {
+        return;
+    }
     state.error = DI2_OK;
     if (state.phase == DI2_CONNECTING) {
         if (event == DI2_READY) {
@@ -75,10 +80,6 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
         }
         break;
     case DI2_GEARS:
-        // The same characteristic also carries short non-gear notifications.
-        if (bytes.size() == 3 || bytes.size() == 6) {
-            break;
-        }
         if (const auto gears = di2::parse_gears(bytes)) {
             state.rear = gears->rear.number;
             state.rear_count = gears->rear.count;
@@ -128,7 +129,7 @@ void di2_apply(di2_state* state, int event, const unsigned char* data, unsigned 
     if (!state) {
         return;
     }
-    if ((!data && size != 0) || size > 64 || (event < DI2_BATTERY && size != 0)) {
+    if ((!data && size != 0) || size > DI2_MAX_VALUE_SIZE || (event < DI2_BATTERY && size != 0)) {
         state->error = DI2_INVALID_LENGTH;
         return;
     }
@@ -143,24 +144,24 @@ void di2_simulate(di2_state* state, int scenario) {
     if (scenario < DI2_DEMO_RIDE || scenario > DI2_DEMO_BAD_PACKET) {
         *state = {};
         state->error = DI2_INVALID_VALUE;
+    } else if (scenario == DI2_DEMO_DISCONNECTED) {
+        update(*state, DI2_DISCONNECT, {});
     } else if (scenario == DI2_DEMO_FAILURE || scenario == DI2_DEMO_WRONG_DEVICE) {
         update(*state, scenario == DI2_DEMO_FAILURE ? DI2_FAILED : DI2_UNSUPPORTED, {});
     } else {
         update(*state, DI2_READY, {});
-        if (scenario != DI2_DEMO_MISSING) {
-            constexpr std::uint8_t model[] = {'R', 'D', '-', 'R', '7', '1', '5', '0'};
-            constexpr std::uint8_t firmware[] = {'4', '.', '3', '.', '1'};
-            constexpr std::array<std::uint8_t, 17> gears{0, 0, 0, 1, 2, 7, 12};
-            const std::uint8_t battery = scenario == DI2_DEMO_LOW_BATTERY ? 12 : 86;
-            update(*state, DI2_MODEL, model);
-            update(*state, DI2_FIRMWARE, firmware);
-            update(*state, DI2_BATTERY, {&battery, 1});
-            update(*state, DI2_GEARS, gears);
-            if (scenario == DI2_DEMO_DISCONNECTED) {
-                update(*state, DI2_DISCONNECT, {});
-            } else if (scenario == DI2_DEMO_BAD_PACKET) {
-                update(*state, DI2_GEARS, {});
-            }
+    }
+    if (state->phase == DI2_CONNECTED && scenario != DI2_DEMO_MISSING) {
+        constexpr std::uint8_t model[] = {'R', 'D', '-', 'R', '7', '1', '5', '0'};
+        constexpr std::uint8_t firmware[] = {'4', '.', '3', '.', '1'};
+        constexpr std::array<std::uint8_t, 17> gears{0, 0, 0, 1, 2, 7, 12};
+        const std::uint8_t battery = scenario == DI2_DEMO_LOW_BATTERY ? 12 : 86;
+        update(*state, DI2_MODEL, model);
+        update(*state, DI2_FIRMWARE, firmware);
+        update(*state, DI2_BATTERY, {&battery, 1});
+        update(*state, DI2_GEARS, gears);
+        if (scenario == DI2_DEMO_BAD_PACKET) {
+            update(*state, DI2_GEARS, {});
         }
     }
     state->simulated = 1;

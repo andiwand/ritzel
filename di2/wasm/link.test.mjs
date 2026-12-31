@@ -225,3 +225,37 @@ test("discovery deadline releases the peripheral and ignores late services", asy
     assert.equal(link.state.snapshot.phase, "connectionFailed");
   } finally { globalThis.setTimeout = original; }
 });
+
+test("a delayed initial read cannot overwrite a notification", async t => {
+  const { device, items } = bike();
+  const link = install(t, async () => device);
+  const battery = items.get("battery");
+  battery.readValue = async () => {
+    battery.send([0]);
+    return view([80]);
+  };
+  assert.equal((await link.connect()).snapshot.battery, 0);
+});
+
+test("disconnect during discovery stops subsequent reads", async t => {
+  const { device, items, calls } = bike();
+  const link = install(t, async () => device);
+  items.get("battery").readValue = async () => {
+    device.gatt.disconnect();
+    return view([85]);
+  };
+  assert.equal((await link.connect()).status, "lost");
+  assert.equal(link.state.snapshot.battery, null);
+  assert.ok(!calls.includes("read model"));
+});
+
+test("an observer added during publication gets the current state once", async () => {
+  const link = api.simulator();
+  const updates = [];
+  link.observe(state => {
+    if (state.status === "connected") link.observe(next => updates.push(next.status));
+  });
+  await link.connect();
+  assert.deepEqual(updates, ["connected"]);
+  link.close();
+});

@@ -11,10 +11,10 @@ function observeState(initial) {
   return {
     get state() { return current; },
     publish(next) {
-      current = Object.freeze(next);
-      for (const listener of observers) {
+      current = next;
+      for (const listener of [...observers]) {
         if (current !== next) break; // an observer disconnected synchronously
-        listener(next);
+        if (observers.has(listener)) listener(next);
       }
       return current;
     },
@@ -80,7 +80,8 @@ function issueFor(error) {
 
 // Every attempt owns its listeners and timeout. A delayed result can never update a newer session.
 export function bluetooth(api, advertisedService) {
-  const feed = observeState(linkState("idle", emptySnapshot()));
+  const empty = emptySnapshot();
+  const feed = observeState(linkState("idle", empty));
   let selected = null;
   let active = null;
   let closed = false;
@@ -94,7 +95,7 @@ export function bluetooth(api, advertisedService) {
     const previous = active;
     active = null;
     if (forget) selected = null;
-    let snapshot = emptySnapshot();
+    let snapshot = empty;
     if (previous) {
       previous.cancel();
       clearTimeout(previous.timer);
@@ -207,7 +208,11 @@ export function bluetooth(api, advertisedService) {
         if (active !== attempt) return;
         if (item.properties.read) {
           try {
-            receive(key, await item.readValue());
+            const value = await item.readValue();
+            if (active !== attempt) return;
+            // A notification may already have supplied a newer reading.
+            const field = key === "gears" ? "rear" : key;
+            if (session.snapshot[field] === null) receive(key, value);
           } catch (error) {
             if (!stream) throw error;
           }
@@ -226,7 +231,10 @@ export function bluetooth(api, advertisedService) {
   async function connect() {
     if (closed) throw new Error("Link closed");
     if (active) return feed.state;
-    if (!selected) await scan();
+    if (!selected) {
+      const choice = await scan();
+      if (choice !== feed.state || choice.status !== "selected") return feed.state;
+    }
     if (!selected || closed || active) return feed.state;
     const attempt = start();
     attempt.device = selected;

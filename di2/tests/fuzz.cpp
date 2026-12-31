@@ -12,7 +12,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         di2_apply(&state, event, data, static_cast<unsigned int>(size));
         if (state.battery > 100 || state.rear > state.rear_count || state.rear_count > 14 ||
             state.unverified_front > state.front_count || state.front_count > 3 ||
-            state.model[64] != 0 || state.firmware[64] != 0) {
+            state.model[DI2_MAX_VALUE_SIZE] != 0 || state.firmware[DI2_MAX_VALUE_SIZE] != 0) {
             std::abort();
         }
     }

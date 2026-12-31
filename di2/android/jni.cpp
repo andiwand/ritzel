@@ -30,7 +30,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
         di2_simulate(&state, -event);
     } else {
         const auto size = value ? env->GetArrayLength(value) : 0;
-        std::array<std::uint8_t, 64> bytes{};
+        std::array<std::uint8_t, DI2_MAX_VALUE_SIZE> bytes{};
         if (size > 0 && size <= static_cast<jsize>(bytes.size())) {
             env->GetByteArrayRegion(value, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
             if (env->ExceptionCheck()) {
@@ -52,7 +52,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
     if (!constructor) {
         return nullptr;
     }
-    state.model[64] = state.firmware[64] = 0;
+    state.model[DI2_MAX_VALUE_SIZE] = state.firmware[DI2_MAX_VALUE_SIZE] = 0;
     const auto model = env->NewStringUTF(state.model);
     if (!model) {
         return nullptr;
