@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ritzel</string>
+    <string name="no_bike">No bike yet</string>
+    <string name="no_bike_hint">Ritzel can\'t connect to a bike yet. That comes with the next step of the plan.</string>
+</resources>

@@ -1,0 +1,26 @@
+.DS_Store
+.idea/
+.vscode/
+
+# Out-of-source CMake builds
+/build/
+/di2/build/
+
+# Android
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/*/build/
+/android/local.properties
+
+# Signing keys and credentials stay on this computer
+*.jks
+*.keystore
+*-service-account.json
+.env
+
+# Logs and settings of a real bike hold its serial numbers: never commit them
+/data/
+
+# Claude Code worktrees and local settings
+.claude/
