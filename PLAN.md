@@ -87,9 +87,14 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 - Does the name stay? `at.stefl.ritzel` can't change any more once the app is on Google Play
 - Only for oneself, or for others too? For others it needs more bikes to test on, and a look at the terms of Shimano
 
-## Other platforms, later
+## Bindings and other platforms
 
-- Apple – Swift and CoreBluetooth on iOS and macOS
-- Web – compile the library to WebAssembly, with a TypeScript wrapper reusable through npm
+Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging. Keep each binding
+beside the library and test it with the same sample readings. Apps own their Bluetooth connections.
+
+- Android first – Kotlin and JNI in a reusable Android library (AAR)
+- Apple later – Swift package with a small C interface to C++, CoreBluetooth on iOS and macOS
+- Web later – the C++ tests [run as WebAssembly](README.md#run-the-same-tests-as-webassembly) in Node.js.
+  Add a typed npm package for browsers and Node.js
 - Start a static web app with a simulator and local backup viewer. Bundle all assets, keep files on the device and
   run without a backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice
