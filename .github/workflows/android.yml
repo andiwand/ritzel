@@ -36,7 +36,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
-          sdkmanager "ndk;28.2.13676358"
+          if [[ ! -d "$ANDROID_HOME/ndk/28.2.13676358" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+          fi
 
       - name: Build, test, lint, and check the format
         run: ./gradlew build spotlessCheck

@@ -46,7 +46,11 @@ jobs:
       - run: cmake --build build/clang
       - run: ctest --test-dir build/clang --output-on-failure
       - run: clang-tidy-18 -p build/clang --warnings-as-errors='*' di2/src/*.cpp di2/tests/*_test.cpp
-      - run: cmake -S di2 -B build/fuzz -DDI2_FUZZ=ON -DBUILD_TESTING=OFF
+      # Ubuntu builds its libFuzzer archive against libstdc++. Only the fuzz
+      # executable needs that runtime in addition to the parser's libc++.
+      - run: >-
+          cmake -S di2 -B build/fuzz -DDI2_FUZZ=ON -DBUILD_TESTING=OFF
+          -DCMAKE_EXE_LINKER_FLAGS="-Wl,--no-as-needed,-lstdc++,--as-needed"
       - run: cmake --build build/fuzz
       - run: build/fuzz/fuzz -runs=20000 -max_len=128
 
