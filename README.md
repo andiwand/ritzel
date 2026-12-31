@@ -2,11 +2,11 @@
 
 # Ritzel
 
-**Set up the electronic shifting of your own bike.** Without an account, and without the internet.
+**Set up the electronic shifting of your own bike.** In the browser, without an account.
 
 [Website](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
-Ritzel is meant to become an open-source Android app for electronic shifting, starting with Shimano Di2:
+Ritzel is meant to become an open-source web app for electronic shifting, starting with Shimano Di2:
 
 - **Battery and components** and the firmware they run
 - **Buttons:** what each one does
@@ -18,9 +18,21 @@ Ritzel is meant to become an open-source Android app for electronic shifting, st
 
 ## Where it is
 
-**Nothing to use on a bike yet.** The Android app has an empty start page. The standalone [C++23 library](di2/) decodes
-[battery and gear readings](spec/telemetry.md) in tests with made-up data. Checks on a real bike are pending, and whether
+**Nothing to use on a bike yet.** The web app hasn't been started, and the Android app has an empty start page. The
+[C++23 library](di2/) decodes [battery and gear readings](spec/telemetry.md) in tests with made-up data. It comes with a
+simulated bike, and with packages for JavaScript, Kotlin and Swift. Checks on a real bike are pending, and whether
 the settings can be read at all is still to be found out. The [plan](PLAN.md) has the steps.
+
+## Where it will run
+
+| Where | State |
+|---|---|
+| Web app, in Chrome or Edge on Android, Windows and macOS | First. The aim is that it can do everything |
+| Android app | Perhaps later. An empty start page exists |
+| iOS app | Perhaps later. Browsers on the iPhone don't offer Web Bluetooth |
+
+Safari and Firefox [don't support Web Bluetooth](https://caniuse.com/web-bluetooth). Whether a browser can reach
+everything on the bike is still to be tried.
 
 ## Which bikes
 
@@ -34,7 +46,7 @@ the settings can be read at all is still to be found out. The [plan](PLAN.md) ha
 
 - **The bike must always shift.** A backup comes before any change. One change at a time, read back and shown
 - **Only your own bike,** with its passkey, and never while riding
-- **No account, no tracking.** The app has no internet permission
+- **No account, no tracking.** What is read from the bike stays on the device. The Android app has no internet permission
 - **No firmware updates.** Keep Shimano's app for those and for recovery
 
 ## Build and test the library
@@ -78,8 +90,8 @@ cd android
 
 | Path | What |
 |---|---|
-| [`di2/`](di2/) | The C++23 library: protocol and validation |
-| [`android/`](android/) | The app |
+| [`di2/`](di2/) | The C++23 library: protocol, validation and a simulated bike, with packages for JavaScript, Kotlin and Swift |
+| [`android/`](android/) | The Android app |
 | [`spec/`](spec/) | What is known of the bike, and where it comes from |
 | [`website/`](website/) | The website |
 

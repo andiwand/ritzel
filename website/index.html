@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ritzel: set up your own shifting</title>
-<meta name="description" content="An open-source Android app in the making, to set up the electronic shifting of your own bike, starting with Shimano Di2: buttons, shift modes and a backup of all of it. No account, no internet.">
+<meta name="description" content="An open-source web app in the making, to set up the electronic shifting of your own bike, starting with Shimano Di2: buttons, shift modes and a backup of all of it. No account, no tracking.">
 <meta name="theme-color" content="#ffc524">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:title" content="Ritzel: set up your own shifting">
-<meta property="og:description" content="An open-source Android app in the making, to set up the electronic shifting of your own bike, starting with Shimano Di2: buttons, shift modes and a backup of all of it. No account, no internet.">
+<meta property="og:description" content="An open-source web app in the making, to set up the electronic shifting of your own bike, starting with Shimano Di2: buttons, shift modes and a backup of all of it. No account, no tracking.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://andiwand.github.io/ritzel/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -19,10 +19,10 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hero">
 <nav class="top wrap"><a class="brand" href="./"><img src="icon.svg" width="36" height="36" alt="">Ritzel</a>
-<a class="opt" href="#settings">Settings</a><a class="opt" href="#bikes">Bikes</a><a href="#plan">Plan</a><a href="https://github.com/andiwand/ritzel">Source</a></nav>
+<a class="opt" href="#settings">Settings</a><a class="opt" href="#devices">Devices</a><a href="#plan">Plan</a><a class="opt" href="#bikes">Bikes</a><a href="https://github.com/andiwand/ritzel">Source</a></nav>
 <div class="say wrap">
 <h1>Set up the shifting of your own bike.</h1>
-<p>Ritzel is going to be a small Android app for electronic shifting, starting with Shimano Di2. No account, no internet.</p>
+<p>Ritzel is going to be a web app for electronic shifting, starting with Shimano Di2. Nothing to install, and no account.</p>
 <p class="state">It can't connect to a bike yet. You can follow along while it's being built.</p>
 <a class="go" href="#plan">See where it is</a>
 </div>
@@ -49,7 +49,7 @@
 <h2>One change at a time</h2>
 <p class="lead">A wrong setting can leave a bike that shifts badly, or not at all. So this is how every change will go, on a bike that stands still.</p>
 <ol class="steps">
-<li><svg viewBox="0 0 64 64" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M50.33,24.01A4.44,4.44 0 0 0 53.83,25.43L59.46,25.02Q61.87,24.84 62.14,26.50L62.36,27.92Q62.62,29.58 60.27,30.15L54.79,31.50A4.44,4.44 0 0 0 53.52,39.52L58.32,42.49Q60.38,43.77 59.61,45.26L58.96,46.54Q58.20,48.04 55.96,47.13L50.73,45.00A4.44,4.44 0 0 0 45.00,50.73L47.13,55.96Q48.04,58.20 46.54,58.96L45.26,59.61Q43.77,60.38 42.49,58.32L39.52,53.52A4.44,4.44 0 0 0 31.50,54.79L30.15,60.27Q29.58,62.62 27.92,62.36L26.50,62.14Q24.84,61.87 25.02,59.46L25.43,53.83A4.44,4.44 0 0 0 18.20,50.15L13.89,53.79Q12.04,55.35 10.85,54.16L9.84,53.15Q8.65,51.96 10.21,50.11L13.85,45.80A4.44,4.44 0 0 0 10.17,38.57L4.54,38.98Q2.13,39.16 1.86,37.50L1.64,36.08Q1.38,34.42 3.73,33.85L9.21,32.50A4.44,4.44 0 0 0 10.48,24.48L5.68,21.51Q3.62,20.23 4.39,18.74L5.04,17.46Q5.80,15.96 8.04,16.87L13.27,19.00A4.44,4.44 0 0 0 19.00,13.27L16.87,8.04Q15.96,5.80 17.46,5.04L18.74,4.39Q20.23,3.62 21.51,5.68L24.48,10.48A4.44,4.44 0 0 0 32.50,9.21L33.85,3.73Q34.42,1.38 36.08,1.64L37.50,1.86Q39.16,2.13 38.98,4.54L38.57,10.17A4.44,4.44 0 0 0 39.99,13.67L35.58,22.32A10.32,10.32 0 1 0 41.68,28.42Z"/><path class="body" stroke="var(--ink)" stroke-width="3" d="M42.13,14.76A4.44,4.44 0 0 0 45.80,13.85L50.11,10.21Q51.96,8.65 53.15,9.84L54.16,10.85Q55.35,12.04 53.79,13.89L50.15,18.20A4.44,4.44 0 0 0 49.24,21.87L40.59,26.28A10.32,10.32 0 0 0 37.72,23.41Z"/></svg><h3>Save</h3><p>Every setting goes into a backup on your phone first.</p></li>
+<li><svg viewBox="0 0 64 64" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M50.33,24.01A4.44,4.44 0 0 0 53.83,25.43L59.46,25.02Q61.87,24.84 62.14,26.50L62.36,27.92Q62.62,29.58 60.27,30.15L54.79,31.50A4.44,4.44 0 0 0 53.52,39.52L58.32,42.49Q60.38,43.77 59.61,45.26L58.96,46.54Q58.20,48.04 55.96,47.13L50.73,45.00A4.44,4.44 0 0 0 45.00,50.73L47.13,55.96Q48.04,58.20 46.54,58.96L45.26,59.61Q43.77,60.38 42.49,58.32L39.52,53.52A4.44,4.44 0 0 0 31.50,54.79L30.15,60.27Q29.58,62.62 27.92,62.36L26.50,62.14Q24.84,61.87 25.02,59.46L25.43,53.83A4.44,4.44 0 0 0 18.20,50.15L13.89,53.79Q12.04,55.35 10.85,54.16L9.84,53.15Q8.65,51.96 10.21,50.11L13.85,45.80A4.44,4.44 0 0 0 10.17,38.57L4.54,38.98Q2.13,39.16 1.86,37.50L1.64,36.08Q1.38,34.42 3.73,33.85L9.21,32.50A4.44,4.44 0 0 0 10.48,24.48L5.68,21.51Q3.62,20.23 4.39,18.74L5.04,17.46Q5.80,15.96 8.04,16.87L13.27,19.00A4.44,4.44 0 0 0 19.00,13.27L16.87,8.04Q15.96,5.80 17.46,5.04L18.74,4.39Q20.23,3.62 21.51,5.68L24.48,10.48A4.44,4.44 0 0 0 32.50,9.21L33.85,3.73Q34.42,1.38 36.08,1.64L37.50,1.86Q39.16,2.13 38.98,4.54L38.57,10.17A4.44,4.44 0 0 0 39.99,13.67L35.58,22.32A10.32,10.32 0 1 0 41.68,28.42Z"/><path class="body" stroke="var(--ink)" stroke-width="3" d="M42.13,14.76A4.44,4.44 0 0 0 45.80,13.85L50.11,10.21Q51.96,8.65 53.15,9.84L54.16,10.85Q55.35,12.04 53.79,13.89L50.15,18.20A4.44,4.44 0 0 0 49.24,21.87L40.59,26.28A10.32,10.32 0 0 0 37.72,23.41Z"/></svg><h3>Save</h3><p>Every setting goes into a backup on your device first.</p></li>
 <li><svg viewBox="0 0 64 64" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M50.33,24.01A4.44,4.44 0 0 0 53.83,25.43L59.46,25.02Q61.87,24.84 62.14,26.50L62.36,27.92Q62.62,29.58 60.27,30.15L54.79,31.50A4.44,4.44 0 0 0 53.52,39.52L58.32,42.49Q60.38,43.77 59.61,45.26L58.96,46.54Q58.20,48.04 55.96,47.13L50.73,45.00A4.44,4.44 0 0 0 45.00,50.73L47.13,55.96Q48.04,58.20 46.54,58.96L45.26,59.61Q43.77,60.38 42.49,58.32L39.52,53.52A4.44,4.44 0 0 0 31.50,54.79L30.15,60.27Q29.58,62.62 27.92,62.36L26.50,62.14Q24.84,61.87 25.02,59.46L25.43,53.83A4.44,4.44 0 0 0 18.20,50.15L13.89,53.79Q12.04,55.35 10.85,54.16L9.84,53.15Q8.65,51.96 10.21,50.11L13.85,45.80A4.44,4.44 0 0 0 10.17,38.57L4.54,38.98Q2.13,39.16 1.86,37.50L1.64,36.08Q1.38,34.42 3.73,33.85L9.21,32.50A4.44,4.44 0 0 0 10.48,24.48L5.68,21.51Q3.62,20.23 4.39,18.74L5.04,17.46Q5.80,15.96 8.04,16.87L13.27,19.00A4.44,4.44 0 0 0 19.00,13.27L16.87,8.04Q15.96,5.80 17.46,5.04L18.74,4.39Q20.23,3.62 21.51,5.68L24.48,10.48A4.44,4.44 0 0 0 32.50,9.21L33.85,3.73Q34.42,1.38 36.08,1.64L37.50,1.86Q39.16,2.13 38.98,4.54L38.57,10.17A4.44,4.44 0 0 0 39.99,13.67L35.58,22.32A10.32,10.32 0 1 0 41.68,28.42Z"/><path class="slice" d="M42.13,14.76A4.44,4.44 0 0 0 45.80,13.85L50.11,10.21Q51.96,8.65 53.15,9.84L54.16,10.85Q55.35,12.04 53.79,13.89L50.15,18.20A4.44,4.44 0 0 0 49.24,21.87L40.59,26.28A10.32,10.32 0 0 0 37.72,23.41Z" transform="translate(5 -5)"/></svg><h3>Change</h3><p>One setting is written, and only if Ritzel understands it.</p></li>
 <li><svg viewBox="0 0 64 64" aria-hidden="true"><path class="body" fill-rule="evenodd" d="M50.33,24.01A4.44,4.44 0 0 0 53.83,25.43L59.46,25.02Q61.87,24.84 62.14,26.50L62.36,27.92Q62.62,29.58 60.27,30.15L54.79,31.50A4.44,4.44 0 0 0 53.52,39.52L58.32,42.49Q60.38,43.77 59.61,45.26L58.96,46.54Q58.20,48.04 55.96,47.13L50.73,45.00A4.44,4.44 0 0 0 45.00,50.73L47.13,55.96Q48.04,58.20 46.54,58.96L45.26,59.61Q43.77,60.38 42.49,58.32L39.52,53.52A4.44,4.44 0 0 0 31.50,54.79L30.15,60.27Q29.58,62.62 27.92,62.36L26.50,62.14Q24.84,61.87 25.02,59.46L25.43,53.83A4.44,4.44 0 0 0 18.20,50.15L13.89,53.79Q12.04,55.35 10.85,54.16L9.84,53.15Q8.65,51.96 10.21,50.11L13.85,45.80A4.44,4.44 0 0 0 10.17,38.57L4.54,38.98Q2.13,39.16 1.86,37.50L1.64,36.08Q1.38,34.42 3.73,33.85L9.21,32.50A4.44,4.44 0 0 0 10.48,24.48L5.68,21.51Q3.62,20.23 4.39,18.74L5.04,17.46Q5.80,15.96 8.04,16.87L13.27,19.00A4.44,4.44 0 0 0 19.00,13.27L16.87,8.04Q15.96,5.80 17.46,5.04L18.74,4.39Q20.23,3.62 21.51,5.68L24.48,10.48A4.44,4.44 0 0 0 32.50,9.21L33.85,3.73Q34.42,1.38 36.08,1.64L37.50,1.86Q39.16,2.13 38.98,4.54L38.57,10.17A4.44,4.44 0 0 0 39.99,13.67L35.58,22.32A10.32,10.32 0 1 0 41.68,28.42Z"/><path class="slice" d="M42.13,14.76A4.44,4.44 0 0 0 45.80,13.85L50.11,10.21Q51.96,8.65 53.15,9.84L54.16,10.85Q55.35,12.04 53.79,13.89L50.15,18.20A4.44,4.44 0 0 0 49.24,21.87L40.59,26.28A10.32,10.32 0 0 0 37.72,23.41Z"/></svg><h3>Read back</h3><p>The bike is asked again, and you see both values.</p></li>
 <li><svg viewBox="0 0 64 64" aria-hidden="true"><path class="body" d="M27 13 10 28l17 15V33h12a9 9 0 0 1 0 18H22v9h17a18 18 0 0 0 0-36H27Z"/></svg><h3>Keep or undo</h3><p>The old value stays at hand until you're happy.</p></li>
@@ -69,14 +69,24 @@
 </dl>
 </div></section>
 
+<section class="band gold" id="devices"><div class="wrap two">
+<div><h2>Where it will run</h2>
+<p class="lead">In the browser first. The aim is that the web app can do everything. How much a browser is allowed to do with the bike still has to be tried.</p></div>
+<ul>
+<li><h3>First: the web app</h3><p>In Chrome or Edge on Android, Windows and Mac. They let a page use Bluetooth, once you choose the bike yourself.</p></li>
+<li><h3>Not with every browser</h3><p>Safari and Firefox don't offer Bluetooth to pages, and neither do the usual browsers on an iPhone.</p></li>
+<li><h3>Perhaps later: Android and iOS apps</h3><p>For what a browser can't do, and for the iPhone. Both would use the same library.</p></li>
+</ul>
+</div></section>
+
 <section class="band" id="plan"><div class="wrap two">
 <div><h2>Where it is</h2>
 <p class="lead">Each step has to work on a real bike before the next one begins. If the settings can't be read, Ritzel will only show battery and components, or end there.</p>
 <p class="lead"><a href="https://github.com/andiwand/ritzel/blob/main/PLAN.md">The whole plan</a></p></div>
 <ol class="plan">
-<li class="done"><h3>Foundation</h3><p>An empty app, and a library that decodes battery and gears. Tested on made-up data so far.</p></li>
+<li class="done"><h3>Foundation</h3><p>A library that decodes battery and gears, with a simulated bike. It runs in the browser too, and has only seen made-up data so far.</p></li>
 <li class="now"><h3>Look at the bike <b>Now</b></h3><p>Write down by hand what is on it and how it is set.</p></li>
-<li><h3>Connect</h3><p>Show the real bike and its battery.</p></li>
+<li><h3>Connect</h3><p>The web app shows the real bike and its battery.</p></li>
 <li><h3>Read and back up</h3><p>One setting first, then all of them.</p></li>
 <li><h3>Buttons</h3><p>The first change Ritzel makes, and takes back.</p></li>
 <li><h3>Shift modes</h3><p>With multi-shift and shift speed.</p></li>
@@ -99,24 +109,25 @@
 <ul>
 <li><h3>Only your own bike</h3><p>You choose it, and you need its passkey. Ritzel won't try to get around that.</p></li>
 <li><h3>Never while riding</h3><p>Settings are for a bike that stands still.</p></li>
-<li><h3>Nothing leaves your phone by itself</h3><p>The app doesn't have the internet permission. No account, no tracking.</p></li>
+<li><h3>Your settings stay with you</h3><p>The page comes from the internet, but what it reads from your bike stays on your device. No account, no tracking.</p></li>
 <li><h3>No firmware</h3><p>Keep Shimano's app for updates and for recovery.</p></li>
 </ul>
 </div></section>
 
 <section class="band" id="library"><div class="wrap two">
 <div><h2>A library you can use today</h2>
-<p class="lead">The protocol part is plain C++23, without Android, Bluetooth or other dependencies. It turns the bytes a bike sends into battery and gears, or says that it can't.</p>
-<p class="lead">What is known of those bytes is <a href="https://github.com/andiwand/ritzel/tree/main/spec">written down</a>, each marked as measured, taken from a source, or a guess.</p></div>
-<pre tabindex="0" aria-label="Example in C++"><code>#include &lt;di2/telemetry.hpp&gt;
-#include &lt;print&gt;
+<p class="lead">The protocol part is plain C++23 without dependencies, with <a href="https://github.com/andiwand/ritzel/tree/main/di2">packages for JavaScript, Kotlin and Swift</a>. It only reads, and comes with a simulated bike to try things on. You build it yourself, as it isn't published yet.</p>
+<p class="lead">What is known of the bytes a bike sends is <a href="https://github.com/andiwand/ritzel/tree/main/spec">written down</a>, each marked as measured, taken from a source, or a guess.</p></div>
+<pre tabindex="0" aria-label="Example in JavaScript"><code>import { createDi2 } from "@ritzel/di2";
 
-// The value of one gear notification
-if (const auto gears = di2::parse_gears(value)) {
-    std::println("{} of {}",
-                 gears-&gt;rear.number,
-                 gears-&gt;rear.count);
-}</code></pre>
+const di2 = await createDi2();
+const session = di2.session();
+
+// A simulated bike, no Bluetooth needed
+const bike = session.simulate("ride");
+console.log(bike.battery);     // 86
+console.log(bike.rear.number); // 7
+session.close();</code></pre>
 </div></section>
 </main>
 <footer class="graphite"><div class="wrap">

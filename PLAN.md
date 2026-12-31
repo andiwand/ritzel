@@ -2,8 +2,9 @@
 
 ## Goal
 
-Everything one needs to set up one's own Di2, in a small app that works without an account and without the internet:
+Everything one needs to set up one's own Di2, in a web app without an account or a backend:
 battery and components, button functions, shift modes, multi-shift, shift speed, fine adjustment, backup and restore.
+The web app comes first and should do all of it if browsers allow. Android and iOS apps may follow.
 
 Keep Shimano's app for recovery and all firmware updates. Firmware updates are out of scope for Ritzel.
 
@@ -31,7 +32,8 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 ### 1. Connect and show what is there
 
-- Connect Android BLE and the simulator to the app through the [Kotlin session](di2/README.md)
+- Start a static web app on the [WebAssembly session](di2/wasm/README.md), first with the simulator, then with Web Bluetooth
+- Find out what a browser may reach on the bike: services, pairing with the passkey, reconnecting
 - Find the bike, connect, reconnect, and say plainly what is wrong when it doesn't work
 - Battery, gear, model and firmware, as far as the bike tells them freely
 - Test each screen with the simulator, including disconnects and missing data
@@ -77,6 +79,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 | Risk | What we do |
 |---|---|
 | The settings can't be read | Step 2 finds out before much is built |
+| The browser can't reach something | Steps 1 and 2a find out. That part would need an Android or iOS app |
 | A wrong value | Backup first, one change at a time, read back, undo |
 | A new firmware changes something | Write only to a firmware that was tried; else only read |
 | Shimano's warranty or terms | Unknown. To be looked at before step 3 |
@@ -97,7 +100,9 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging. Keep each binding
 beside the library and test it with the same sample readings. Apps own their Bluetooth connections.
 
-- Android first. Verify readings on the RD-R7150 before reusing them in Kinora
-- Apple later – use CoreBluetooth on iOS and macOS with the Swift package
-- Start a static web app with a simulator and local backup viewer. Bundle all assets, keep files on the device and
-  run without a backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice
+- Web first, with a simulator and local backup viewer. Bundle all assets, keep files on the device and run without a
+  backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice.
+  That is Chrome and Edge on Android, Windows and macOS, [not Safari, Firefox or iOS](https://caniuse.com/web-bluetooth)
+- Android perhaps later, with the Kotlin package. The scaffold stays
+- iOS perhaps later, with CoreBluetooth and the Swift package. Common iPhone browsers have no Web Bluetooth
+- Verify readings on the RD-R7150 before reusing them in Kinora

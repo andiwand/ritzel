@@ -8,6 +8,8 @@ Ritzel sets up the electronic shifting of one's own bike, a Shimano Di2 with wir
 few times a year. Kinora (`~/code/kinora`) is its neighbour: it shows and records the gears while riding and only reads.
 Neither needs the other.
 
+The web app comes first and should do everything if browsers allow it. Android and iOS apps may follow.
+
 ## Rules
 
 - **The bike must always shift.** Nothing is written that isn't understood, and nothing without a backup of the value before.
@@ -16,7 +18,8 @@ Neither needs the other.
 - **Only one's own bike.** The user connects by choice and with the passkey of the bike. Ritzel never tries to get around it.
 - **Never while riding.** Changes are made on a standing bike, and the app says so.
 - **No firmware**, until the plan decides otherwise.
-- **No account, no internet, no telemetry.** The app has no internet permission.
+- **No account, no backend, no telemetry.** The web app loads from its own site, bundles all assets and sends nothing.
+  The Android app has no internet permission.
 - **Serial numbers and passkeys are private.** They stay out of logs one shares, and out of the repository. `/data/` is ignored
   for local captures.
 - **Say what is known.** Everything in `spec/` is marked as measured on a real bike, taken from a source, or a guess.
