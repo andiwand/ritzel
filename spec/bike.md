@@ -40,6 +40,10 @@ These are the values displayed on the Customize overview. The detailed settings 
 The overview does not identify the active mode, shift points, button assignments, multi-shift interval
 or limit, or derailleur adjustment values. The phone's status bar gives no reading of the bike battery.
 
+**Measured** on the connected Maintenance screen received on 2026-12-31. The front adjustment was `0`
+and the rear adjustment was `-2`. Both shifter indicators were green. The battery gauge displayed three
+green bars without a percentage. These observations do not establish the final firmware or a complete backup.
+
 ## Kinora
 
 No Kinora results have been recorded for this bike. Kinora's tests cover two chainrings, but which number
