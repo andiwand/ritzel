@@ -31,3 +31,8 @@
 /di2/android/.kotlin/
 /.build/
 /.swiftpm/
+
+# Python build and test outputs
+/di2/dist/
+**/__pycache__/
+*.egg-info/

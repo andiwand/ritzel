@@ -54,6 +54,30 @@ jobs:
       - run: cmake --build build/fuzz
       - run: build/fuzz/fuzz -runs=20000 -max_len=128
 
+  python:
+    name: Python wheel and optional Bluetooth adapter
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build from the source distribution
+        run: |
+          python3 -m venv build/py
+          build/py/bin/python -m pip install build
+          build/py/bin/python -m build --outdir build/python di2
+      - name: Verify the installed wheel offline, then test with Bleak and fake peripherals
+        run: |
+          build/py/bin/python -m pip install --no-deps build/python/*.whl
+          build/py/bin/python -m unittest discover -s di2/python/tests -p test_session.py
+          wheel=$(realpath build/python/*.whl)
+          build/py/bin/python -m pip install "ritzel-di2[ble] @ file://$wheel"
+          build/py/bin/python -m unittest discover -s di2/python/tests
+          stat -c '%n – %s bytes' build/python/*.whl >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ritzel-di2-python
+          path: build/python/*
+          if-no-files-found: error
+
   apple:
     name: Swift package on macOS and iOS
     runs-on: macos-15
