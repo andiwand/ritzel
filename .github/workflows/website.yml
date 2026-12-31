@@ -41,6 +41,8 @@ jobs:
           ctest --test-dir build/wasm --output-on-failure
       - name: Test the screens
         run: node --test website/app/views.test.mjs
+      - name: Test the site builder
+        run: python3 -m unittest discover -s website
       - name: Put the site together and check its links
         run: python3 website/build.py build/wasm/wasm/dist build/site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
