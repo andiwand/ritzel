@@ -1,7 +1,7 @@
 # Read-only Di2 library
 
 The [C++23 decoders](include/di2/telemetry.hpp) and [C session interface](include/di2/session.h) need no
-device, network or platform SDK. The Kotlin, Swift and JavaScript packages use the same session code.
+device, network or platform SDK. The Kotlin, Swift, Python and JavaScript packages use the same session code.
 The [protocol notes](../spec/telemetry.md) distinguish source material from guesses. No bike settings
 can be changed through this API.
 
@@ -12,13 +12,14 @@ can be changed through this API.
 | Android | Add `implementation(project(":di2"))` in the consuming module. Import `at.stefl.ritzel.di2.*` | `Session().simulate(Scenario.RIDE)` |
 | Swift | Add the repository root as a local Swift package and import `RitzelDi2` | `var s = Session()`, then `s.simulate(.ride)` and read `s.snapshot` |
 | Browser or Node | Install the [npm archive](wasm/README.md) or serve its unpacked files together | `const s = (await createDi2()).session()`, then `s.simulate("ride")`. Call `s.close()` when done |
+| Python | [Install](python/README.md) with `python -m pip install ./di2` | `from ritzel_di2 import Session`, then `Session().simulate()` |
 
 Scenarios use camel case in JavaScript and Swift, and uppercase with underscores in Kotlin.
 Always label a snapshot with `simulated == true` as a demo, even in a disconnected or error state.
 
 | Scenario | Expected display |
 |---|---|
-| `ride` | Connected, 86%, rear 7 of 12, model DEMO |
+| `ride` | Connected, 86%, rear 7 of 12, model RD-R7150, five components |
 | `lowBattery` | 12% |
 | `missing` | Connected, no readings |
 | `disconnected` | Idle, previous readings cleared |
@@ -26,7 +27,14 @@ Always label a snapshot with `simulated == true` as a demo, even in a disconnect
 | `wrongDevice` | Unsupported peripheral |
 | `badPacket` | Invalid length, last good gear retained |
 
+The [demo profile](../spec/telemetry.md#simulator) is available as `demoProfile` in JavaScript,
+`demo_profile` in Python, and JSON in Kotlin (`demoProfileJson`) and Swift (`demoProfileJSON`).
+Only populated demos include it. Its example settings must never be treated as a backup.
+
 ## Transport contract
+
+The [web adapter and simulator](wasm/README.md) and [optional Bleak adapter](python/README.md) implement
+read-only connections outside the core. See [the protocol review](../spec/access.md) for what remains unknown.
 
 The session processes events synchronously. These functions never open Bluetooth or retry a connection.
 Give each connection attempt a separate instance. Call from one serial queue and ignore callbacks for old attempts.
