@@ -31,3 +31,16 @@ Unknown front values such as `FF FF` leave the rear intact.
 
 **Guess.** Even plausible front values are exposed as `unverified_front`. Compare both chainrings on the
 stationary bike before assigning small or large to either number. No other bytes are interpreted.
+
+## Optional component information
+
+**Source.** The Bluetooth SIG [assigned numbers](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html)
+define the Device Information service `180A`, Model Number String `2A24` and Firmware Revision String `2A26`.
+**Guess.** The RD-R7150 may expose these standard characteristics. No observation on this bike yet.
+The [session API](../di2/include/di2/session.h) accepts 1–64 printable ASCII bytes as a conservative local
+limit. Missing values stay unknown. Neither value establishes a component inventory or permits changes.
+
+## Simulator
+
+**Source.** Synthetic examples in `di2/src/session.cpp`. The identifiers `DEMO` and `0.0`, battery levels,
+gear positions and failures are invented. The same parsers handle real and simulated characteristic values.

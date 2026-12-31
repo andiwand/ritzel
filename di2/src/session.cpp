@@ -1,0 +1,159 @@
+#include <di2/session.h>
+#include <di2/telemetry.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <span>
+
+namespace {
+
+struct Reading {
+    di2_event event;
+    const char* service;
+    const char* characteristic;
+};
+
+constexpr Reading readings[] = {
+    {DI2_GEARS, "000018ef-5348-494d-414e-4f5f424c4500", "00002ac1-5348-494d-414e-4f5f424c4500"},
+    {DI2_BATTERY, "0000180f-0000-1000-8000-00805f9b34fb", "00002a19-0000-1000-8000-00805f9b34fb"},
+    {DI2_MODEL, "0000180a-0000-1000-8000-00805f9b34fb", "00002a24-0000-1000-8000-00805f9b34fb"},
+    {DI2_FIRMWARE, "0000180a-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb"},
+};
+
+int error(di2::ParseError reason) {
+    return reason == di2::ParseError::invalid_length ? DI2_INVALID_LENGTH : DI2_INVALID_VALUE;
+}
+
+// Accept only short printable identifiers. Never request the serial-number characteristic.
+int identifier(std::span<const std::uint8_t> bytes, std::span<char> output) {
+    if (bytes.empty() || bytes.size() >= output.size()) {
+        return DI2_INVALID_LENGTH;
+    }
+    for (const auto byte : bytes) {
+        if (byte < 32 || byte > 126) {
+            return DI2_INVALID_VALUE;
+        }
+    }
+    std::ranges::fill(output, '\0');
+    std::ranges::copy(bytes, output.begin());
+    return DI2_OK;
+}
+
+void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
+    if (event == DI2_CONNECT || event == DI2_DISCONNECT) {
+        state = {};
+        state.phase = event == DI2_CONNECT ? DI2_CONNECTING : DI2_IDLE;
+        return;
+    }
+    if (state.simulated || (state.phase != DI2_CONNECTING && state.phase != DI2_CONNECTED)) {
+        state.error = DI2_OUT_OF_ORDER;
+        return;
+    }
+    if (event == DI2_FAILED || event == DI2_UNSUPPORTED) {
+        state = {};
+        state.phase = event == DI2_FAILED ? DI2_CONNECTION_FAILED : DI2_WRONG_DEVICE;
+        return;
+    }
+    state.error = DI2_OK;
+    if (state.phase == DI2_CONNECTING) {
+        if (event == DI2_READY) {
+            state.phase = DI2_CONNECTED;
+        } else {
+            state.error = DI2_OUT_OF_ORDER;
+        }
+        return;
+    }
+
+    switch (event) {
+    case DI2_BATTERY:
+        if (const auto battery = di2::parse_battery(bytes)) {
+            state.battery = *battery;
+            state.has_battery = 1;
+        } else {
+            state.error = error(battery.error());
+        }
+        break;
+    case DI2_GEARS:
+        if (const auto gears = di2::parse_gears(bytes)) {
+            state.rear = gears->rear.number;
+            state.rear_count = gears->rear.count;
+            const auto front = gears->unverified_front.value_or(di2::GearPosition{});
+            state.unverified_front = front.number;
+            state.front_count = front.count;
+        } else {
+            state.error = error(gears.error());
+        }
+        break;
+    case DI2_MODEL:
+        state.error = identifier(bytes, state.model);
+        break;
+    case DI2_FIRMWARE:
+        state.error = identifier(bytes, state.firmware);
+        break;
+    default:
+        state.error = DI2_OUT_OF_ORDER;
+    }
+}
+
+} // namespace
+
+const char* di2_service(int event) {
+    for (const auto& reading : readings) {
+        if (reading.event == event) {
+            return reading.service;
+        }
+    }
+    return "";
+}
+
+const char* di2_characteristic(int event) {
+    for (const auto& reading : readings) {
+        if (reading.event == event) {
+            return reading.characteristic;
+        }
+    }
+    return "";
+}
+
+void di2_apply(di2_state* state, int event, const unsigned char* data, unsigned int size) {
+    if (!state) {
+        return;
+    }
+    if ((!data && size != 0) || size > 64 || (event < DI2_BATTERY && size != 0)) {
+        state->error = DI2_INVALID_LENGTH;
+        return;
+    }
+    update(*state, event, {data, size});
+}
+
+void di2_simulate(di2_state* state, int scenario) {
+    if (!state) {
+        return;
+    }
+    update(*state, DI2_CONNECT, {});
+    if (scenario < DI2_DEMO_RIDE || scenario > DI2_DEMO_BAD_PACKET) {
+        *state = {};
+        state->error = DI2_INVALID_VALUE;
+    } else if (scenario == DI2_DEMO_FAILURE || scenario == DI2_DEMO_WRONG_DEVICE) {
+        update(*state, scenario == DI2_DEMO_FAILURE ? DI2_FAILED : DI2_UNSUPPORTED, {});
+    } else {
+        update(*state, DI2_READY, {});
+        if (scenario != DI2_DEMO_MISSING) {
+            constexpr std::uint8_t model[] = {'D', 'E', 'M', 'O'};
+            constexpr std::uint8_t firmware[] = {'0', '.', '0'};
+            constexpr std::array<std::uint8_t, 17> gears{0, 0, 0, 1, 2, 7, 12};
+            const std::uint8_t battery = scenario == DI2_DEMO_LOW_BATTERY ? 12 : 86;
+            update(*state, DI2_MODEL, model);
+            update(*state, DI2_FIRMWARE, firmware);
+            update(*state, DI2_BATTERY, {&battery, 1});
+            update(*state, DI2_GEARS, gears);
+            if (scenario == DI2_DEMO_DISCONNECTED) {
+                update(*state, DI2_DISCONNECT, {});
+            } else if (scenario == DI2_DEMO_BAD_PACKET) {
+                update(*state, DI2_GEARS, {});
+            }
+        }
+    }
+    state->simulated = 1;
+}

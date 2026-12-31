@@ -1,0 +1,20 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <di2/session.h>
+#include <initializer_list>
+
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    di2_state state{};
+    di2_apply(&state, DI2_CONNECT, nullptr, 0);
+    di2_apply(&state, DI2_READY, nullptr, 0);
+    for (const int event : {DI2_GEARS, DI2_BATTERY, DI2_MODEL, DI2_FIRMWARE}) {
+        di2_apply(&state, event, data, static_cast<unsigned int>(size));
+        if (state.battery > 100 || state.rear > state.rear_count || state.rear_count > 14 ||
+            state.unverified_front > state.front_count || state.front_count > 3 ||
+            state.model[64] != 0 || state.firmware[64] != 0) {
+            std::abort();
+        }
+    }
+    return 0;
+}
