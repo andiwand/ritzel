@@ -31,11 +31,17 @@ test("missing readings are not zero", () => {
   assert.match(app(real({ battery: 0 })), /0%<\/strong>/);
 });
 
-test("the front chainring stays open until it is known", () => {
-  const html = picture({ rear: { number: 1, count: 12 } });
-  assert.equal(html.match(/class="on"/g).length, 1);
-  assert.equal(picture().match(/class="on"/g), null);
-  assert.equal(picture({ rear: { number: 11, count: 11 } }).match(/<rect/g).length, 13);
+test("the chain lies on the gear in use, for any cassette", () => {
+  const cogs = html => html.match(/class="(cog|cog b|on)"/g);
+  for (const count of [1, 11, 12, 13]) {
+    for (const number of [1, count]) {
+      const html = picture({ rear: { number, count } });
+      assert.equal(cogs(html).length, count);
+      assert.equal(cogs(html).indexOf('class="on"'), number - 1);
+      assert.doesNotMatch(html, /NaN|Infinity/);
+    }
+  }
+  assert.ok(!cogs(picture()).includes('class="on"'));
 });
 
 test("without Bluetooth only the demo is offered", () => {

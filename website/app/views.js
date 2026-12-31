@@ -25,10 +25,10 @@ const functions = { frontUp: "Front up", frontDown: "Front down", rearUp: "Rear 
 
 // Every setting: its name, the choices, and where the demo profile keeps it.
 export const settings = {
-  leftX: { name: "Left, upper button", choices: functions, at: p => p.examples.buttons.leftX },
-  leftY: { name: "Left, lower button", choices: functions, at: p => p.examples.buttons.leftY },
-  rightX: { name: "Right, upper button", choices: functions, at: p => p.examples.buttons.rightX },
-  rightY: { name: "Right, lower button", choices: functions, at: p => p.examples.buttons.rightY },
+  leftX: { name: "Left, ribbed button", choices: functions, at: p => p.examples.buttons.leftX },
+  leftY: { name: "Left, smooth button", choices: functions, at: p => p.examples.buttons.leftY },
+  rightX: { name: "Right, ribbed button", choices: functions, at: p => p.examples.buttons.rightX },
+  rightY: { name: "Right, smooth button", choices: functions, at: p => p.examples.buttons.rightY },
   mode: {
     name: "Shift mode", at: p => p.examples.activeMode,
     choices: { manual: "Manual", semiSynchronized: "Semi-synchronized", synchronized: "Synchronized" },
@@ -79,18 +79,17 @@ const field = s => {
 <span class="mini">${gear ? `Gear ${gear.number}` : ""}${battery === null ? "" : `<i>${battery}%</i>`}</span></header>
 ${picture({ rear: gear })}
 <div class="gear"><p aria-live="polite">${gear ? `<strong>${gear.number}</strong><span>of ${gear.count}<br>at the rear</span>` : s.link.status === "connected" ? "<span>Shift once to<br>see the gear</span>" : ""}</p>
-${s.demo && gear ? `<div class="pair">${act("easier", "Easier", "", gear.number === 1 ? "disabled" : "")}${act("harder", "Harder", "", gear.number === gear.count ? "disabled" : "")}</div>` : ""}</div>
+${s.demo && gear ? `<div class="pair">${act("easier", icon("back"), "", `aria-label="Easier gear" title="Easier" ${gear.number === 1 ? "disabled" : ""}`)}${act("harder", icon("next"), "", `aria-label="Harder gear" title="Harder" ${gear.number === gear.count ? "disabled" : ""}`)}</div>` : ""}
+${s.link.status === "connected" ? `<div class="charge ${battery !== null && battery <= 20 ? "low" : ""}"><strong>${battery === null ? "–" : `${battery}%`}</strong><i><b style="width:${battery ?? 0}%"></b></i><span>Battery</span></div>` : ""}</div>
 </section>`;
 };
 
-const level = b => (b === null ? "The bike hasn't told its battery level." : b <= 20 ? "Charge it before you ride." : b <= 40 ? "Enough for now. Charge it soon." : "Plenty in the battery.");
+const level = b => (b === null ? "The bike hasn't told its battery level." : b <= 20 ? "Charge before you ride." : b <= 40 ? "Enough for now." : "Plenty in the battery.");
 
 function bike(s) {
   const { battery, model, firmware } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
   return `<h2 tabindex="-1">${level(battery)}</h2>
-<div class="card charge ${battery !== null && battery <= 20 ? "low" : ""}"><span>Battery</span><strong>${battery === null ? "–" : `${battery}%`}</strong><i><b style="width:${battery ?? 0}%"></b></i></div>
-<h3>On the bike</h3>
 <ul class="card list">${parts.map(p => `<li><span>${roles[p.role]}<small>${p.model ? esc(p.model) : "Model not told"}</small></span><span>${p.firmware ? esc(p.firmware) : "–"}</span></li>`).join("")}</ul>
 ${s.demo ? "" : "<p class=\"fine\">The other components come once Ritzel can read them.</p>"}
 <div class="acts">${act("disconnect", s.demo ? "Leave the demo" : "Disconnect")}</div>
@@ -106,11 +105,19 @@ ${profile(s) ? "" : "<p class=\"text\">Ritzel can't read the settings of a real 
 const choice = (s, key) => `<fieldset class="card pick"><legend>${settings[key].name}</legend><div>${Object.entries(settings[key].choices).map(([value, label]) =>
   act("set", label, String(valueOf(s, key)) === value ? "on" : "", `data-key="${key}" data-value="${value}" aria-pressed="${String(valueOf(s, key)) === value}"`)).join("")}</div></fieldset>`;
 
-// One shifter from the side: hood, lever, and the two buttons behind it.
-const shifter = (s, side) => `<div class="card shifter"><svg viewBox="8 8 150 148" aria-hidden="true"><g ${side === "left" ? "" : "transform=\"matrix(-1 0 0 1 160 0)\""}>
-<path class="bar" d="M152 50H96C44 50 40 140 96 140H140"/><path class="hood" d="M92 48C70 48 56 42 46 28"/><path class="lever" d="M40 40C22 72 20 106 32 134"/>
-<rect class="b1" x="42" y="66" width="22" height="19" rx="7"/><rect class="b2" x="38" y="90" width="21" height="25" rx="7"/></g></svg>
-${["X", "Y"].map((b, i) => { const key = side + b; return `<label><span>${i ? "Lower" : "Upper"} button</span><select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${Object.entries(functions).map(([v, n]) => `<option value="${v}" ${valueOf(s, key) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}</div>`;
+// One shifter from the side, as it sits on the bar: the ribbed button right behind the brake lever and the
+// smooth one behind that. Drawn for the right hand and mirrored for the left.
+const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? "Left" : "Right"}</h3><svg viewBox="26 20 118 140" aria-hidden="true"><g${side === "left" ? " transform=\"matrix(-1 0 0 1 170 0)\"" : ""}>
+<path class="tape" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/><path class="turns" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/>
+<path class="lever" d="M112 76L125 72C126.5 88 125 98 121 112C117 128 114 138 116 150C117 156 113 157 110 153L106 147C110 140 112 128 114 116C117 102 116 90 112 76Z"/>
+<path class="glint" d="M121 80C122 94 119 108 115 122"/>
+<path class="smooth" d="M110.5 98L106.5 105L96 114C94.5 116 94.5 121 97 127L105.5 144.5C106.3 146 107.2 145.5 107.8 144L108.6 141C105 135 104.5 124 105.8 113Z"/>
+<path class="ribbed" d="M113 95C116 96 117.5 99 117 103C116 116 113 130 110 139C109 141.5 107.5 141 106.8 138.5C105 130 105.5 117 108 106C109 101 110.5 97 113 95Z"/>
+<path class="ribs" d="M109 109L115.5 104M108 115L115 109.5M107.5 121L114 115.5M107.3 127L113 121.5M107.5 133L111.7 128"/>
+<path class="hood" d="M37 58L62 58C79 57 88 53 94 47C101 40 102 31 109 27.5C115 24 124 26 133 31C139 34.5 140 39 137.5 45L126 73C121 76 117 79 112 78L103 82.5C95 86 84 84 79 88C75 91 75.5 94 75 98C66 97 60 93 55 88C48 82 41 75 38.5 69C37 65 36 61 37 58Z"/>
+<path class="front" d="M137.5 45L126 73C123 75 121 70 115 64.5C119 54 122 46 128 43.5C131 42.5 135 43 137.5 45Z"/>
+<path class="crease" d="M62 62C80 62 91 56 98 48M101 79L113 64.5C119 66 122 70 124 74"/><circle class="pivot" cx="115" cy="71.5" r="3"/></g></svg>
+${["X", "Y"].map((b, i) => { const key = side + b; return `<label><span class="${i ? "key" : "key gold"}">${i ? "Smooth" : "Ribbed"}</span><select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${Object.entries(functions).map(([v, n]) => `<option value="${v}" ${valueOf(s, key) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}</div>`;
 
 const scale = (s, key) => {
   const value = valueOf(s, key);

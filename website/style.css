@@ -13,6 +13,7 @@ body{margin:0;overflow-x:clip}
 .site li p,.site dd{margin:4px 0 0;color:var(--soft)}
 .hero{background:var(--gold);color:#1d2023;color-scheme:light;overflow:hidden}
 .top{display:flex;align-items:center;gap:26px;padding-block:18px}
+.top .brand{margin-right:auto}
 .top a:not(.brand){padding-block:10px;font-size:16px;font-weight:550;text-decoration:none}.top a:hover{text-decoration:underline}
 .first{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:40px;min-height:min(640px,calc(100svh - 72px));padding-block:20px 56px}
 .first .drive{max-height:560px;height:52cqw}
