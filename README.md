@@ -2,54 +2,28 @@
 
 # Ritzel
 
-**Set up the electronic shifting of your own bike.** In the browser, without an account.
+**Explore Shimano Di2 shifting in your browser.** No account, backend or tracking.
 
-[Website](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
+[Open Ritzel](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
-Ritzel is meant to become an open-source web app for electronic shifting, starting with Shimano Di2:
+Try the **demo bike** to change button assignments, shift modes, multi-shift and derailleur adjustment.
+Changes stay in memory until you leave the demo. Install the web app to use it offline.
 
-- **Battery and components** and the firmware they run
-- **Buttons:** what each one does
-- **Shift modes:** synchronized, semi-synchronized, multi-shift and shift speed
-- **Fine adjustment** of the rear derailleur
-- **Backup and restore** of every setting, in one readable file
+**Real bikes are read-only.** Ritzel requests rear gear, battery level, model and firmware over Web Bluetooth.
+So far we've tested with simulated devices only. The first [bike to check](spec/bike.md) is a Shimano 105 Di2
+2×12 with wireless shifters and an RD-R7150 rear derailleur. Other models are untested.
 
-*Ritzel* is German for a cog. The name is provisional.
+## Connect a bike
 
-## Where it is
+Use Chrome or Edge on Android, Windows or macOS. [Browsers without Web Bluetooth](https://caniuse.com/web-bluetooth)
+can run the demo. The Android app currently has only a start screen and no internet permission.
 
-**Young, and not tried on a real bike yet.** The [web app](https://andiwand.github.io/ritzel/) connects over Web Bluetooth
-and shows gear, battery, model and firmware. A demo bike shows every screen, settings included. The app can be installed
-and works offline. It can't read or change the settings of a real bike. The Android app has an empty start page. The
-[C++23 library](di2/) decodes [battery and gear readings](spec/telemetry.md) in tests with made-up data. It comes with a
-simulated bike, and with packages for JavaScript, Kotlin, Swift and Python. Checks on a real bike are pending, and whether
-the settings can be read at all is still to be found out. The [plan](PLAN.md) has the steps.
+1. With your bike stationary, disconnect E-TUBE.
+2. Select **Connect your bike** and choose your own bike in the browser. Readings stay on your device.
+3. Disconnect and check that the bike shifts normally before riding.
 
-## Where it will run
-
-| Where | State |
-|---|---|
-| Web app, in Chrome or Edge on Android, Windows and macOS | First. The aim is that it can do everything |
-| Android app | Perhaps later. An empty start page exists |
-| iOS app | Perhaps later. Browsers on the iPhone don't offer Web Bluetooth |
-
-Safari and Firefox [don't support Web Bluetooth](https://caniuse.com/web-bluetooth). Whether a browser can reach
-everything on the bike is still to be tried.
-
-## Which bikes
-
-| Bike | State |
-|---|---|
-| Shimano 105 Di2 2×12, wireless shifters, RD-R7150 | The first, and the [bike Ritzel is built on](spec/bike.md) |
-| Other Shimano Di2 with wireless shifters | May work alike. Untried |
-| Other makes | Undecided |
-
-## What it holds to
-
-- **The bike must always shift.** A backup comes before any change. One change at a time, read back and shown
-- **Only your own bike,** with its passkey, and never while riding
-- **No account, no tracking.** What is read from the bike stays on the device. The Android app has no internet permission
-- **No firmware updates.** Keep Shimano's app for those and for recovery
+Ritzel can't read, back up or change real settings yet. Any future changes will require the owner's passkey,
+a verified backup and a readback after each change. Keep Shimano's app for firmware updates and recovery.
 
 ## Build and test the library
 
@@ -91,18 +65,19 @@ The simulator works offline. Install `'./di2[ble]'` for the [optional Bluetooth 
 
 ## Build the web app
 
-The website and the app are one page, in plain HTML, CSS and JavaScript. Link the library without `eval`, which the page
-forbids, then put both together:
+The site bundles the app, font and library for offline use. The page forbids `eval`, so disable dynamic execution
+when linking WebAssembly. Use a dedicated output directory.
 
 ```sh
 emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON -DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0
 cmake --build build/wasm
 node --test website/app/views.test.mjs
+python3 -m unittest discover -s website
 python3 website/build.py build/wasm/wasm/dist build/site/ritzel
-python3 -m http.server -d build/site
+python3 -m http.server --bind 127.0.0.1 -d build/site
 ```
 
-Open <http://localhost:8000/ritzel/>. The [design](design/ritzel.html) is drawn from the same screens: `node design/build.mjs`.
+Open <http://127.0.0.1:8000/ritzel/>. After changing a screen, regenerate the [design](design/ritzel.html) with `node design/build.mjs`.
 
 ## Build the Android app
 
@@ -111,7 +86,7 @@ The build produces a separate Di2 Android library. The app does not yet use it.
 
 ```sh
 cd android
-./gradlew build
+./gradlew build spotlessCheck
 ```
 
 ## Layout

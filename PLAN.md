@@ -2,21 +2,16 @@
 
 ## Goal
 
-Everything one needs to set up one's own Di2, in a web app without an account or a backend:
-battery and components, button functions, shift modes, multi-shift, shift speed, fine adjustment, backup and restore.
-The web app comes first and should do all of it if browsers allow. Android and iOS apps may follow.
-
-Keep Shimano's app for recovery and all firmware updates. Firmware updates are out of scope for Ritzel.
+Set up your own Di2 in a browser. Keep settings, readings and backups on the device.
+Use Shimano's app for firmware updates and recovery.
 
 ## Foundation
 
-- Android scaffolding, tests, CI and an empty start page
-- [C++23 library and simulator](di2/) with [read-only decoders](spec/telemetry.md) tested on synthetic data
-- Local packages for Kotlin/JNI, Swift, TypeScript/WebAssembly and [Python](di2/python/README.md)
-- Five-component demo and read-only [browser and Python adapters](spec/access.md), tested with simulated devices
-- [Website and installable web app](website/) in one, after the [design](design/ritzel.html). Settings only on the demo bike
-- Keep protocol logic in C++. Each platform handles Bluetooth permissions, device choice, pairing and connections.
-  Kinora stays independent until the library has proved itself on the bike.
+- [Installable web app](website/) and [design](design/ritzel.html). Settings work only on the demo bike.
+- [C++23 library](di2/) with [read-only decoders](spec/telemetry.md), a five-component simulator
+  and packages for JavaScript, Kotlin, Swift and Python.
+- [Web Bluetooth and Bleak adapters](spec/access.md) tested with simulated devices.
+- Android scaffold. Native apps may follow if browser access is limited.
 
 ## Steps
 
@@ -33,9 +28,8 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 ### 1. Connect and show what is there
 
-- Try the web app on the real bike. So far it has only met the simulator and a fake Bluetooth device
 - Check [browser access](spec/access.md) on the bike, including discovery, pairing and reconnecting
-- Find the bike, connect, reconnect, and say plainly what is wrong when it doesn't work
+- Explain connection failures and how to recover, including when another app holds the connection
 - Battery, gear, model and firmware, as far as the bike tells them freely
 - Test each screen with the simulator, including disconnects and missing data
 
@@ -47,7 +41,7 @@ even if it failed to connect. Check that the bike shifts normally again.
 - Keep setup separate from listening for gears. Never reconnect to setup automatically
 
 **Done when** the assignment matches and normal shifting returns after disconnect, loss of Bluetooth and app exit.
-**If it doesn't work:** Ritzel stays an app that shows battery and components, or ends here. Kinora loses nothing.
+If this fails, keep Ritzel read-only or stop development. Kinora stays independent.
 
 ### 2b. Read all settings and back them up
 
@@ -59,7 +53,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ### 3. Buttons
 
-- What each button does, first one button that is easy to notice and to put back
+- Start with one button assignment that is easy to verify and restore
 - Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
 - If interrupted, read the actual value before doing anything else. Never retry a write automatically
 
@@ -72,38 +66,20 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ### 5. Fine adjustment
 
-- The position of the rear derailleur in its small steps, with the value before always in view
-- Late, because a wrong value makes the bike shift badly
+- Adjust the rear derailleur one step at a time. Keep the original value visible.
 
-## Risks
+## Before supporting changes
 
-| Risk | What we do |
-|---|---|
-| The settings can't be read | Step 2 finds out before much is built |
-| The browser can't reach something | Steps 1 and 2a find out. That part would need an Android or iOS app |
-| A wrong value | Backup first, one change at a time, read back, undo |
-| A new firmware changes something | Write only to a firmware that was tried; else only read |
-| Shimano's warranty or terms | Unknown. To be looked at before step 3 |
-| Another app holds the connection | Ask to disconnect it before trying again |
-| Setup can prevent shifting | [Disconnect explicitly](spec/bike.md#check-the-bike) and check normal operation before riding |
+- Check Shimano's terms and warranty before step 3.
+- Restrict changes to tested models and firmware. Other combinations stay read-only.
+- Decide who will use Ritzel and which settings matter most. Confirm the name and Android package
+  before publishing on Google Play.
+- Start with the RD-R7150. Other bikes need separate tests. Keep the app and logo brand-neutral
+  and Shimano-specific protocol code in `di2/`.
 
-## Open questions
+## Platforms
 
-- Which settings matter most, to order steps 3 and 4
-- Does the name stay? `at.stefl.ritzel` can't change any more once the app is on Google Play
-- Only for oneself, or for others too? For others it needs more bikes to test on, and a look at the terms of Shimano
-- Which bikes? First only the RD-R7150 of [our bike](spec/bike.md). Other Di2 with wireless shifters may work alike, but
-  each needs someone to try it before Ritzel writes to it. Other makes are undecided. Until then, name, logo and app stay
-  free of any make, and what belongs to Shimano stays in `di2/`
-
-## Bindings and other platforms
-
-Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging. Keep each binding
-beside the library and test it with the same sample readings. Apps own their Bluetooth connections.
-
-- Web first, with a simulator and local backup viewer. Bundle all assets, keep files on the device and run without a
-  backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice.
-  That is Chrome and Edge on Android, Windows and macOS, [not Safari, Firefox or iOS](https://caniuse.com/web-bluetooth)
-- Android perhaps later, with the Kotlin package. The scaffold stays
-- iOS perhaps later, with CoreBluetooth and the Swift package. Common iPhone browsers have no Web Bluetooth
-- Verify readings on the RD-R7150 before reusing them in Kinora
+- Web first, including a local backup viewer. Bundle assets locally and offer Bluetooth only in a secure context after the owner chooses a bike.
+- Keep protocol logic in C++. Each platform handles permissions, selection, pairing and connections.
+- Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging.
+  Test each binding with the same samples. Verify readings on the RD-R7150 before reusing them in Kinora.
