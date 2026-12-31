@@ -1,7 +1,5 @@
-// The rear of the drivetrain from the right side of the bike, in true proportions: the cassette, the chain with
-// its half-inch links and the derailleur with its two pulleys. The chain lies on the gear that is in use and
-// leaves the picture towards the front, because which chainring it is on isn't known for sure yet.
-// How many teeth the cogs have is an example. The bike only tells the number of the gear.
+// Rear drivetrain viewed from the right. Only the gear number and count come from the bike.
+// Tooth counts are examples. The front chainring is unknown, so the chain runs off screen.
 const { PI, sin, cos, atan2, asin, hypot, round, max, min } = Math;
 const scale = 1.5;
 const pitch = 12.7 * scale;
@@ -11,7 +9,7 @@ const cassette = { 12: [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11], 11: [34
 const teethOf = count => cassette[count]
   ?? Array.from({ length: count }, (_, i) => count === 1 ? 17 : round(34 * (11 / 34) ** (i / (count - 1))));
 
-// A cog around 0,0. The rollers of the chain sit in the valleys; one valley lies at the angle `from`.
+// Center the cog at the origin with a tooth valley at angle `from`.
 function cog(teeth, from = -PI / 2) {
   const middle = radius(teeth);
   const tip = middle + 2.7 * scale;
@@ -27,7 +25,7 @@ function cog(teeth, from = -PI / 2) {
   return `${path}Z`;
 }
 
-// The straight piece of chain between two wheels. spin is 1 when the chain runs around it from the top to the back.
+// Tangent points of the straight chain run. Positive spin runs from the top to the back.
 function between(a, b) {
   const [dx, dy] = [b.x - a.x, b.y - a.y];
   const angle = atan2(dy, dx) + asin((b.spin * b.r - a.spin * a.r) / hypot(dx, dy));
@@ -77,10 +75,9 @@ export function picture({ rear = null } = {}) {
   const cogs = teeth.map((n, i) => {
     const on = rear && i === index;
     const holes = i < 2 ? Array.from({ length: 12 }, (_, k) => `<circle r="4" cx="${(radius(n) - 13).toFixed(1)}" transform="rotate(${k * 30 + 15 * i})"/>`).join("") : "";
-    return `<path class="${on ? "on" : i % 2 ? "cog b" : "cog"}" d="${cog(n, on || !rear && i === index ? turned[0] : -PI / 2 + i)}"/>${holes ? `<g class="hole">${holes}</g>` : ""}`;
+    return `<path class="${on ? "on" : i % 2 ? "cog b" : "cog"}" d="${cog(n, i === index ? turned[0] : -PI / 2 + i)}"/>${holes ? `<g class="hole">${holes}</g>` : ""}`;
   }).join("");
   const pulley = (w, i) => `<g transform="translate(${f(w.x, w.y)})"><path class="pulley" d="${cog(12, turned[i])}"/><circle class="hub" r="12"/><circle class="pin" r="4.5"/></g>`;
-  const cage = 15;
   return `<svg class="drive${rear ? "" : " idle"}" viewBox="-112 -112 330 336" aria-hidden="true">
 ${cogs}<circle class="lock" r="23"/><g class="notch">${Array.from({ length: 12 }, (_, k) => `<rect x="-1.5" y="-22" width="3" height="5" transform="rotate(${k * 30})"/>`).join("")}</g><circle class="hub" r="14"/><circle class="pin" r="6"/>
 ${pulley(guide, 1)}${pulley(tension, 2)}
@@ -88,6 +85,6 @@ ${pulley(guide, 1)}${pulley(tension, 2)}
 <path class="arm" d="M10,26L${f(guide.x + 3, guide.y - 22)}"/><path class="arm slim" d="M${f(guide.x, guide.y)}L${f(tension.x, tension.y)}"/>
 <path class="body" d="M-4,30C-14,${(guide.y * 0.45).toFixed(1)} ${f(guide.x - 30, guide.y - 30)} ${f(guide.x - 20, guide.y - 6)}A20,20 0 0 0 ${f(guide.x + 19, guide.y + 4)}C${f(guide.x + 34, guide.y - 24)} 32,${(guide.y * 0.5).toFixed(1)} 22,28A14,14 0 0 0 -4,30Z"/>
 <path class="shine" d="M7,40C6,${(guide.y * 0.5).toFixed(1)} ${f(guide.x - 8, guide.y - 26)} ${f(guide.x - 3, guide.y - 12)}"/>
-<circle class="bolt" cx="9" cy="28" r="6"/><circle class="bolt" cx="${tension.x.toFixed(1)}" cy="${tension.y.toFixed(1)}" r="${(cage / 3).toFixed(1)}"/>
+<circle class="bolt" cx="9" cy="28" r="6"/><circle class="bolt" cx="${tension.x.toFixed(1)}" cy="${tension.y.toFixed(1)}" r="5"/>
 </svg>`;
 }

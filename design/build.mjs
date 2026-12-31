@@ -20,7 +20,7 @@ const ride = { battery: 86, rear: { number: 7, count: 12 }, model: "RD-R7150", f
 const none = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
 let ids = 0;
 const state = (more = {}, snapshot = ride, status = "connected", issue = null) =>
-  ({ link: { status, snapshot, issue }, support: "available", demo: snapshot === ride, tab: "bike", detail: null, changes: {}, pending: null, icon, id: `d${ids++}-`, ...more });
+  ({ link: { status, snapshot, issue }, support: "available", demo: !!snapshot.demoProfile, tab: "bike", detail: null, changes: {}, pending: null, icon, id: `d${ids++}-`, ...more });
 const detail = (key, more = {}) => state({ tab: "settings", detail: key, ...more });
 
 const phone = (title, text, s, dark = "") => `<figure><div class="phone ${dark}"><div class="frame">${app(s)}</div></div><figcaption><b>${title}</b>${text}</figcaption></figure>`;
@@ -66,14 +66,14 @@ figure{width:352px;max-width:100%;margin:0}figure{zoom:.74}figcaption{margin-top
 <nav><a href="#phone">Phone</a><a href="#settings">Settings</a><a href="#trouble">Trouble</a><a href="#web">Web app</a><a href="#website">Website</a><a href="#rules">Rules</a></nav></div></div></header>
 ${row("phone", "On the phone", "The gear is large enough to read from beside the bike. Cards below hold one thing each.",
   phone("Your bike", "Gear, battery and what is on the bike.", state())
-  + phone("A real bike today", "Only what the bike tells freely. Missing values say so.", state({}, { ...none, battery: 34, rear: { number: 3, count: 12 }, model: "RD-R7150" }))
+  + phone("Example live readings", "Only what the bike tells freely. Missing values say so.", state({}, { ...none, battery: 34, rear: { number: 3, count: 12 }, model: "RD-R7150" }))
   + phone("Battery low", "Red is only for this, and the text says it too.", state({}, { ...ride, battery: 12 }), "")
   + phone("Dark", "Marigold moves from the ground to the chain.", state(), "night"))}
 ${row("settings", "Settings", "Each one is a sentence in the list and a page of its own. So far they only work on the demo bike.",
   phone("All settings", "The value is there before you tap.", state({ tab: "settings" }))
   + phone("Buttons", "The two buttons behind each brake lever, in the colours of their labels.", detail("buttons"))
   + phone("A change", "Now and then, side by side. Nothing happens before you say so.", detail("buttons", { pending: { key: "rightX", from: "rearUp", to: "rearDown" } }))
-  + phone("Read back", "What the bike says now, and the way back.", detail("buttons", { changes: { rightX: "rearDown" }, pending: { key: "rightX", from: "rearUp", to: "rearDown", done: true } }))
+  + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearDown" }, pending: { key: "rightX", from: "rearUp", to: "rearDown", done: true } }))
   + phone("Shift mode", "Said in words, with the bike's own S1 and S2.", detail("modes"))
   + phone("Multi-shift", "Speed and limit only show when it is on.", detail("multi"))
   + phone("Fine adjustment", "One step at a time.", detail("adjust"))
@@ -98,7 +98,7 @@ ${row("website", "The website", "Its first screen is the app's first screen. Con
 </div></section>
 <script>
 {
-// The wide windows shrink to the width there is, so that nothing is cut off.
+// Fit the desktop previews to the available width.
 const fit = () => { const row = document.querySelector("#web .row"), pad = parseFloat(getComputedStyle(row).paddingLeft); document.body.style.setProperty("--fit", Math.min(1, (row.clientWidth - 2 * pad) / 1100)); };
 addEventListener("resize", fit);
 fit();

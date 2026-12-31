@@ -2,7 +2,7 @@
   "id": "/ritzel/",
   "name": "Ritzel",
   "short_name": "Ritzel",
-  "description": "Set up the electronic shifting of your own bike.",
+  "description": "Check your bike’s shifting and try settings on a demo bike.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

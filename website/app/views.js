@@ -1,5 +1,4 @@
-// The screens as plain functions from state to HTML. No Bluetooth and no DOM here, so that the design page
-// (design/build.mjs) draws the very same screens.
+// Shared by the app and design/build.mjs.
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -39,7 +38,7 @@ export const settings = {
   rear: { name: "Rear adjustment", at: p => p.settings.adjustment.rear, range: 16 },
   front: { name: "Front adjustment", at: p => p.settings.adjustment.front, range: 16 },
 };
-const profile = s => s.link.snapshot?.demoProfile ?? null;
+const profile = s => s.demo ? s.link.snapshot?.demoProfile : null;
 export const valueOf = (s, key) => s.changes[key] ?? settings[key].at(profile(s));
 export const show = (key, value) => settings[key].choices?.[value] ?? signed(value);
 
@@ -56,19 +55,26 @@ const pages = {
 };
 
 const issues = {
-  unsupported: ["This browser can't use Bluetooth", "Open this page in Chrome or Edge on Android, Windows or a Mac. The demo bike works everywhere."],
-  insecure: ["Bluetooth needs a secure page", "Open Ritzel through its https address."],
+  unsupported: ["This browser can't use Bluetooth", "Open this page in Chrome or Edge on Android, Windows or a Mac. You can try the demo here."],
+  insecure: ["Bluetooth needs a secure page", "Open Ritzel over HTTPS."],
   permission: ["Bluetooth isn't allowed", "Allow Bluetooth for this page and for the browser, then try again."],
-  wrongDevice: ["This doesn't look like a Di2 we know", "The device doesn't offer the gear reading Ritzel looks for."],
+  wrongDevice: ["Unsupported device", "This device doesn't provide the expected Di2 gear reading."],
   timeout: ["The bike didn't answer", "Shift once to wake it, stay close, and close other apps that use it, such as E-TUBE."],
-  connectionFailed: ["That didn't work", "Close other apps that use the bike, such as E-TUBE, and try again."],
+  connectionFailed: ["Couldn't connect", "Close other apps that use the bike, such as E-TUBE, and try again."],
 };
 
 export function start(s) {
-  const issue = s.link.issue === "cancelled" ? null : issues[s.link.issue] ?? (s.support === "available" ? null : issues[s.support]);
-  return `${issue ? `<p class="notice" role="status"><b>${issue[0]}.</b> ${issue[1]}</p>` : s.link.issue === "cancelled" ? `<p class="notice" role="status"><b>No bike chosen.</b> If yours wasn't listed, close other apps that use it, such as E-TUBE.</p>` : ""}
-<div class="acts">${s.support === "available" ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", s.support === "available" ? "" : "main")}</div>
-<p class="fine">Today it shows the gear, battery, model and firmware. It can't read or change settings yet, and it hasn't been tried on a real bike.</p>`;
+  const available = s.support === "available";
+  const issue = issues[s.link.issue] ?? issues[s.support];
+  let notice = "";
+  if (s.link.issue === "cancelled") {
+    notice = "<b>No bike chosen.</b> If yours wasn't listed, close other apps that use it, such as E-TUBE.";
+  } else if (issue) {
+    notice = `<b>${issue[0]}.</b> ${issue[1]}`;
+  }
+  return `${notice ? `<p class="notice" role="status">${notice}</p>` : ""}
+<div class="acts">${available ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", available ? "" : "main")}</div>
+<p class="fine">Real connections are read-only and untested. Keep your bike stationary.</p>`;
 }
 
 const field = s => {
@@ -84,29 +90,60 @@ ${s.link.status === "connected" ? `<div class="charge ${battery !== null && batt
 </section>`;
 };
 
-const level = b => (b === null ? "The bike hasn't told its battery level." : b <= 20 ? "Charge before you ride." : b <= 40 ? "Enough for now." : "Plenty in the battery.");
+function bikeTitle(battery, demo) {
+  if (battery === null) return "Battery level unknown.";
+  if (battery <= 20) return "Battery low.";
+  return demo ? "Demo bike" : "Your bike";
+}
 
 function bike(s) {
   const { battery, model, firmware } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
-  return `<h2 tabindex="-1">${level(battery)}</h2>
-<ul class="card list">${parts.map(p => `<li><span>${roles[p.role]}<small>${p.model ? esc(p.model) : "Model not told"}</small></span><span>${p.firmware ? esc(p.firmware) : "–"}</span></li>`).join("")}</ul>
-${s.demo ? "" : "<p class=\"fine\">The other components come once Ritzel can read them.</p>"}
+  const problem = ["invalidLength", "invalidValue"].includes(s.link.snapshot.problem);
+  return `<h2 tabindex="-1">${bikeTitle(battery, s.demo)}</h2>
+${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
+<ul class="card list">${parts.map(p => `<li><span>${roles[p.role]}<small>${p.model ? esc(p.model) : "Unknown model"}</small></span><span>${p.firmware ? esc(p.firmware) : "–"}</span></li>`).join("")}</ul>
+${s.demo ? "" : "<p class=\"fine\">Only the rear derailleur is supported so far.</p>"}
 <div class="acts">${act("disconnect", s.demo ? "Leave the demo" : "Disconnect")}</div>
 ${s.demo ? "" : "<p class=\"fine\">Disconnect when you're done, and check that the bike shifts before you ride.</p>"}`;
 }
 
-const list = s => `<h2 tabindex="-1">${profile(s) ? "How it's set." : "Not readable yet."}</h2>
-${profile(s) ? "" : "<p class=\"text\">Ritzel can't read the settings of a real bike yet. You can see how it will look with the demo bike.</p>"}
+const list = s => `<h2 tabindex="-1">${profile(s) ? "Demo settings" : "Settings unavailable"}</h2>
+${profile(s) ? "" : "<p class=\"text\">Ritzel can only show settings on the demo bike.</p>"}
 <ul class="card rows">${Object.entries(pages).map(([key, [name, value]]) => `<li>${profile(s)
     ? act("open", `<span>${name}<small>${value(s)}</small></span>${icon("next")}`, "", `data-key="${key}"`)
     : `<div><span>${name}<small>Not read</small></span></div>`}</li>`).join("")}</ul>`;
 
-const choice = (s, key) => `<fieldset class="card pick"><legend>${settings[key].name}</legend><div>${Object.entries(settings[key].choices).map(([value, label]) =>
-  act("set", label, String(valueOf(s, key)) === value ? "on" : "", `data-key="${key}" data-value="${value}" aria-pressed="${String(valueOf(s, key)) === value}"`)).join("")}</div></fieldset>`;
+function choices(s, key, labelFor = (_, label) => label, kind = "") {
+  const selected = String(valueOf(s, key));
+  return Object.entries(settings[key].choices).map(([value, label]) => {
+    const on = selected === value;
+    return act("set", labelFor(value, label), on ? `${kind} on`.trim() : kind,
+      `data-key="${key}" data-value="${value}" aria-pressed="${on}"`);
+  }).join("");
+}
 
-// One shifter from the side, as it sits on the bar: the ribbed button right behind the brake lever and the
-// smooth one behind that. Drawn for the right hand and mirrored for the left.
+const choice = (s, key) =>
+  `<fieldset class="card pick"><legend>${settings[key].name}</legend><div>${choices(s, key)}</div></fieldset>`;
+
+function modes(s) {
+  const slots = Object.entries(profile(s).settings.modes);
+  const buttons = choices(s, "mode", (value, label) => {
+    const slot = slots.find(([, mode]) => mode === value)?.[0];
+    return `<span>${label}${slot ? ` <em>${slot}</em>` : ""}<small>${modeText[value]}</small></span>`;
+  }, "card");
+  return `<div class="modes">${buttons}</div>`;
+}
+
+function buttonSelect(s, key, ribbed) {
+  const selected = valueOf(s, key);
+  const options = Object.entries(functions).map(([value, label]) =>
+    `<option value="${value}"${selected === value ? " selected" : ""}>${label}</option>`).join("");
+  return `<label><span class="key${ribbed ? " gold" : ""}">${ribbed ? "Ribbed" : "Smooth"}</span>
+<select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${options}</select></label>`;
+}
+
+// Mirror the right shifter for the left hand.
 const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? "Left" : "Right"}</h3><svg viewBox="26 20 118 140" aria-hidden="true"><g${side === "left" ? " transform=\"matrix(-1 0 0 1 170 0)\"" : ""}>
 <path class="tape" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/><path class="turns" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/>
 <path class="lever" d="M112 76L125 72C126.5 88 125 98 121 112C117 128 114 138 116 150C117 156 113 157 110 153L106 147C110 140 112 128 114 116C117 102 116 90 112 76Z"/>
@@ -117,50 +154,77 @@ const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? 
 <path class="hood" d="M37 58L62 58C79 57 88 53 94 47C101 40 102 31 109 27.5C115 24 124 26 133 31C139 34.5 140 39 137.5 45L126 73C121 76 117 79 112 78L103 82.5C95 86 84 84 79 88C75 91 75.5 94 75 98C66 97 60 93 55 88C48 82 41 75 38.5 69C37 65 36 61 37 58Z"/>
 <path class="front" d="M137.5 45L126 73C123 75 121 70 115 64.5C119 54 122 46 128 43.5C131 42.5 135 43 137.5 45Z"/>
 <path class="crease" d="M62 62C80 62 91 56 98 48M101 79L113 64.5C119 66 122 70 124 74"/><circle class="pivot" cx="115" cy="71.5" r="3"/></g></svg>
-${["X", "Y"].map((b, i) => { const key = side + b; return `<label><span class="${i ? "key" : "key gold"}">${i ? "Smooth" : "Ribbed"}</span><select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${Object.entries(functions).map(([v, n]) => `<option value="${v}" ${valueOf(s, key) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>`; }).join("")}</div>`;
+${buttonSelect(s, side + "X", true)}${buttonSelect(s, side + "Y", false)}</div>`;
 
-const scale = (s, key) => {
+function scale(s, key) {
   const value = valueOf(s, key);
-  return `<div class="card adjust"><span>${key === "rear" ? "Rear derailleur" : "Front derailleur"}</span><div>${act("set", "−", "", `data-key="${key}" data-value="${value - 1}" aria-label="One step down" ${value <= -settings[key].range ? "disabled" : ""}`)}<strong>${signed(value)}</strong>${act("set", "+", "", `data-key="${key}" data-value="${value + 1}" aria-label="One step up" ${value >= settings[key].range ? "disabled" : ""}`)}</div>
-<div class="ticks" aria-hidden="true">${Array.from({ length: 17 }, (_, i) => i - 8).map(i => `<i class="${i === Math.max(-8, Math.min(8, value)) ? "on" : i === 0 ? "zero" : ""}"></i>`).join("")}</div></div>`;
-};
+  const { range, name } = settings[key];
+  const step = by => {
+    const next = value + by;
+    const label = by < 0 ? "down" : "up";
+    return act("set", by < 0 ? "−" : "+", "",
+      `data-key="${key}" data-step="${by}" data-value="${next}" aria-label="${name}, one step ${label}" ${Math.abs(next) > range ? "disabled" : ""}`);
+  };
+  const ticks = Array.from({ length: 2 * range + 1 }, (_, index) => {
+    const n = index - range;
+    return `<i class="${n === value ? "on" : n === 0 ? "zero" : ""}"></i>`;
+  }).join("");
+  return `<div class="card adjust"><span>${key === "rear" ? "Rear derailleur" : "Front derailleur"}</span>
+<div>${step(-1)}<strong>${signed(value)}</strong>${step(1)}</div>
+<div class="ticks" aria-hidden="true">${ticks}</div></div>`;
+}
 
 const details = {
   buttons: s => `<p class="text">What each button does when you press it.</p><div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>`,
-  modes: s => `<div class="modes">${Object.entries(settings.mode.choices).map(([value, label]) => { const on = valueOf(s, "mode") === value; const slot = Object.entries(profile(s).settings.modes).find(([, m]) => m === value)?.[0]; return act("set", `<span>${label}${slot ? ` <em>${slot}</em>` : ""}<small>${modeText[value]}</small></span>`, `card ${on ? "on" : ""}`, `data-key="mode" data-value="${value}" aria-pressed="${on}"`); }).join("")}</div>`,
+  modes,
   multi: s => `<p class="text">Hold a button to shift several gears at once.</p>${choice(s, "multi")}${valueOf(s, "multi") === "on" ? choice(s, "speed") + choice(s, "limit") : ""}`,
-  adjust: s => `<p class="text">Moves a derailleur in tiny steps, when the chain rattles. Go one step at a time and try it.</p>${scale(s, "rear")}${scale(s, "front")}`,
+  adjust: s => `<p class="text">Move the demo derailleur one step at a time.</p>${scale(s, "rear")}${scale(s, "front")}`,
 };
 
 const backup = s => `<h2 tabindex="-1">A copy before every change.</h2>
-<p class="text">Before Ritzel may change anything, it has to read all settings and save them in one file on your device. The file leaves out passkeys and serial numbers.</p>
-<div class="card soon"><b>Not possible yet</b><p>${s.demo ? "The demo bike's settings are examples, so there is nothing worth saving." : "Ritzel can't read the settings of your bike yet."}</p></div>`;
+<p class="text">Before any change, Ritzel will save all settings on your device. Backups will exclude passkeys and serial numbers.</p>
+<div class="card soon"><b>Not possible yet</b><p>${s.demo ? "Demo settings are examples and can't be backed up." : "Ritzel can't read the settings of your bike yet."}</p></div>`;
 
 const change = s => {
-  if (!s.pending) return "";
+  if (!s.pending || !profile(s)) return "";
   const { key, from, to, done } = s.pending;
-  return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="${settings[key].name}"><h3 tabindex="-1">${done ? "Changed and read back" : settings[key].name}</h3>
-<p class="swap"><span>${done ? "Before" : "Now"}<b>${show(key, from)}</b></span>${icon("arrow")}<span>${done ? "On the bike" : "Then"}<b class="new">${show(key, to)}</b></span></p>
+  return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="${settings[key].name}"><h3 tabindex="-1">${done ? "Demo setting changed" : settings[key].name}</h3>
+<p class="swap"><span>${done ? "Before" : "Now"}<b>${show(key, from)}</b></span>${icon("arrow")}<span>${done ? "Now" : "Proposed"}<b class="new">${show(key, to)}</b></span></p>
 <div class="acts">${done ? act("keep", "Keep it", "main") + act("undo", "Put it back") : act("write", "Change it", "main") + act("cancel", "Leave it")}</div>
-<p class="fine">This is the demo bike. Nothing is sent anywhere.</p></div>`;
+<p class="fine">Demo only. Changes reset when you leave.</p></div>`;
 };
 
 const wait = s => `<h2 tabindex="-1">${s.link.status === "connecting" ? "Connecting to your bike." : "Choose your bike."}</h2>
 <p class="text">${s.link.status === "connecting" ? "This can take a few seconds. Stay close to it." : "Your browser shows a list of what's nearby. Pick your own bike there."}</p><div class="acts">${act("disconnect", "Stop")}</div>`;
 const trouble = s => {
-  const [title, text] = s.link.status === "lost" ? ["The connection is gone", "The bike may be asleep or too far away. Check that it shifts before you ride."] : issues[s.link.issue] ?? issues.connectionFailed;
+  const [title, text] = s.link.status === "lost" ? ["Connection lost", "The bike may be asleep or too far away. Check that it shifts before you ride."] : issues[s.link.issue] ?? issues.connectionFailed;
   return `<h2 tabindex="-1">${title}.</h2><p class="text">${text}</p><div class="acts">${act("again", "Connect again", "main")}${act("disconnect", "Back to the start")}</div>`;
 };
 
 const tabs = { bike: ["Bike", bike], settings: ["Settings", list], backup: ["Backup", backup] };
 
-export function app(s) {
+function content(s) {
   const { status } = s.link;
-  const live = status === "connected";
-  const page = s.detail && profile(s) ? s.detail : null;
-  const body = !live ? (status === "lost" || status === "failed" ? trouble(s) : wait(s))
-    : page ? `${act("close", `${icon("back")}Settings`, "up")}<h2 tabindex="-1">${pages[page][0]}</h2>${details[page](s)}` : tabs[s.tab][1](s);
-  return `<div class="screen ${live && s.tab !== "bike" ? "small" : ""} ${live ? "live" : "off"}">${field(s)}
-<main class="sheet"><div>${body}</div></main>
-${live ? `<nav class="tabs" aria-label="Ritzel">${Object.entries(tabs).map(([key, [name]]) => act("tab", icon(key) + name, s.tab === key ? "on" : "", `data-key="${key}" ${s.tab === key ? "aria-current=\"page\"" : ""}`)).join("")}</nav>` : ""}${change(s)}</div>`;
+  if (status === "lost" || status === "failed") return trouble(s);
+  if (status !== "connected") return wait(s);
+  if (!s.detail || !profile(s)) return tabs[s.tab][1](s);
+  return `${act("close", `${icon("back")}Settings`, "up")}
+<h2 tabindex="-1">${pages[s.detail][0]}</h2>${details[s.detail](s)}`;
+}
+
+function navigation(tab) {
+  const buttons = Object.entries(tabs).map(([key, [name]]) => {
+    const current = tab === key;
+    return act("tab", icon(key) + name, current ? "on" : "",
+      `data-key="${key}"${current ? ' aria-current="page"' : ""}`);
+  });
+  return `<nav class="tabs" aria-label="Ritzel">${buttons.join("")}</nav>`;
+}
+
+export function app(s) {
+  const live = s.link.status === "connected";
+  const size = live && s.tab !== "bike" ? "small" : "";
+  return `<div class="screen ${size} ${live ? "live" : "off"}">${field(s)}
+<main class="sheet"><div>${content(s)}</div></main>
+${live ? navigation(s.tab) + change(s) : ""}</div>`;
 }

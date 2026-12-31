@@ -1,5 +1,4 @@
-// Turns the website into the app: holds the state, draws the screens of views.js and passes clicks to the bike.
-// It only reads from a real bike. Changing a setting only works on the demo bike, and only in this page's memory.
+// Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
 import { app, settings, start, valueOf } from "./views.js";
 
@@ -7,22 +6,30 @@ const site = document.getElementById("site");
 const root = document.getElementById("app");
 const landing = document.getElementById("start");
 const idle = { status: "idle", snapshot: null, issue: null };
-const fresh = { tab: "bike", detail: null, gear: null, changes: {}, pending: null };
-const state = { ...fresh, support: bluetoothSupport(), demo: false, link: idle };
+const fresh = () => ({ tab: "bike", detail: null, gear: null, changes: {}, pending: null });
+const state = { ...fresh(), support: bluetoothSupport(), demo: false, link: idle };
 
-// Loaded right away: the browser only shows its list of devices directly after a click.
+// Initialize before the click so the Bluetooth chooser keeps its user gesture.
 let di2 = null;
 let bike = null;
 
+// Repeated notifications should not replace focused controls.
+function sameReadings(a, b) {
+  return a.battery === b.battery && a.model === b.model && a.firmware === b.firmware &&
+    a.rear?.number === b.rear?.number && a.rear?.count === b.rear?.count && a.problem === b.problem;
+}
+
 function use(kind) {
   bike?.close();
-  Object.assign(state, fresh, { demo: kind === "simulator", link: idle });
+  state.demo = kind === "simulator";
   const link = di2[kind]();
   bike = link;
   link.observe(next => {
     if (bike !== link) return;
+    if (next.status === "connected" && state.link.status === "connected" &&
+        sameReadings(state.link.snapshot, next.snapshot)) return;
     state.link = next;
-    if (next.status !== "connected") Object.assign(state, fresh);
+    if (next.status !== "connected") Object.assign(state, fresh());
     draw();
   });
   link.connect();
@@ -31,7 +38,7 @@ function use(kind) {
 function leave() {
   bike?.close();
   bike = null;
-  Object.assign(state, fresh, { demo: false, link: idle });
+  Object.assign(state, fresh(), { demo: false, link: idle });
 }
 
 const screen = () => [state.link.status, state.tab, state.detail, !!state.pending, state.pending?.done].join();
@@ -44,16 +51,19 @@ function draw() {
     site.hidden = open;
     root.hidden = !open;
     scrollTo(0, 0);
-    // One entry in the history, so that the back button goes back in the app.
-    if (open && !history.state?.ritzel) history.pushState({ ritzel: true }, "");
+    if (!open && history.state?.ritzel && !document.hidden) history.back();
   }
   if (!open) {
+    root.replaceChildren();
+    opener = null;
     landing.innerHTML = start(state);
     if (!di2) for (const button of landing.querySelectorAll("button")) button.disabled = true;
     if (shown) landing.querySelector("button")?.focus({ preventScroll: true });
     shown = "";
     return;
   }
+  // Keep one history entry while Back steps through the open screens.
+  if (!history.state?.ritzel) history.pushState({ ritzel: true }, "");
   const now = screen();
   const same = now === shown;
   const scroll = root.querySelector(".sheet")?.scrollTop ?? 0;
@@ -62,15 +72,23 @@ function draw() {
   shown = now;
   const dialog = root.querySelector(".change");
   for (const part of root.querySelectorAll(".field,.sheet,.tabs")) part.inert = !!dialog;
-  if (same || state.pending) root.querySelector(".sheet").scrollTop = scroll;
-  const target = dialog ? dialog.querySelector(same && focus ? focus : "h3")
-    : same ? focus && root.querySelector(focus) : (opener && root.querySelector(opener)) || root.querySelector(".sheet h2");
+  if (same || state.pending || opener) root.querySelector(".sheet").scrollTop = scroll;
+  let target;
+  if (dialog) target = dialog.querySelector(same && focus ? focus : "h3");
+  else if (same) target = focus && root.querySelector(focus);
+  else target = (opener && root.querySelector(opener)) || root.querySelector(".sheet h2");
+  if (target?.disabled) target = target.parentElement.querySelector("button:enabled");
   target?.focus({ preventScroll: true });
+  if (opener && !dialog) target?.scrollIntoView({ block: "nearest" });
   if (!dialog) opener = null;
 }
 
-const selector = element => element.id ? `#${element.id}`
-  : ["act", "key", "value"].filter(k => element.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(element.dataset[k])}"]`).join("") || null;
+function selector(element) {
+  if (element.id) return `#${CSS.escape(element.id)}`;
+  const keys = ["act", "key", element.dataset.step ? "step" : "value"];
+  return keys.filter(key => element.dataset[key] !== undefined)
+    .map(key => `[data-${key}="${CSS.escape(element.dataset[key])}"]`).join("") || null;
+}
 
 function ask(key, value, from) {
   if (!state.demo) return;
@@ -83,7 +101,6 @@ function ask(key, value, from) {
 const actions = {
   connect: () => use("bluetooth"),
   demo: () => use("simulator"),
-  // The same bike again, without choosing it from the list once more.
   again: () => { bike.connect(); },
   disconnect: leave,
   tab: ({ key }) => Object.assign(state, { tab: key, detail: null }),
@@ -106,16 +123,19 @@ const actions = {
 };
 
 function shift(by) {
+  if (!state.demo) return;
   const gear = state.gear ?? state.link.snapshot.rear;
   const number = Math.max(1, Math.min(gear.count, gear.number + by));
-  if (state.demo) state.gear = { ...gear, number };
+  state.gear = { ...gear, number };
 }
 
 document.addEventListener("click", event => {
   const element = event.target.closest("[data-act]");
   if (!element) return;
-  actions[element.dataset.act](element.dataset, element);
-  draw();
+  const { act } = element.dataset;
+  actions[act](element.dataset, element);
+  // Connection actions redraw through the link observer.
+  if (!["connect", "demo", "again"].includes(act)) draw();
 });
 document.addEventListener("change", event => {
   const { key } = event.target.dataset;
