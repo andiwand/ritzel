@@ -22,7 +22,7 @@ Ritzel is meant to become an open-source web app for electronic shifting, starti
 and shows gear, battery, model and firmware. A demo bike shows every screen, settings included. The app can be installed
 and works offline. It can't read or change the settings of a real bike. The Android app has an empty start page. The
 [C++23 library](di2/) decodes [battery and gear readings](spec/telemetry.md) in tests with made-up data. It comes with a
-simulated bike, and with packages for JavaScript, Kotlin and Swift. Checks on a real bike are pending, and whether
+simulated bike, and with packages for JavaScript, Kotlin, Swift and Python. Checks on a real bike are pending, and whether
 the settings can be read at all is still to be found out. The [plan](PLAN.md) has the steps.
 
 ## Where it will run
@@ -75,8 +75,19 @@ ctest --test-dir build/wasm --output-on-failure
 (cd build/wasm/wasm/dist && npm pack --ignore-scripts)
 ```
 
-The [binding guide](di2/README.md) covers the simulator, TypeScript, Kotlin and Swift APIs.
+The [binding guide](di2/README.md) covers the simulator, TypeScript, Kotlin, Swift and Python APIs.
 Run `swift test` at the repository root on macOS with Xcode 16 or newer.
+
+### Try the Python package
+
+From the repository root in a Python 3.11+ virtual environment, run
+
+```sh
+python -m pip install ./di2
+python -c 'from ritzel_di2 import Session; print(Session().simulate().rear)'
+```
+
+The simulator works offline. Install `'./di2[ble]'` for the [optional Bluetooth adapter](di2/python/README.md).
 
 ## Build the web app
 
@@ -107,7 +118,7 @@ cd android
 
 | Path | What |
 |---|---|
-| [`di2/`](di2/) | The C++23 library: protocol, validation and a simulated bike, with packages for JavaScript, Kotlin and Swift |
+| [`di2/`](di2/) | The C++23 library with decoders, a simulated bike and packages for JavaScript, Kotlin, Swift and Python |
 | [`android/`](android/) | The Android app |
 | [`spec/`](spec/) | What is known of the bike, and where it comes from |
 | [`website/`](website/) | The website, which is also the web app |
