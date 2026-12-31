@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+const { createDi2 } = await import(pathToFileURL("index.js"));
+const di2 = await createDi2();
+
+test("read characteristic values, reset and ignore late data", () => {
+  const session = di2.session();
+  assert.equal(session.connect().phase, "connecting");
+  assert.equal(session.ready().battery, null);
+  assert.equal(session.receive("battery", Uint8Array.of(0)).battery, 0);
+  assert.equal(session.receive("firmware", new TextEncoder().encode("4.1")).firmware, "4.1");
+  const bytes = new Uint8Array(17);
+  bytes.set([8, 12], 5);
+  assert.deepEqual(session.receive("gears", bytes).rear, { number: 8, count: 12 });
+  assert.equal(session.snapshot.unverifiedFront, null);
+  assert.equal(session.receive("battery", Uint8Array.of(255)).problem, "invalidValue");
+  assert.equal(session.receive("model", new Uint8Array(65)).problem, "invalidLength");
+  assert.equal(session.disconnect().rear, null);
+  assert.equal(session.receive("gears", bytes).problem, "outOfOrder");
+  assert.equal(di2.uuid("gears").characteristic, "00002ac1-5348-494d-414e-4f5f424c4500");
+  assert.throws(() => session.receive("battery", [1]), TypeError);
+  session.close();
+  session.close();
+});
+
+test("demos are isolated from real sessions", () => {
+  const session = di2.session();
+  const other = di2.session();
+  const demo = session.simulate("ride");
+  assert.equal(demo.simulated, true);
+  assert.equal(demo.model, "DEMO");
+  assert.equal(demo.battery, 86);
+  assert.equal(demo.rear.number, 7);
+  assert.equal(other.snapshot.phase, "idle");
+  assert.equal(session.simulate("missing").battery, null);
+  assert.equal(session.simulate("badPacket").problem, "invalidLength");
+  assert.equal(session.connect().simulated, false);
+  assert.throws(() => session.simulate("missingCase"), RangeError);
+  session.close();
+  other.close();
+});

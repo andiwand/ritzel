@@ -21,3 +21,8 @@ include(":core")
 
 // The app: Bluetooth, files and the screens.
 include(":app")
+
+// Reusable JNI library. The app can opt in with implementation(project(":di2")).
+include(":di2")
+
+project(":di2").projectDir = file("../di2/android")

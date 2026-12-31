@@ -34,7 +34,8 @@ Neither needs the other.
 
 ## Development
 
-- The JDK of Android Studio (`JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`) and `ANDROID_HOME`.
+- The JDK of Android Studio (`JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`), `ANDROID_HOME`,
+  NDK 28.2.13676358, CMake and Ninja. See the [binding guide](di2/README.md) for the other toolchains.
 - `cmake -S di2 -B build/native && cmake --build build/native && ctest --test-dir build/native --output-on-failure` tests the library.
 - `cd android && ./gradlew build spotlessCheck` builds, tests and lints Android. `./gradlew spotlessApply` formats.
 - Install on an emulator only, real devices when the user asks. Bluetooth can't be judged on an emulator: say so.

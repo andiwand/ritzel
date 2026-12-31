@@ -1,0 +1,56 @@
+import initialize from "./di2.mjs";
+
+const phases = ["idle", "connecting", "connected", "wrongDevice", "connectionFailed"];
+const problems = ["none", "outOfOrder", "invalidLength", "invalidValue"];
+const scenarios = ["ride", "lowBattery", "missing", "disconnected", "failure", "wrongDevice", "badPacket"];
+const readings = ["battery", "gears", "model", "firmware"];
+const empty = new Uint8Array();
+
+function code(keys, key, first) {
+  const index = keys.indexOf(key);
+  if (index < 0) throw new RangeError("Unknown Di2 event");
+  return index + first;
+}
+
+// Initialize once per page or worker. Each session has independent state.
+export async function createDi2(options = {}) {
+  const wasm = await initialize(options.wasmURL ? { locateFile: () => String(options.wasmURL) } : {});
+  return {
+    uuid(reading) {
+      const event = code(readings, reading, 6);
+      return { service: wasm.service(event), characteristic: wasm.characteristic(event) };
+    },
+    session() {
+      const native = new wasm.Session();
+      function snapshot() {
+        const value = native.snapshot();
+        value.phase = phases[value.phase];
+        value.problem = problems[value.problem];
+        return value;
+      }
+      function apply(event, bytes = empty) {
+        native.apply(event, bytes);
+        return snapshot();
+      }
+      return {
+        get snapshot() { return snapshot(); },
+        connect: () => apply(1),
+        ready: () => apply(2),
+        disconnect: () => apply(3),
+        unsupported: () => apply(4),
+        failed: () => apply(5),
+        receive(reading, bytes) {
+          if (!(bytes instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+          return apply(code(readings, reading, 6), bytes);
+        },
+        simulate(scenario) {
+          native.simulate(code(scenarios, scenario, 1));
+          return snapshot();
+        },
+        close() {
+          if (!native.isDeleted()) native.delete();
+        },
+      };
+    },
+  };
+}

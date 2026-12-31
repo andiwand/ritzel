@@ -1,0 +1,37 @@
+package at.stefl.ritzel.di2
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SessionTest {
+    @Test
+    fun demoAndLiveAreSeparate() {
+        val session = Session()
+        val demo = session.simulate(Scenario.RIDE)
+        assertTrue(demo.simulated)
+        assertEquals(86, demo.battery)
+        assertEquals(Gear(7, 12), demo.rear)
+        assertEquals("DEMO", demo.model)
+        assertEquals(Phase.CONNECTING, session.connect().phase)
+        assertNull(session.ready().battery)
+        assertEquals(0, session.receive(Reading.BATTERY, byteArrayOf(0)).battery)
+        assertEquals("4.1", session.receive(Reading.FIRMWARE, "4.1".encodeToByteArray()).firmware)
+        val packet = ByteArray(17)
+        packet[5] = 8
+        packet[6] = 12
+        val live = session.receive(Reading.GEARS, packet)
+        assertEquals(Gear(8, 12), live.rear)
+        assertNull(live.unverifiedFront)
+        assertEquals(
+            Problem.INVALID_LENGTH,
+            session.receive(Reading.MODEL, ByteArray(1024)).problem,
+        )
+        assertEquals(Snapshot(), session.disconnect())
+        assertEquals(
+            "00002ac1-5348-494d-414e-4f5f424c4500",
+            Reading.GEARS.characteristic.toString(),
+        )
+    }
+}

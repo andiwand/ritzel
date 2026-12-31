@@ -50,21 +50,24 @@ ctest --test-dir build/native --output-on-failure
 Other CMake projects can use `add_subdirectory(di2)`, link `di2::di2` and include `<di2/telemetry.hpp>`.
 The library has no Android, Bluetooth or third-party dependencies.
 
-### Run the same tests as WebAssembly
+### Build the WebAssembly package
 
 With Emscripten and Node.js on the path (tested with Emscripten 3.1.73 and Node.js 24), run
 
 ```sh
-emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=Release
+emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON
 cmake --build build/wasm
 ctest --test-dir build/wasm --output-on-failure
+(cd build/wasm/wasm/dist && npm pack --ignore-scripts)
 ```
 
-This checks the C++ decoders in Node.js. Browser Bluetooth and a JavaScript API are still planned.
+The [binding guide](di2/README.md) covers the simulator, TypeScript, Kotlin and Swift APIs.
+Run `swift test` at the repository root on macOS with Xcode 16 or newer.
 
 ## Build the Android app
 
-Use a JDK 17 or later (Android Studio's) and the Android SDK. The app and library currently build independently.
+Use a JDK 17 or later (Android Studio's), the Android SDK, NDK 28.2.13676358, and CMake and Ninja on the path.
+The build produces a separate Di2 Android library. The app does not yet use it.
 
 ```sh
 cd android

@@ -1,0 +1,2 @@
+-keep class at.stefl.ritzel.di2.Native { *; }
+-keep class at.stefl.ritzel.di2.Raw { *; }

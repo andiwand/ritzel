@@ -1,0 +1,4 @@
+module Di2C {
+    header "../include/di2/session.h"
+    export *
+}

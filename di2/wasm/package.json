@@ -1,0 +1,12 @@
+{
+  "name": "@ritzel/di2",
+  "version": "0.1.0-dev",
+  "description": "Read-only Di2 readings and simulated sessions for browsers and Node.js",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./index.d.ts", "import": "./index.js" },
+    "./di2.wasm": "./di2.wasm"
+  },
+  "files": ["index.js", "index.d.ts", "di2.mjs", "di2.wasm"]
+}

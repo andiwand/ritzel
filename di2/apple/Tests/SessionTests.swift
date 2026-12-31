@@ -1,0 +1,33 @@
+import XCTest
+import RitzelDi2
+
+final class SessionTests: XCTestCase {
+    func testReadings() {
+        var session = Session()
+        session.simulate(.ride)
+        XCTAssertTrue(session.snapshot.simulated)
+        XCTAssertEqual(session.snapshot.battery, 86)
+        XCTAssertEqual(session.snapshot.rear?.number, 7)
+        XCTAssertEqual(session.snapshot.unverifiedFront?.number, 1)
+        XCTAssertEqual(session.snapshot.model, "DEMO")
+        session.connect()
+        session.ready()
+        XCTAssertFalse(session.snapshot.simulated)
+        XCTAssertNil(session.snapshot.battery)
+        session.receive(.battery, [0])
+        XCTAssertEqual(session.snapshot.battery, 0)
+        session.receive(.firmware, Array("4.1".utf8))
+        XCTAssertEqual(session.snapshot.firmware, "4.1")
+        var packet = [UInt8](repeating: 0, count: 17)
+        packet[5] = 8
+        packet[6] = 12
+        session.receive(.gears, packet)
+        XCTAssertEqual(session.snapshot.rear?.number, 8)
+        XCTAssertNil(session.snapshot.unverifiedFront)
+        session.receive(.gears, [])
+        XCTAssertEqual(session.snapshot.problem, .invalidLength)
+        session.disconnect()
+        XCTAssertEqual(session.snapshot, Session().snapshot)
+        XCTAssertEqual(Reading.gears.characteristic, "00002ac1-5348-494d-414e-4f5f424c4500")
+    }
+}

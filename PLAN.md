@@ -10,7 +10,8 @@ Keep Shimano's app for recovery and all firmware updates. Firmware updates are o
 ## Foundation
 
 - Android scaffolding, tests, CI and an empty start page
-- [Portable C++23 library](di2/) with [gear and battery decoders](spec/telemetry.md) tested on synthetic data
+- [C++23 library and simulator](di2/) with [read-only decoders](spec/telemetry.md) tested on synthetic data
+- Local packages for Kotlin/JNI, Swift and TypeScript/WebAssembly. CI checks the bindings and builds the AAR and npm archive
 - [Logo and website](website/), saying plainly what works and what doesn't
 - Keep protocol logic in C++. Each platform handles Bluetooth permissions, device choice, pairing and connections.
   Kinora stays independent until the library has proved itself on the bike.
@@ -21,7 +22,7 @@ Each step ends with something that works on the real bike. The next one begins o
 
 ### 0. Look at the bike (current, by hand)
 
-- [Recorded from E-TUBE](spec/bike.md) – five components and the Customize overview
+- [Recorded from E-TUBE](spec/bike.md) – five components, the Customize overview and both adjustment values
 - Confirm the RD-R7150 firmware after the update. Recheck the overview and privately save each setting's detail page
 - Disconnect E-TUBE, then [check the gears in Kinora](spec/bike.md#check-the-bike)
 
@@ -30,7 +31,7 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 ### 1. Connect and show what is there
 
-- Call the library from Kotlin through JNI. Use the same decoders for Android BLE and a simulated bike
+- Connect Android BLE and the simulator to the app through the [Kotlin session](di2/README.md)
 - Find the bike, connect, reconnect, and say plainly what is wrong when it doesn't work
 - Battery, gear, model and firmware, as far as the bike tells them freely
 - Test each screen with the simulator, including disconnects and missing data
@@ -96,9 +97,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging. Keep each binding
 beside the library and test it with the same sample readings. Apps own their Bluetooth connections.
 
-- Android first – Kotlin and JNI in a reusable Android library (AAR)
-- Apple later – Swift package with a small C interface to C++, CoreBluetooth on iOS and macOS
-- Web later – the C++ tests [run as WebAssembly](README.md#run-the-same-tests-as-webassembly) in Node.js.
-  Add a typed npm package for browsers and Node.js
+- Android first. Verify readings on the RD-R7150 before reusing them in Kinora
+- Apple later – use CoreBluetooth on iOS and macOS with the Swift package
 - Start a static web app with a simulator and local backup viewer. Bundle all assets, keep files on the device and
   run without a backend. Offer Web Bluetooth only where supported, in a secure context, after explicit device choice
