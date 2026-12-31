@@ -11,6 +11,7 @@ Keep Shimano's app for recovery and all firmware updates. Firmware updates are o
 
 - Android scaffolding, tests, CI and an empty start page
 - [Portable C++23 library](di2/) with [gear and battery decoders](spec/telemetry.md) tested on synthetic data
+- [Logo and website](website/), saying plainly what works and what doesn't
 - Keep protocol logic in C++. Each platform handles Bluetooth permissions, device choice, pairing and connections.
   Kinora stays independent until the library has proved itself on the bike.
 
@@ -86,6 +87,9 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 - Which settings matter most, to order steps 3 and 4
 - Does the name stay? `at.stefl.ritzel` can't change any more once the app is on Google Play
 - Only for oneself, or for others too? For others it needs more bikes to test on, and a look at the terms of Shimano
+- Which bikes? First only the RD-R7150 of [our bike](spec/bike.md). Other Di2 with wireless shifters may work alike, but
+  each needs someone to try it before Ritzel writes to it. Other makes are undecided. Until then, name, logo and app stay
+  free of any make, and what belongs to Shimano stays in `di2/`
 
 ## Bindings and other platforms
 

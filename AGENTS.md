@@ -29,6 +29,7 @@ Neither needs the other.
 | `di2/` | Portable C++23 library. Protocol and validation, without platform Bluetooth or UI code. |
 | `android/core/` | Plain Kotlin models and app logic. Tested on the JVM. Package `at.stefl.ritzel.core`. |
 | `android/app/` | The app: Bluetooth, files and the screens, Compose with Material 3. Package `at.stefl.ritzel`. |
+| `website/` | The website, for GitHub Pages: plain HTML and CSS, no build step. `icon.svg` is the logo; `ic_cog.xml` in the app has the same shape. |
 | `spec/` | What is known of the bike. Change the spec and the code together. |
 
 ## Development

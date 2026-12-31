@@ -1,14 +1,41 @@
+<img src="website/icon.svg" width="96" height="96" alt="">
+
 # Ritzel
 
 **Set up the electronic shifting of your own bike.** Without an account, and without the internet.
 
-Ritzel is meant to become an open-source Android app for Shimano Di2 with wireless shifters: see the battery and the
-components, choose what each button does, set the shift modes, and keep a backup of all of it.
+[Website](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
-The Android app still has an empty start page. The standalone [C++23 library](di2/) decodes
-[battery and gear readings](spec/telemetry.md) in tests. Real-bike checks are pending. See the [plan](PLAN.md).
+Ritzel is meant to become an open-source Android app for electronic shifting, starting with Shimano Di2:
+
+- **Battery and components** and the firmware they run
+- **Buttons:** what each one does
+- **Shift modes:** synchronized, semi-synchronized, multi-shift and shift speed
+- **Fine adjustment** of the rear derailleur
+- **Backup and restore** of every setting, in one readable file
 
 *Ritzel* is German for a cog. The name is provisional.
+
+## Where it is
+
+**Nothing to use on a bike yet.** The Android app has an empty start page. The standalone [C++23 library](di2/) decodes
+[battery and gear readings](spec/telemetry.md) in tests with made-up data. Checks on a real bike are pending, and whether
+the settings can be read at all is still to be found out. The [plan](PLAN.md) has the steps.
+
+## Which bikes
+
+| Bike | State |
+|---|---|
+| Shimano 105 Di2 2×12, wireless shifters, RD-R7150 | The first, and the [bike Ritzel is built on](spec/bike.md) |
+| Other Shimano Di2 with wireless shifters | May work alike. Untried |
+| Other makes | Undecided |
+
+## What it holds to
+
+- **The bike must always shift.** A backup comes before any change. One change at a time, read back and shown
+- **Only your own bike,** with its passkey, and never while riding
+- **No account, no tracking.** The app has no internet permission
+- **No firmware updates.** Keep Shimano's app for those and for recovery
 
 ## Build and test the library
 
@@ -44,4 +71,19 @@ cd android
 ./gradlew build
 ```
 
-Not made or approved by Shimano. Shimano, Di2 and E-TUBE are its trademarks. MIT licence.
+## Layout
+
+| Path | What |
+|---|---|
+| [`di2/`](di2/) | The C++23 library: protocol and validation |
+| [`android/`](android/) | The app |
+| [`spec/`](spec/) | What is known of the bike, and where it comes from |
+| [`website/`](website/) | The website |
+
+To ride with the gears on screen and in the recording, see [Kinora](https://github.com/andiwand/kinora).
+
+## Licence
+
+[MIT](LICENSE). The website's font, Archivo, is under the [SIL Open Font License](website/font/OFL.txt).
+
+Not made or approved by Shimano. Shimano, Di2 and E-TUBE are its trademarks.
