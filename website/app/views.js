@@ -1,4 +1,6 @@
 // Shared by the app and design/build.mjs.
+import { checked, firmwareStatus, releases } from "./firmware.js";
+import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -19,29 +21,6 @@ const roles = {
   rearDerailleur: "Rear derailleur", frontDerailleur: "Front derailleur",
   leftShifter: "Left shifter", rightShifter: "Right shifter", battery: "Battery",
 };
-const signed = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
-const functions = { frontUp: "Front up", frontDown: "Front down", rearUp: "Rear up", rearDown: "Rear down", none: "Nothing" };
-
-// Every setting: its name, the choices, and where the demo profile keeps it.
-export const settings = {
-  leftX: { name: "Left, ribbed button", choices: functions, at: p => p.examples.buttons.leftX },
-  leftY: { name: "Left, smooth button", choices: functions, at: p => p.examples.buttons.leftY },
-  rightX: { name: "Right, ribbed button", choices: functions, at: p => p.examples.buttons.rightX },
-  rightY: { name: "Right, smooth button", choices: functions, at: p => p.examples.buttons.rightY },
-  mode: {
-    name: "Shift mode", at: p => p.examples.activeMode,
-    choices: { manual: "Manual", semiSynchronized: "Semi-synchronized", synchronized: "Synchronized" },
-  },
-  multi: { name: "Multi-shift", at: p => (p.settings.multiShift ? "on" : "off"), choices: { on: "On", off: "Off" } },
-  speed: { name: "Shift speed", at: p => p.examples.shiftSpeed, choices: { slow: "Slow", normal: "Normal", fast: "Fast" } },
-  limit: { name: "Gears per hold", at: p => String(p.examples.shiftLimit), choices: { 2: "2", 3: "3", all: "No limit" } },
-  rear: { name: "Rear adjustment", at: p => p.settings.adjustment.rear, range: 16 },
-  front: { name: "Front adjustment", at: p => p.settings.adjustment.front, range: 16 },
-};
-const profile = s => s.demo ? s.link.snapshot?.demoProfile : null;
-export const valueOf = (s, key) => s.changes[key] ?? settings[key].at(profile(s));
-export const show = (key, value) => settings[key].choices?.[value] ?? signed(value);
-
 const modeText = {
   manual: "You shift front and rear yourself.",
   semiSynchronized: "When you change the front, the rear follows to keep the step small.",
@@ -49,8 +28,11 @@ const modeText = {
 };
 const pages = {
   buttons: ["Buttons", s => `${show("rightX", valueOf(s, "rightX"))} and ${show("rightY", valueOf(s, "rightY")).toLowerCase()} on the right`],
-  modes: ["Shift mode", s => show("mode", valueOf(s, "mode"))],
+  drivetrain: ["Drivetrain", s => `${show("rings", valueOf(s, "rings"))} · ${show("cassette", valueOf(s, "cassette"))}`],
+  modes: ["Shift mode", s => modeName(s, valueOf(s, "mode"))],
   multi: ["Multi-shift", s => (valueOf(s, "multi") === "on" ? `On, ${show("speed", valueOf(s, "speed")).toLowerCase()}` : "Off")],
+  wireless: ["Wireless", s => show("wireless", valueOf(s, "wireless"))],
+  maintenance: ["Maintenance", () => "Shifters and error log"],
   adjust: ["Fine adjustment", s => `Rear ${show("rear", valueOf(s, "rear"))}, front ${show("front", valueOf(s, "front"))}`],
 };
 
@@ -63,6 +45,18 @@ const issues = {
   connectionFailed: ["Couldn't connect", "Close other apps that use the bike, such as E-TUBE, and try again."],
 };
 
+const firmwareNote = `Offline list checked ${checked}. Confirm versions and update in E-TUBE PROJECT Cyclist.`;
+
+function firmwareCheck() {
+  const rows = [...releases].map(([model, version]) =>
+    `<label><span>${model}<small>Listed · ${version}</small></span>
+<input type="text" data-model="${model}" aria-label="${model} firmware" maxlength="11" autocomplete="off" placeholder="x.y.z">
+<output></output></label>`);
+  return `<details class="versions"><summary>Check firmware without connecting</summary>
+<p>Enter the component versions from E-TUBE. Leave Bluetooth LE firmware out. Nothing is saved.</p>
+${rows.join("")}<p>${firmwareNote}</p></details>`;
+}
+
 export function start(s) {
   const available = s.support === "available";
   const issue = issues[s.link.issue] ?? issues[s.support];
@@ -74,7 +68,17 @@ export function start(s) {
   }
   return `${notice ? `<p class="notice" role="status">${notice}</p>` : ""}
 <div class="acts">${available ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", available ? "" : "main")}</div>
-<p class="fine">Real connections are read-only and untested. Keep your bike stationary.</p>`;
+<p class="fine">Real connections are read-only and untested. Keep your bike stationary.</p>
+${firmwareCheck()}`;
+}
+
+function gearButtons(s, gear) {
+  function arrow(action, reading, iconName, label) {
+    const next = preview(s, reading);
+    const disabled = next.number === gear.number && !!next.large === !!gear.large;
+    return act(action, icon(iconName), "", `aria-label="${label} gear" title="${label}" ${disabled ? "disabled" : ""}`);
+  }
+  return `<div class="pair">${arrow("easier", "rearDown", "back", "Easier")}${arrow("harder", "rearUp", "next", "Harder")}</div>`;
 }
 
 const field = s => {
@@ -83,9 +87,9 @@ const field = s => {
   return `<section class="field" aria-label="Gear">
 <header><a class="brand" href="./"><img src="${s.icon ?? "icon.svg"}" width="30" height="30" alt="">Ritzel</a>${s.demo ? "<b class=\"tag\">Demo</b>" : ""}
 <span class="mini">${gear ? `Gear ${gear.number}` : ""}${battery === null ? "" : `<i>${battery}%</i>`}</span></header>
-${picture({ rear: gear })}
+${picture({ rear: gear, cassette: profile(s) ? cassettes[valueOf(s, "cassette")] : null })}
 <div class="gear"><p aria-live="polite">${gear ? `<strong>${gear.number}</strong><span>of ${gear.count}<br>at the rear</span>` : s.link.status === "connected" ? "<span>Shift once to<br>see the gear</span>" : ""}</p>
-${s.demo && gear ? `<div class="pair">${act("easier", icon("back"), "", `aria-label="Easier gear" title="Easier" ${gear.number === 1 ? "disabled" : ""}`)}${act("harder", icon("next"), "", `aria-label="Harder gear" title="Harder" ${gear.number === gear.count ? "disabled" : ""}`)}</div>` : ""}
+${profile(s) && gear ? gearButtons(s, gear) : ""}
 ${s.link.status === "connected" ? `<div class="charge ${battery !== null && battery <= 20 ? "low" : ""}"><strong>${battery === null ? "–" : `${battery}%`}</strong><i><b style="width:${battery ?? 0}%"></b></i><span>Battery</span></div>` : ""}</div>
 </section>`;
 };
@@ -96,20 +100,34 @@ function bikeTitle(battery, demo) {
   return demo ? "Demo bike" : "Your bike";
 }
 
+function component({ role, model, firmware }) {
+  const status = firmwareStatus(model, firmware);
+  return `<li><span>${roles[role]}<small>${model ? esc(model) : "Unknown model"}</small></span>
+<span>${firmware ? esc(firmware) : "–"}<small class="${status.startsWith("Newer") ? "newer" : ""}">${status}</small></span></li>`;
+}
+
+function gearSummary(s) {
+  const { number, large = false } = s.gear ?? s.link.snapshot.rear;
+  const ring = valueOf(s, "rings").split("-")[large ? 0 : 1];
+  const cog = cassettes[valueOf(s, "cassette")][number - 1];
+  return `<p class="fine" role="status">${show("mode", valueOf(s, "mode"))} · ${ring} × ${cog} teeth · Ratio ${ratio(s, large, number).toFixed(2)}</p>`;
+}
+
 function bike(s) {
   const { battery, model, firmware } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
   const problem = ["invalidLength", "invalidValue"].includes(s.link.snapshot.problem);
   return `<h2 tabindex="-1">${bikeTitle(battery, s.demo)}</h2>
 ${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
-<ul class="card list">${parts.map(p => `<li><span>${roles[p.role]}<small>${p.model ? esc(p.model) : "Unknown model"}</small></span><span>${p.firmware ? esc(p.firmware) : "–"}</span></li>`).join("")}</ul>
-${s.demo ? "" : "<p class=\"fine\">Only the rear derailleur is supported so far.</p>"}
+${profile(s) ? gearSummary(s) : ""}
+<ul class="card list">${parts.map(component).join("")}</ul>
+<p class="fine">${s.demo ? "Example versions only." : "Only the rear derailleur is supported so far."} ${firmwareNote}</p>
 <div class="acts">${act("disconnect", s.demo ? "Leave the demo" : "Disconnect")}</div>
 ${s.demo ? "" : "<p class=\"fine\">Disconnect when you're done, and check that the bike shifts before you ride.</p>"}`;
 }
 
 const list = s => `<h2 tabindex="-1">${profile(s) ? "Demo settings" : "Settings unavailable"}</h2>
-${profile(s) ? "" : "<p class=\"text\">Ritzel can only show settings on the demo bike.</p>"}
+${profile(s) ? "" : "<p class=\"text\">Disconnect before using E-TUBE for real settings, pairing and maintenance. You can try these controls on the demo bike.</p>"}
 <ul class="card rows">${Object.entries(pages).map(([key, [name, value]]) => `<li>${profile(s)
     ? act("open", `<span>${name}<small>${value(s)}</small></span>${icon("next")}`, "", `data-key="${key}"`)
     : `<div><span>${name}<small>Not read</small></span></div>`}</li>`).join("")}</ul>`;
@@ -126,21 +144,49 @@ function choices(s, key, labelFor = (_, label) => label, kind = "") {
 const choice = (s, key) =>
   `<fieldset class="card pick"><legend>${settings[key].name}</legend><div>${choices(s, key)}</div></fieldset>`;
 
+function select(s, key, entries = Object.entries(settings[key].choices)) {
+  const selected = valueOf(s, key);
+  const options = entries.map(([value, label]) =>
+    `<option value="${value}"${selected === value ? " selected" : ""}>${label}</option>`).join("");
+  return `<select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${options}</select>`;
+}
+
+const dropdown = (s, key, entries) =>
+  `<label class="card">${settings[key].name}${select(s, key, entries)}</label>`;
+
+function modeName(s, slot) {
+  return slot === "manual" ? "Manual" : `${slot} · ${show("type", valueOf(s, "type", slot))}`;
+}
+
 function modes(s) {
-  const slots = Object.entries(profile(s).settings.modes);
-  const buttons = choices(s, "mode", (value, label) => {
-    const slot = slots.find(([, mode]) => mode === value)?.[0];
-    return `<span>${label}${slot ? ` <em>${slot}</em>` : ""}<small>${modeText[value]}</small></span>`;
+  const buttons = choices(s, "mode", slot => {
+    const type = slot === "manual" ? slot : valueOf(s, "type", slot);
+    return `<span>${modeName(s, slot)}<small>${modeText[type]}</small></span>`;
   }, "card");
-  return `<div class="modes">${buttons}</div>`;
+  const mode = valueOf(s, "mode");
+  const picker = `<div class="modes">${buttons}</div>`;
+  if (mode === "manual") return picker;
+  const pattern = valueOf(s, "type") === "semiSynchronized"
+    ? dropdown(s, "frontUp") + dropdown(s, "frontDown")
+    : dropdown(s, "up", shiftPoints(s, "up")) + dropdown(s, "down", shiftPoints(s, "down"));
+  return `${picker}<p class="fine">Six demo profiles per drivetrain. S1 and S2 share edits if they use the same profile.</p>
+${dropdown(s, mode)}${dropdown(s, "type")}${pattern}${dropdown(s, "interval")}${choice(s, "control")}
+<p class="fine">Position control limits the small chainring to rear gears 1–10 in this preview.</p>
+${previewControls(s)}`;
+}
+
+function previewControls(s) {
+  const hold = valueOf(s, "multi") === "on"
+    ? act("hold", "Hold −", "", 'data-key="rearDown"') + act("hold", "Hold +", "", 'data-key="rearUp"') : "";
+  return `<div class="card preview"><b>Try the demo</b>${gearSummary(s)}
+<div class="acts">${act("step", "Rear −", "", 'data-key="rearDown"')}${act("step", "Rear +", "", 'data-key="rearUp"')}${act("front", "Front")}${hold}</div>
+<small>${hold ? "Tap Hold to preview a long press. " : ""}Timings are examples.</small></div>`;
 }
 
 function buttonSelect(s, key, ribbed) {
-  const selected = valueOf(s, key);
-  const options = Object.entries(functions).map(([value, label]) =>
-    `<option value="${value}"${selected === value ? " selected" : ""}>${label}</option>`).join("");
-  return `<label><span class="key${ribbed ? " gold" : ""}">${ribbed ? "Ribbed" : "Smooth"}</span>
-<select id="${s.id ?? ""}${key}" data-key="${key}" aria-label="${settings[key].name}">${options}</select></label>`;
+  const label = ribbed ? "Ribbed" : "Smooth";
+  return `<label><span class="key${ribbed ? " gold" : ""}">${label}</span>${select(s, key)}</label>
+${act("test", "Try " + label.toLowerCase(), "try", `data-key="${key}" aria-label="Try ${settings[key].name}"`)}`;
 }
 
 // Mirror the right shifter for the left hand.
@@ -170,14 +216,37 @@ function scale(s, key) {
     return `<i class="${n === value ? "on" : n === 0 ? "zero" : ""}"></i>`;
   }).join("");
   return `<div class="card adjust"><span>${key === "rear" ? "Rear derailleur" : "Front derailleur"}</span>
-<div>${step(-1)}<strong>${signed(value)}</strong>${step(1)}</div>
+<div>${step(-1)}<strong>${show(key, value)}</strong>${step(1)}</div>
 <div class="ticks" aria-hidden="true">${ticks}</div></div>`;
 }
 
+function buttonResult(s) {
+  const key = s.lastButton;
+  if (!key) return "";
+  const result = paired(s, key) ? show(key, valueOf(s, key)) : "Unpaired";
+  return `<p role="status">${settings[key].name} · ${result}</p>`;
+}
+
+function shifterStatus(s, side) {
+  const status = paired(s, side) ? "Paired · Battery OK" : "Unpaired";
+  return `<li>${roles[side + "Shifter"]}<span>${status}</span></li>`;
+}
+
 const details = {
-  buttons: s => `<p class="text">What each button does when you press it.</p><div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>`,
+  buttons: s => `<p class="text">Assign a function and try it below. D-FLY and RD presses only show the assigned function.</p>
+<div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>
+${buttonResult(s)}
+${gearSummary(s)}`,
+  drivetrain: s => `${choice(s, "rings")}${choice(s, "cassette")}
+<p class="text">Example tooth counts. Changing the drivetrain selects its own shift profiles.</p>${previewControls(s)}`,
   modes,
-  multi: s => `<p class="text">Hold a button to shift several gears at once.</p>${choice(s, "multi")}${valueOf(s, "multi") === "on" ? choice(s, "speed") + choice(s, "limit") : ""}`,
+  multi: s => `<p class="text">Set how the rear derailleur responds to a long press.</p>${choice(s, "multi")}
+${valueOf(s, "multi") === "on" ? dropdown(s, "speed") + choice(s, "limit") : ""}${previewControls(s)}`,
+  wireless: s => `${dropdown(s, "wireless")}${choice(s, "leftPair")}${choice(s, "rightPair")}
+<p class="text">This only changes the demo. Manage pairing, device names and passkeys in E-TUBE.</p>`,
+  maintenance: s => `<p class="text">Simulated checks only. Use E-TUBE for real diagnostics.</p>
+<ul class="card list">${shifterStatus(s, "left")}${shifterStatus(s, "right")}<li>Error log<span>No demo errors</span></li></ul>
+${act("open", "Check buttons", "", 'data-key="buttons"')}${act("open", "Fine adjustment", "", 'data-key="adjust"')}`,
   adjust: s => `<p class="text">Move the demo derailleur one step at a time.</p>${scale(s, "rear")}${scale(s, "front")}`,
 };
 

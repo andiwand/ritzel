@@ -108,3 +108,8 @@ container:frame / size;height:100dvh;background:var(--bg);color:var(--ink);font:
 .low strong{color:light-dark(#8a1908,#ff6a4d)}
 }
 @media (prefers-reduced-motion:reduce){.field{transition:none}}
+.list li>:last-child{text-align:right}
+.list .newer{font-weight:600;color:var(--ink)}
+.frame .try{width:100%;margin-top:5px;padding:0 6px;min-height:40px;font-size:14px}
+.preview .acts{margin:12px 0}.frame .preview button{padding:0 12px}
+.frame label.card{font-weight:600}.frame label.card select{margin-top:10px}

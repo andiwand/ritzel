@@ -6,12 +6,19 @@
 
 [Open Ritzel](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
-Try the **demo bike** to change button assignments, shift modes, multi-shift and derailleur adjustment.
+Try the **demo bike** to test button assignments, S1/S2 shift profiles, multi-shift and derailleur adjustment.
+Choose a drivetrain and preview gear changes. The [Cyclist checklist](spec/cyclist.md) tracks remaining gaps.
 Changes stay in memory until you leave the demo. Install the web app to use it offline.
 
 **Real bikes are read-only.** Ritzel requests rear gear, battery level, model and firmware over Web Bluetooth.
 So far we've tested with simulated devices only. The first [bike to check](spec/bike.md) is a Shimano 105 Di2
 2×12 with wireless shifters and an RD-R7150 rear derailleur. Other models are untested.
+
+## Check firmware offline
+
+Choose **Check firmware without connecting** and enter the component versions shown in E-TUBE.
+Ritzel also compares versions reported over Bluetooth. The [dated list](spec/cyclist.md#offline-firmware-list)
+covers the rear and front derailleurs, both shifters and battery. Use E-TUBE to confirm and install updates.
 
 ## Connect a bike
 

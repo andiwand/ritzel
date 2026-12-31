@@ -13,6 +13,7 @@ here = Path(__file__).resolve().parent
 assets = (
     "index.html", "404.html", "style.css", "sw.js", "manifest.webmanifest",
     "app/main.js", "app/views.js", "app/picture.js", "app/app.css",
+    "app/firmware.js", "app/demo.js",
     "font/Archivo.woff2", "font/OFL.txt", "icon.svg", "apple-touch-icon.png",
     "icon-192.png", "icon-512.png", "icon-maskable.png", "og.png",
 )

@@ -33,8 +33,8 @@ function between(a, b) {
   return [on(a), on(b)];
 }
 
-function drivetrain(rear) {
-  const teeth = teethOf(rear?.count ?? 12);
+function drivetrain(rear, cassette) {
+  const teeth = cassette ?? teethOf(rear?.count ?? 12);
   const index = rear ? min(teeth.length, max(1, rear.number)) - 1 : (teeth.length - 1) >> 1;
   const size = (teeth[index] - 11) / 23;
   const wheel = { x: 0, y: 0, r: radius(teeth[index]), spin: 1 };
@@ -69,8 +69,8 @@ function drivetrain(rear) {
 const layer = (name, width, dash, paths) =>
   `<g class="${name}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ""}>${paths.map(d => `<path d="${d}"/>`).join("")}</g>`;
 
-export function picture({ rear = null } = {}) {
-  const { teeth, index, guide, tension, turned, chain } = drivetrain(rear);
+export function picture({ rear = null, cassette = null } = {}) {
+  const { teeth, index, guide, tension, turned, chain } = drivetrain(rear, cassette);
   const link = pitch.toFixed(2);
   const cogs = teeth.map((n, i) => {
     const on = rear && i === index;

@@ -2,12 +2,14 @@
 
 ## Goal
 
-Set up your own Di2 in a browser. Keep settings, readings and backups on the device.
+Match [E-TUBE PROJECT Cyclist’s bike functions](spec/cyclist.md) for the RD-R7150 in a browser,
+except firmware updates. Keep settings, readings and backups on the device.
 Use Shimano's app for firmware updates and recovery.
 
 ## Foundation
 
 - [Installable web app](website/) and [design](design/ritzel.html). Settings work only on the demo bike.
+- Offline firmware comparison and [Cyclist feature checklist](spec/cyclist.md).
 - [C++23 library](di2/) with [read-only decoders](spec/telemetry.md), a five-component simulator
   and packages for JavaScript, Kotlin, Swift and Python.
 - [Web Bluetooth and Bleak adapters](spec/access.md) tested with simulated devices.
@@ -30,7 +32,8 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 - Check [browser access](spec/access.md) on the bike, including discovery, pairing and reconnecting
 - Explain connection failures and how to recover, including when another app holds the connection
-- Battery, gear, model and firmware, as far as the bike tells them freely
+- Verify gear, system and shifter batteries, component inventory and version comparisons
+- Check access to the bike's error log separately from packet errors
 - Test each screen with the simulator, including disconnects and missing data
 
 **Done when** the start page shows the real bike and its battery, reconnects after sleep and lets go on disconnect.
@@ -53,6 +56,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ### 3. Buttons
 
+- Identify each physical switch and verify all available functions
 - Start with one button assignment that is easy to verify and restore
 - Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
 - If interrupted, read the actual value before doing anything else. Never retry a write automatically
@@ -61,12 +65,17 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ### 4. Shift modes
 
-- Synchronized and semi-synchronized shifting, with the points where the front changes
+- Chainrings, cassette, S1/S2 profiles, shift maps, compensation, interval and position control
 - Multi-shift and shift speed
 
 ### 5. Fine adjustment
 
-- Adjust the rear derailleur one step at a time. Keep the original value visible.
+- Verify battery and setup requirements. Adjust rear and front one step at a time with the original value visible.
+
+### 6. Wireless and maintenance
+
+- Verify transmission modes, device naming and shifter pairing. Prove recovery before changing connectivity.
+- Check every remaining item in the [feature checklist](spec/cyclist.md) against E-TUBE on the bike.
 
 ## Before supporting changes
 

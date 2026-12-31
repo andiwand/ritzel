@@ -1,12 +1,14 @@
 // Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
-import { app, settings, start, valueOf } from "./views.js";
+import { firmwareStatus } from "./firmware.js";
+import { app, start } from "./views.js";
+import { holdSteps, paired, preview, profile, settings, storageKey, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
 const root = document.getElementById("app");
 const landing = document.getElementById("start");
 const idle = { status: "idle", snapshot: null, issue: null };
-const fresh = () => ({ tab: "bike", detail: null, gear: null, changes: {}, pending: null });
+const fresh = () => ({ tab: "bike", detail: null, gear: null, lastButton: null, changes: {}, pending: null });
 const state = { ...fresh(), support: bluetoothSupport(), demo: false, link: idle };
 
 // Initialize before the click so the Bluetooth chooser keeps its user gesture.
@@ -36,6 +38,7 @@ function use(kind) {
 }
 
 function leave() {
+  clearTimeout(timer);
   bike?.close();
   bike = null;
   Object.assign(state, fresh(), { demo: false, link: idle });
@@ -91,11 +94,14 @@ function selector(element) {
 }
 
 function ask(key, value, from) {
-  if (!state.demo) return;
-  const to = settings[key].range ? Number(value) : value;
+  if (!profile(state)) return;
+  const { range, choices } = settings[key];
+  const to = range ? Number(value) : value;
+  if (range && (!Number.isInteger(to) || Math.abs(to) > range)) return;
+  if (choices && !Object.hasOwn(choices, to)) return;
   if (String(to) === String(valueOf(state, key))) return;
   opener = selector(from);
-  state.pending = { key, from: valueOf(state, key), to };
+  state.pending = { key, storage: storageKey(state, key), from: valueOf(state, key), to };
 }
 
 const actions = {
@@ -104,42 +110,67 @@ const actions = {
   again: () => { bike.connect(); },
   disconnect: leave,
   tab: ({ key }) => Object.assign(state, { tab: key, detail: null }),
-  open: ({ key }) => { state.detail = key; },
+  open: ({ key }) => { state.detail = key; state.lastButton = null; },
   close: () => { opener = `[data-act="open"][data-key="${state.detail}"]`; state.detail = null; },
-  easier: () => shift(-1),
-  harder: () => shift(1),
+  easier: () => shift("rearDown"),
+  harder: () => shift("rearUp"),
+  front: () => shift("frontNext"),
+  step: ({ key }) => shift(key),
+  hold: ({ key }) => playHold(key),
+  test: ({ key }) => {
+    state.lastButton = key;
+    if (paired(state, key)) shift(valueOf(state, key));
+  },
   set: ({ key, value }, element) => ask(key, value, element),
   cancel: () => { state.pending = null; },
   write: () => {
-    const { key, to } = state.pending;
-    state.changes[key] = to;
+    const { storage, to } = state.pending;
+    state.changes[storage] = to;
+    state.lastButton = null;
     state.pending.done = true;
   },
   keep: () => { state.pending = null; },
   undo: () => {
-    state.changes[state.pending.key] = state.pending.from;
+    state.changes[state.pending.storage] = state.pending.from;
     state.pending = null;
   },
 };
 
-function shift(by) {
-  if (!state.demo) return;
-  const gear = state.gear ?? state.link.snapshot.rear;
-  const number = Math.max(1, Math.min(gear.count, gear.number + by));
-  state.gear = { ...gear, number };
+function shift(action) {
+  if (profile(state)) state.gear = preview(state, action);
+}
+
+let timer;
+function playHold(action) {
+  if (!profile(state)) return;
+  const steps = holdSteps(state, action);
+  function next() {
+    const step = steps.shift();
+    if (!step || !profile(state)) return;
+    state.gear = step.gear;
+    draw();
+    if (steps.length) timer = setTimeout(next, steps[0].delay);
+  }
+  next();
 }
 
 document.addEventListener("click", event => {
   const element = event.target.closest("[data-act]");
   if (!element) return;
+  clearTimeout(timer);
   const { act } = element.dataset;
   actions[act](element.dataset, element);
-  // Connection actions redraw through the link observer.
-  if (!["connect", "demo", "again"].includes(act)) draw();
+  // Connections and timed holds redraw themselves.
+  if (!["connect", "demo", "again", "hold"].includes(act)) draw();
+});
+landing.addEventListener("input", ({ target }) => {
+  const { model } = target.dataset;
+  if (model) target.nextElementSibling.textContent = target.value ? firmwareStatus(model, target.value) : "";
 });
 document.addEventListener("change", event => {
   const { key } = event.target.dataset;
   if (!key) return;
+  clearTimeout(timer);
   ask(key, event.target.value, event.target);
   draw();
 });
@@ -158,6 +189,7 @@ root.addEventListener("click", event => {
 });
 addEventListener("popstate", () => {
   if (root.hidden) return;
+  clearTimeout(timer);
   if (state.pending) state.pending = null;
   else if (state.detail) actions.close();
   else if (state.tab !== "bike") state.tab = "bike";
@@ -168,8 +200,8 @@ addEventListener("popstate", () => {
 draw();
 try {
   di2 = await createDi2();
-  draw();
+  for (const button of landing.querySelectorAll("button")) button.disabled = false;
 } catch {
-  landing.textContent = "Ritzel couldn't start in this browser. Try a current version of Chrome, Edge, Firefox or Safari.";
+  landing.querySelector(".acts").textContent = "The bike app couldn't start. You can still check firmware below.";
 }
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});

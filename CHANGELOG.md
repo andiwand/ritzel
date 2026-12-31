@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check component firmware against a dated offline list, automatically or by entering versions from E-TUBE.
+- Try S1/S2 profiles, gear ratios, shift points, button assignments and timed multi-shifts on the demo bike.
+- The demo now includes wireless settings, simulated shifter pairing and maintenance status.
 - Leaving the demo resets edits. Back closes one screen at a time and returns focus to the previous control.
 - The web app warns about invalid readings and shows the full demo adjustment range.
 - Gear and battery labels fit narrow screens, including double-digit gears.

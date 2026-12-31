@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { app, start } from "./views.js";
+import { firmwareStatus } from "./firmware.js";
+import { holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
 
 const empty = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
@@ -17,9 +19,9 @@ test("text from the bike is never markup", () => {
 
 test("a real bike offers nothing to change", () => {
   for (const tab of ["bike", "settings", "backup"]) {
-    for (const detail of [null, "buttons", "modes", "multi", "adjust"]) {
+    for (const detail of [null, "buttons", "drivetrain", "modes", "multi", "wireless", "maintenance", "adjust"]) {
       const html = app(real({ battery: 50, rear: { number: 1, count: 12 } }, { tab, detail }));
-      assert.doesNotMatch(html, /data-act="(set|write|open|easier|harder)"|<select/);
+      assert.doesNotMatch(html, /data-act="(set|write|open|easier|harder|hold|test|front|step)"|<select/);
     }
   }
 });
@@ -76,4 +78,85 @@ test("the demo scale covers every step and disables both limits", () => {
   }
   assert.match(html, /data-value="-17"[^>]*disabled/);
   assert.match(html, /data-value="17"[^>]*disabled/);
+});
+
+test("firmware comparisons are numeric, model-specific and conservative", () => {
+  for (const model of ["RD-R7150", "ST-R7170-L", "ST-R7170-R", "ST-R7170"]) {
+    assert.equal(firmwareStatus(model, "4.3.1"), "Newer listed · 4.4.0");
+    assert.equal(firmwareStatus(model, "4.4.0"), "Matches list");
+    assert.equal(firmwareStatus(model, "4.10.0"), "Ahead of list");
+  }
+  for (const model of ["FD-R7150", "BT-DN300"]) {
+    assert.equal(firmwareStatus(model, "4.2.0"), "Matches list");
+  }
+  for (const version of [null, "", "0.0.0", "4.1", "4.1.0.0", "4.3.1 beta", "4x3x1", "<b>"]) {
+    assert.equal(firmwareStatus("RD-R7150", version), "Unverified");
+  }
+  for (const model of [null, "other", "RD-R7150-X", "constructor"]) {
+    assert.equal(firmwareStatus(model, "4.3.1"), "Unverified");
+  }
+  assert.match(app(real({ model: "RD-R7150", firmware: "4.3.1" })), /Newer listed · 4.4.0/);
+  assert.doesNotMatch(app(real()), /Newer listed|Matches list/);
+});
+
+function demo(mode = "manual") {
+  const demoProfile = {
+    settings: { chainrings: [50, 34], modes: { S1: "semiSynchronized", S2: "synchronized" }, multiShift: true },
+    examples: { activeMode: mode, shiftSpeed: "normal", shiftLimit: 2 },
+  };
+  return real({ demoProfile, rear: { number: 7, count: 12 } }, { demo: true });
+}
+
+test("S1 and S2 can share edits within a drivetrain and keep separate profiles", () => {
+  const s = demo("S1");
+  s.changes[storageKey(s, "frontUp")] = "3";
+  assert.equal(preview(s, "frontUp").number, 4);
+  assert.equal(valueOf(s, "frontUp", "S2"), "2");
+  s.changes.S2 = "1";
+  assert.equal(valueOf(s, "frontUp", "S2"), "3");
+  s.changes.cassette = "36";
+  assert.equal(valueOf(s, "frontUp", "S2"), "2");
+  s.changes.cassette = "34";
+  s.gear = preview(s, "frontNext");
+  assert.deepEqual(preview(s, "frontNext"), { number: 6, count: 12, large: false });
+});
+
+test("every offered synchronized shift moves the ratio in the selected direction", () => {
+  const s = demo("S2");
+  for (const rings of ["50-34", "52-36"]) {
+    for (const cassette of ["34", "36"]) {
+      s.changes = { rings, cassette };
+      for (const key of ["up", "down"]) {
+        const points = shiftPoints(s, key);
+        assert.ok(points.some(([v]) => v === valueOf(s, key)));
+        for (const [point] of points) {
+          const [from, to] = point.split("-").map(Number);
+          const up = key === "up";
+          s.changes[storageKey(s, key)] = point;
+          s.gear = { number: from, count: 12, large: !up };
+          const next = preview(s, up ? "rearUp" : "rearDown");
+          assert.deepEqual(next, { number: to, count: 12, large: up });
+          assert.ok((ratio(s, up, to) - ratio(s, !up, from)) * (up ? 1 : -1) > 0);
+        }
+        delete s.changes[storageKey(s, key)];
+      }
+    }
+  }
+});
+
+test("holds respect speed, limits, shift points and the end of the cassette", () => {
+  const s = demo("S2");
+  const steps = holdSteps(s, "rearUp");
+  assert.deepEqual(steps.map(step => step.gear.number), [8, 6]);
+  assert.equal(steps[1].gear.large, true);
+  s.changes.speed = "fastest";
+  s.changes.limit = "all";
+  const full = holdSteps(s, "rearUp");
+  assert.ok(full[0].delay < steps[0].delay);
+  assert.equal(full.at(-1).gear.number, 12);
+  s.gear = full.at(-1).gear;
+  assert.equal(holdSteps(s, "rearUp").length, 0);
+  assert.deepEqual(holdSteps(s, "rearDown").at(-1).gear, { number: 1, count: 12, large: false });
+  s.changes.multi = "off";
+  assert.equal(holdSteps(s, "rearDown").length, 1);
 });

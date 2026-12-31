@@ -50,3 +50,12 @@ body{margin:0;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 /* Installed, only the first screen is there. */
 @media (display-mode:standalone){.site #main,.site .foot,.site .top a:not(.brand),.skip{display:none}.site,.hero{min-height:100svh}.hero{padding-top:env(safe-area-inset-top)}}
+.versions{max-width:31em;font-size:15px}
+.versions summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.versions[open]{background:#fff9;border-radius:20px;padding:16px}
+.versions p{margin:12px 0}
+.versions label{display:grid;grid-template-columns:1fr 6em 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #1d202333}
+.versions small{color:inherit;font-size:14px}
+.versions input{width:100%;padding:10px 6px;border:1px solid #1d202380;border-radius:10px;font:inherit;font-size:16px}
+.versions output{text-align:right;font-weight:600}
+@container (max-width:400px){.versions label{grid-template-columns:1fr 6em}.versions output:not(:empty){grid-column:1/-1}.versions output:empty{display:none}}

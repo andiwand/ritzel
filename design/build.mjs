@@ -13,7 +13,7 @@ const site = read("../website/style.css").replace(/@font-face\{.*\}/, "");
 const demoProfile = {
   components: [["rearDerailleur", "RD-R7150", "4.3.1"], ["frontDerailleur", "FD-R7150", "4.2.0"], ["leftShifter", "ST-R7170-L", "4.3.0"],
     ["rightShifter", "ST-R7170-R", "4.3.0"], ["battery", "BT-DN300", "4.2.0"]].map(([role, model, firmware]) => ({ role, model, firmware })),
-  settings: { modes: { S1: "semiSynchronized", S2: "synchronized" }, multiShift: true, adjustment: { front: 0, rear: -2 } },
+  settings: { chainrings: [50, 34], modes: { S1: "semiSynchronized", S2: "synchronized" }, multiShift: true, adjustment: { front: 0, rear: -2 } },
   examples: { activeMode: "manual", shiftSpeed: "normal", shiftLimit: 2, buttons: { leftX: "frontUp", leftY: "frontDown", rightX: "rearUp", rightY: "rearDown" } },
 };
 const ride = { battery: 86, rear: { number: 7, count: 12 }, model: "RD-R7150", firmware: "4.3.1", demoProfile };
@@ -75,6 +75,10 @@ ${row("settings", "Settings", "Each one is a sentence in the list and a page of 
   + phone("A change", "Now and then, side by side. Nothing happens before you say so.", detail("buttons", { pending: { key: "rightX", from: "rearUp", to: "rearDown" } }))
   + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearDown" }, pending: { key: "rightX", from: "rearUp", to: "rearDown", done: true } }))
   + phone("Shift mode", "Said in words, with the bike's own S1 and S2.", detail("modes"))
+  + phone("Shift points", "Example rear gears for each front shift.", detail("modes", { changes: { mode: "S2" } }))
+  + phone("Drivetrain", "Choose chainring and cassette sizes.", detail("drivetrain"))
+  + phone("Wireless", "Example transmission choices.", detail("wireless"))
+  + phone("Maintenance", "Example shifter status and checks.", detail("maintenance"))
   + phone("Multi-shift", "Speed and limit only show when it is on.", detail("multi"))
   + phone("Fine adjustment", "One step at a time.", detail("adjust"))
   + phone("Backup", "Says plainly that it isn't possible yet.", state({ tab: "backup" }))
