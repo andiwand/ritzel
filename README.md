@@ -18,7 +18,9 @@ Ritzel is meant to become an open-source web app for electronic shifting, starti
 
 ## Where it is
 
-**Nothing to use on a bike yet.** The web app hasn't been started, and the Android app has an empty start page. The
+**Young, and not tried on a real bike yet.** The [web app](https://andiwand.github.io/ritzel/) connects over Web Bluetooth
+and shows gear, battery, model and firmware. A demo bike shows every screen, settings included. The app can be installed
+and works offline. It can't read or change the settings of a real bike. The Android app has an empty start page. The
 [C++23 library](di2/) decodes [battery and gear readings](spec/telemetry.md) in tests with made-up data. It comes with a
 simulated bike, and with packages for JavaScript, Kotlin and Swift. Checks on a real bike are pending, and whether
 the settings can be read at all is still to be found out. The [plan](PLAN.md) has the steps.
@@ -76,6 +78,21 @@ ctest --test-dir build/wasm --output-on-failure
 The [binding guide](di2/README.md) covers the simulator, TypeScript, Kotlin and Swift APIs.
 Run `swift test` at the repository root on macOS with Xcode 16 or newer.
 
+## Build the web app
+
+The website and the app are one page, in plain HTML, CSS and JavaScript. Link the library without `eval`, which the page
+forbids, then put both together:
+
+```sh
+emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON -DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0
+cmake --build build/wasm
+node --test website/app/views.test.mjs
+python3 website/build.py build/wasm/wasm/dist build/site/ritzel
+python3 -m http.server -d build/site
+```
+
+Open <http://localhost:8000/ritzel/>. The [design](design/ritzel.html) is drawn from the same screens: `node design/build.mjs`.
+
 ## Build the Android app
 
 Use a JDK 17 or later (Android Studio's), the Android SDK, NDK 28.2.13676358, and CMake and Ninja on the path.
@@ -93,7 +110,8 @@ cd android
 | [`di2/`](di2/) | The C++23 library: protocol, validation and a simulated bike, with packages for JavaScript, Kotlin and Swift |
 | [`android/`](android/) | The Android app |
 | [`spec/`](spec/) | What is known of the bike, and where it comes from |
-| [`website/`](website/) | The website |
+| [`website/`](website/) | The website, which is also the web app |
+| [`design/`](design/) | The design, as one HTML page |
 
 To ride with the gears on screen and in the recording, see [Kinora](https://github.com/andiwand/kinora).
 

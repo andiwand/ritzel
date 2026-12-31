@@ -1,0 +1,19 @@
+{
+  "id": "/ritzel/",
+  "name": "Ritzel",
+  "short_name": "Ritzel",
+  "description": "Set up the electronic shifting of your own bike.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffc524",
+  "theme_color": "#ffc524",
+  "categories": ["utilities", "sports"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

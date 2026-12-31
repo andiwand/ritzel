@@ -4,6 +4,8 @@ What changed for people who use Ritzel, newest first.
 
 ## Unreleased
 
+- The website is now the app: connect a bike or try the demo bike, right in the browser. It can be installed and works offline.
+- A new look and a new logo.
 - Developers can try simulated readings and connection failures from Kotlin, Swift and JavaScript.
 - A logo, also as the app's icon, and a website.
 - The project begins: an app with an empty start page.

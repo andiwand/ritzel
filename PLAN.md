@@ -13,7 +13,7 @@ Keep Shimano's app for recovery and all firmware updates. Firmware updates are o
 - Android scaffolding, tests, CI and an empty start page
 - [C++23 library and simulator](di2/) with [read-only decoders](spec/telemetry.md) tested on synthetic data
 - Local packages for Kotlin/JNI, Swift and TypeScript/WebAssembly. CI checks the bindings and builds the AAR and npm archive
-- [Logo and website](website/), saying plainly what works and what doesn't
+- [Website and installable web app](website/) in one, after the [design](design/ritzel.html). Settings only on the demo bike
 - Keep protocol logic in C++. Each platform handles Bluetooth permissions, device choice, pairing and connections.
   Kinora stays independent until the library has proved itself on the bike.
 
@@ -32,7 +32,7 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 ### 1. Connect and show what is there
 
-- Start a static web app on the [WebAssembly session](di2/wasm/README.md), first with the simulator, then with Web Bluetooth
+- Try the web app on the real bike. So far it has only met the simulator and a fake Bluetooth device
 - Find out what a browser may reach on the bike: services, pairing with the passkey, reconnecting
 - Find the bike, connect, reconnect, and say plainly what is wrong when it doesn't work
 - Battery, gear, model and firmware, as far as the bike tells them freely
