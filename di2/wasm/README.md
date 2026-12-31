@@ -1,22 +1,44 @@
 # @ritzel/di2
 
-A read-only simulator and decoder. Serve the bundled WebAssembly file locally with MIME type
-`application/wasm`. Pass `{ wasmURL }` to `createDi2` when a bundler moves it.
+Read-only bike data or a local simulator for a static site. Serve `index.js`, `link.js`, `di2.mjs`
+and `di2.wasm` together from the same origin. Use MIME type `application/wasm` for the binary.
+Pass `{ wasmURL }` to `createDi2` if a bundler moves it.
+
+## One interface for both modes
 
 ```js
-import { createDi2 } from "@ritzel/di2";
+import { createDi2, bluetoothSupport } from "@ritzel/di2";
 
-const di2 = await createDi2();
-const session = di2.session();
-try {
-  const example = session.simulate("ride");
-  console.log(example.rear.number); // 7 on the simulated bike
-} finally {
-  session.close();
-}
+const api = await createDi2();
+const demo = api.simulator();
+const off = demo.observe(({ status, issue, snapshot }) => {
+  // Render the state here. Label all simulated readings as demo data.
+});
+await demo.connect();
+demo.show("lowBattery");
+demo.disconnect();
+off();
+demo.close();
 ```
 
-A session cannot open a Bluetooth connection. The host chooses the device and supplies data.
-Use one session per connection attempt. Signal `connect()`, then `ready()` after gear service discovery.
-Pass only the selected characteristic's bytes to `receive`. Ignore stale callbacks and call `disconnect()`
-when the connection ends. Unknown fields are null. Treat `unverifiedFront` as a guess.
+For a real bike, create `api.bluetooth()` instead. Initialize the module before installing the click
+handler. Call `link.connect()` directly inside a user gesture to open the browser's filtered chooser
+and connect to the chosen bike. To separate selection and connection, call `await link.scan()`
+from the click and then `await link.connect()` only if the status is `selected`.
+
+Use only your own stationary bike after disconnecting E-TUBE. Real-device behavior is unverified.
+The browser handles permissions. Never collect passkeys in the page.
+
+- `bluetoothSupport()` reports `insecure`, `unsupported` or `available`. Availability only covers the API.
+- `observe(callback)` immediately reports the current state and returns an unsubscribe function.
+  The same state is available as `link.state`. See [the types](index.d.ts) for the status and issue strings.
+- Cancellation returns to idle. After signal loss, `lost` clears the readings and `connect()` retries the
+  same choice with fresh discovery. There is no background retry. `disconnect()` forgets the local choice.
+  `close()` also releases observers. Close the old link before changing modes.
+- Render absent fields as unknown. Do not assign a chainring label to `unverifiedFront`.
+  Only populated simulated snapshots have a frozen `demoProfile`. Its `examples` are invented.
+  It cannot be used for restore.
+- `api.session()` remains available for applications supplying their own transport. Feed it
+  characteristic values as `Uint8Array`, then call `close()` at the end of the session.
+
+Nothing in this package configures the bike, contacts a backend or logs peripheral identifiers.

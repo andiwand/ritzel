@@ -39,8 +39,12 @@ public struct Snapshot: Equatable, Sendable {
     public let unverifiedFront: Gear?
     public let model: String?
     public let firmware: String?
+    public let demoProfileJSON: String?
 
     fileprivate init(_ value: di2_state) {
+        var copy = value
+        let demo = String(cString: di2_demo_profile(&copy))
+        demoProfileJSON = demo.isEmpty ? nil : demo
         phase = Phase(rawValue: value.phase)!
         problem = Problem(rawValue: value.error)!
         simulated = value.simulated != 0

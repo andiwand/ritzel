@@ -4,6 +4,29 @@ export interface Gear {
   readonly number: number;
   readonly count: number;
 }
+export interface DemoProfile {
+  readonly simulated: true;
+  readonly components: readonly {
+    readonly role: "rearDerailleur" | "frontDerailleur" | "leftShifter" | "rightShifter" | "battery";
+    readonly model: string;
+    readonly firmware: string;
+    readonly bluetoothFirmware?: string;
+  }[];
+  readonly settings: {
+    readonly chainrings: readonly number[];
+    readonly modes: { readonly S1: string; readonly S2: string };
+    readonly multiShift: boolean;
+    readonly wireless: readonly string[];
+    readonly adjustment: { readonly front: number; readonly rear: number };
+  };
+  /** Illustrative settings, never read from a real bike. */
+  readonly examples: {
+    readonly activeMode: string;
+    readonly shiftSpeed: string;
+    readonly shiftLimit: number;
+    readonly buttons: Readonly<Record<"leftX" | "leftY" | "rightX" | "rightY", string>>;
+  };
+}
 export interface Snapshot {
   readonly phase: "idle" | "connecting" | "connected" | "wrongDevice" | "connectionFailed";
   readonly problem: "none" | "outOfOrder" | "invalidLength" | "invalidValue";
@@ -13,6 +36,7 @@ export interface Snapshot {
   readonly unverifiedFront: Gear | null;
   readonly model: string | null;
   readonly firmware: string | null;
+  readonly demoProfile: DemoProfile | null;
 }
 export interface Session {
   readonly snapshot: Snapshot;
@@ -26,7 +50,27 @@ export interface Session {
   close(): void;
 }
 export interface Di2 {
+  bluetooth(): BikeLink;
+  simulator(scenario?: Scenario): Simulator;
   uuid(reading: Reading): { service: string; characteristic: string };
   session(): Session;
 }
+export type LinkIssue = "insecure" | "unsupported" | "permission" | "cancelled" | "wrongDevice" | "connectionFailed" | "timeout";
+export interface LinkState {
+  readonly status: "idle" | "choosing" | "selected" | "connecting" | "connected" | "lost" | "failed";
+  readonly issue: LinkIssue | null;
+  readonly snapshot: Snapshot;
+}
+export interface BikeLink {
+  readonly state: LinkState;
+  observe(listener: (state: LinkState) => void): () => void;
+  scan(): Promise<LinkState>;
+  connect(): Promise<LinkState>;
+  disconnect(): LinkState;
+  close(): void;
+}
+export interface Simulator extends BikeLink {
+  show(scenario: Scenario): LinkState;
+}
+export function bluetoothSupport(): "available" | "insecure" | "unsupported";
 export function createDi2(options?: { wasmURL?: string | URL }): Promise<Di2>;

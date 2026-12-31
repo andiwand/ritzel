@@ -5,7 +5,7 @@ Kinora cites [observations from a single-chainring RD-M8250](https://github.com/
 **No measurements yet** on [our RD-R7150](bike.md). The tests use synthetic values.
 
 Pass the characteristic value alone to the [decoders](../di2/include/di2/telemetry.hpp).
-Offsets start at zero. The library never connects to a device.
+Offsets start at zero. The [Bluetooth adapters](access.md) handle device connections outside C++.
 
 ## Battery
 
@@ -17,6 +17,8 @@ specifies one unsigned byte from 0 to 100 percent. A missing reading is distinct
 
 **Source.** Kinora listens on Shimano service `000018ef-5348-494d-414e-4f5f424c4500`,
 characteristic `00002ac1-5348-494d-414e-4f5f424c4500`. Only the 17-byte layout is recognized.
+The [source observations](https://github.com/vanderkley/garmin-edge-di2/blob/main/docs/PROTOCOL.md)
+also report 3- and 6-byte packets. The session ignores those without replacing the gear.
 
 | Byte | Meaning | Evidence |
 |---|---|---|
@@ -42,5 +44,9 @@ limit. Missing values stay unknown. Neither value establishes a component invent
 
 ## Simulator
 
-**Source.** Synthetic examples in `di2/src/session.cpp`. The identifiers `DEMO` and `0.0`, battery levels,
-gear positions and failures are invented. The same parsers handle real and simulated characteristic values.
+**Source.** The simulator in `di2/src/session.cpp` uses the five [recorded components](bike.md),
+the pre-update RD version 4.3.1, the Customize overview and the two Maintenance offsets.
+These observations were made at different times. They are combined only for the demo.
+
+**Guess.** Battery percentages, gear readings, failures and the entire `examples` section (button assignments,
+mode, speed and shift limit) are synthetic. No live session has a demo profile.

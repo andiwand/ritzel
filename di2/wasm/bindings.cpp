@@ -36,6 +36,7 @@ class Session {
         result.set("phase", state.phase);
         result.set("problem", state.error);
         result.set("simulated", state.simulated != 0);
+        result.set("demoProfile", std::string(di2_demo_profile(&state)));
         result.set("battery",
                    state.has_battery ? emscripten::val(state.battery) : emscripten::val::null());
         result.set("rear", position(state.rear, state.rear_count));
@@ -58,6 +59,8 @@ EMSCRIPTEN_BINDINGS(ritzel) {
         .function("simulate", &Session::simulate)
         .function("apply", &Session::apply)
         .function("snapshot", &Session::snapshot);
+    emscripten::function(
+        "advertisement", +[]() { return std::string(di2_advertisement_service()); });
     emscripten::function("service", +[](int event) { return std::string(di2_service(event)); });
     emscripten::function(
         "characteristic", +[](int event) { return std::string(di2_characteristic(event)); });

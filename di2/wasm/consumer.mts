@@ -1,6 +1,13 @@
-import { createDi2, type Snapshot } from "@ritzel/di2";
+import { createDi2, type BikeLink, type Snapshot } from "@ritzel/di2";
 
 const api = await createDi2();
+const link: BikeLink = api.simulator();
+const unsubscribe = link.observe(() => {});
+if ((await link.connect()).snapshot.demoProfile?.components.length !== 5) {
+  throw new Error("Missing simulated components");
+}
+unsubscribe();
+link.close();
 const session = api.session();
 try {
   const snapshot: Snapshot = session.simulate("lowBattery");

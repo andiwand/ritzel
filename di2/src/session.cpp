@@ -75,6 +75,10 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
         }
         break;
     case DI2_GEARS:
+        // The same characteristic also carries short non-gear notifications.
+        if (bytes.size() == 3 || bytes.size() == 6) {
+            break;
+        }
         if (const auto gears = di2::parse_gears(bytes)) {
             state.rear = gears->rear.number;
             state.rear_count = gears->rear.count;
@@ -97,6 +101,10 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
 }
 
 } // namespace
+
+const char* di2_advertisement_service() {
+    return "000018ff-5348-494d-414e-4f5f424c4500";
+}
 
 const char* di2_service(int event) {
     for (const auto& reading : readings) {
@@ -140,8 +148,8 @@ void di2_simulate(di2_state* state, int scenario) {
     } else {
         update(*state, DI2_READY, {});
         if (scenario != DI2_DEMO_MISSING) {
-            constexpr std::uint8_t model[] = {'D', 'E', 'M', 'O'};
-            constexpr std::uint8_t firmware[] = {'0', '.', '0'};
+            constexpr std::uint8_t model[] = {'R', 'D', '-', 'R', '7', '1', '5', '0'};
+            constexpr std::uint8_t firmware[] = {'4', '.', '3', '.', '1'};
             constexpr std::array<std::uint8_t, 17> gears{0, 0, 0, 1, 2, 7, 12};
             const std::uint8_t battery = scenario == DI2_DEMO_LOW_BATTERY ? 12 : 86;
             update(*state, DI2_MODEL, model);
@@ -156,4 +164,35 @@ void di2_simulate(di2_state* state, int scenario) {
         }
     }
     state->simulated = 1;
+}
+
+const char* di2_demo_profile(const di2_state* state) {
+    if (!state || !state->simulated || state->phase != DI2_CONNECTED || !state->has_battery) {
+        return "";
+    }
+    // See spec/bike.md for the source of each field. The rear version is the
+    // pre-update example. Group invented details separately from observed values.
+    return R"json({
+        "simulated": true,
+        "components": [
+            {"role":"rearDerailleur","model":"RD-R7150","firmware":"4.3.1","bluetoothFirmware":"4.1.0.0"},
+            {"role":"frontDerailleur","model":"FD-R7150","firmware":"4.2.0"},
+            {"role":"leftShifter","model":"ST-R7170-L","firmware":"4.3.0"},
+            {"role":"rightShifter","model":"ST-R7170-R","firmware":"4.3.0"},
+            {"role":"battery","model":"BT-DN300","firmware":"4.2.0"}
+        ],
+        "settings": {
+            "chainrings":[50,34],
+            "modes":{"S1":"semiSynchronized","S2":"synchronized"},
+            "multiShift":true,
+            "wireless":["ANT","Bluetooth LE"],
+            "adjustment":{"front":0,"rear":-2}
+        },
+        "examples": {
+            "activeMode":"manual",
+            "shiftSpeed":"normal",
+            "shiftLimit":2,
+            "buttons":{"leftX":"frontUp","leftY":"frontDown","rightX":"rearUp","rightY":"rearDown"}
+        }
+    })json";
 }

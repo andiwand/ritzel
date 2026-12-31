@@ -64,6 +64,13 @@ enum di2_scenario {
 // Replaces the state. Only a fresh connect or disconnect leaves simulation.
 void di2_simulate(di2_state* state, int scenario);
 
+// Static UTF-8 JSON for a populated demo only. Empty for live or incomplete sessions.
+// The example values are for display and must never be treated as a backup.
+const char* di2_demo_profile(const di2_state* state);
+
+// Service used to filter advertisements only. Do not open the setup service.
+const char* di2_advertisement_service(void);
+
 // Full GATT UUIDs for the four reading events. Empty for other events.
 const char* di2_service(int event);
 const char* di2_characteristic(int event);

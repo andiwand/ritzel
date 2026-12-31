@@ -1,10 +1,20 @@
 import initialize from "./di2.mjs";
+import { bluetooth, simulator } from "./link.js";
+export { bluetoothSupport } from "./link.js";
 
 const phases = ["idle", "connecting", "connected", "wrongDevice", "connectionFailed"];
 const problems = ["none", "outOfOrder", "invalidLength", "invalidValue"];
 const scenarios = ["ride", "lowBattery", "missing", "disconnected", "failure", "wrongDevice", "badPacket"];
 const readings = ["battery", "gears", "model", "firmware"];
 const empty = new Uint8Array();
+
+function immutable(value) {
+  if (value && typeof value === "object") {
+    for (const child of Object.values(value)) immutable(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
 function code(keys, key, first) {
   const index = keys.indexOf(key);
@@ -15,7 +25,9 @@ function code(keys, key, first) {
 // Initialize once per page or worker. Each session has independent state.
 export async function createDi2(options = {}) {
   const wasm = await initialize(options.wasmURL ? { locateFile: () => String(options.wasmURL) } : {});
-  return {
+  const api = {
+    bluetooth: () => bluetooth(api, wasm.advertisement()),
+    simulator: scenario => simulator(api, scenario),
     uuid(reading) {
       const event = code(readings, reading, 6);
       return { service: wasm.service(event), characteristic: wasm.characteristic(event) };
@@ -26,7 +38,8 @@ export async function createDi2(options = {}) {
         const value = native.snapshot();
         value.phase = phases[value.phase];
         value.problem = problems[value.problem];
-        return value;
+        value.demoProfile = value.demoProfile ? JSON.parse(value.demoProfile) : null;
+        return immutable(value);
       }
       function apply(event, bytes = empty) {
         native.apply(event, bytes);
@@ -53,4 +66,5 @@ export async function createDi2(options = {}) {
       };
     },
   };
+  return api;
 }

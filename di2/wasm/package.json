@@ -8,5 +8,5 @@
     ".": { "types": "./index.d.ts", "import": "./index.js" },
     "./di2.wasm": "./di2.wasm"
   },
-  "files": ["index.js", "index.d.ts", "di2.mjs", "di2.wasm"]
+  "files": ["index.js", "link.js", "index.d.ts", "di2.mjs", "di2.wasm"]
 }

@@ -29,13 +29,21 @@ test("demos are isolated from real sessions", () => {
   const other = di2.session();
   const demo = session.simulate("ride");
   assert.equal(demo.simulated, true);
-  assert.equal(demo.model, "DEMO");
+  assert.equal(demo.model, "RD-R7150");
+  assert.deepEqual(demo.demoProfile.components.map(c => c.model),
+    [demo.model, "FD-R7150", "ST-R7170-L", "ST-R7170-R", "BT-DN300"]);
+  assert.equal(demo.firmware, demo.demoProfile.components[0].firmware);
+  assert.deepEqual(demo.demoProfile.settings.adjustment, { front: 0, rear: -2 });
+  assert.equal(demo.demoProfile.examples.buttons.rightX, "rearUp");
+  assert.throws(() => { demo.demoProfile.components[0].model = "replacement"; }, TypeError);
   assert.equal(demo.battery, 86);
   assert.equal(demo.rear.number, 7);
   assert.equal(other.snapshot.phase, "idle");
   assert.equal(session.simulate("missing").battery, null);
+  assert.equal(session.snapshot.demoProfile, null);
   assert.equal(session.simulate("badPacket").problem, "invalidLength");
   assert.equal(session.connect().simulated, false);
+  assert.equal(session.snapshot.demoProfile, null);
   assert.throws(() => session.simulate("missingCase"), RangeError);
   session.close();
   other.close();

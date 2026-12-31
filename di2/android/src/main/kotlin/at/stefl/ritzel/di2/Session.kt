@@ -51,6 +51,7 @@ data class Snapshot(
     val unverifiedFront: Gear? = null,
     val model: String? = null,
     val firmware: String? = null,
+    val demoProfileJson: String? = null,
 )
 
 /** Use one session per connection attempt. Send callbacks in order on one thread. */
@@ -85,6 +86,7 @@ class Session {
                 if (raw.front == 0) null else Gear(raw.front, raw.frontCount),
                 raw.model.ifEmpty { null },
                 raw.firmware.ifEmpty { null },
+                raw.demoProfileJson.ifEmpty { null },
             )
         return snapshot
     }
@@ -101,6 +103,7 @@ private class Raw(
     val frontCount: Int,
     val model: String,
     val firmware: String,
+    val demoProfileJson: String,
 )
 
 private object Native {
