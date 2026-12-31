@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", "spec/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "di2/**", "spec/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "spec/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "di2/**", "spec/**", ".github/workflows/android.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,6 +32,12 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
+      - name: Install native tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          sdkmanager "ndk;28.2.13676358"
+
       - name: Build, test, lint, and check the format
         run: ./gradlew build spotlessCheck
 
@@ -39,3 +45,23 @@ jobs:
         with:
           name: ritzel-debug-apk
           path: android/*/build/outputs/apk/debug/*.apk
+
+      - name: Verify the AAR and record native sizes
+        working-directory: di2/android/build/outputs/aar
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from pathlib import Path
+          from zipfile import ZipFile
+          aar = Path("di2-release.aar")
+          print(f"Android library – {aar.stat().st_size} bytes")
+          with ZipFile(aar) as archive:
+              for abi in ("arm64-v8a", "armeabi-v7a", "x86_64", "x86"):
+                  entry = archive.getinfo(f"jni/{abi}/libritzel_di2.so")
+                  print(f"- {abi} – {entry.file_size} bytes")
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ritzel-di2-android
+          path: di2/android/build/outputs/aar/di2-release.aar
+          if-no-files-found: error

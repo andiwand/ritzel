@@ -4,18 +4,93 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["di2/**", "spec/**", ".github/workflows/di2.yml"]
+    paths: ["di2/**", "spec/**", "Package.swift", ".github/workflows/di2.yml"]
   pull_request:
-    paths: ["di2/**", "spec/**", ".github/workflows/di2.yml"]
+    paths: ["di2/**", "spec/**", "Package.swift", ".github/workflows/di2.yml"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  native:
+    name: GCC, release
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: cmake -S di2 -B build/native -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S di2 -B build/native -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -Werror"
       - run: cmake --build build/native
       - run: ctest --test-dir build/native --output-on-failure
+      - name: Record library size
+        run: |
+          echo "Linux static archive – $(stat -c %s build/native/libdi2.a) bytes" >> "$GITHUB_STEP_SUMMARY"
+
+  clang:
+    name: Clang, sanitizers and fuzzing
+    runs-on: ubuntu-24.04
+    env:
+      CXX: clang++-18
+      CXXFLAGS: -stdlib=libc++ -Wall -Wextra -Wpedantic -Werror -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install LLVM tools and libc++
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 clang-format-18 clang-tidy-18 libc++-18-dev libc++abi-18-dev libclang-rt-18-dev
+      - name: Check C++ formatting
+        run: git ls-files -z 'di2/*.cpp' 'di2/*.h' 'di2/*.hpp' | xargs -0 clang-format-18 --dry-run --Werror
+      - run: cmake -S di2 -B build/clang -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cmake --build build/clang
+      - run: ctest --test-dir build/clang --output-on-failure
+      - run: clang-tidy-18 -p build/clang --warnings-as-errors='*' di2/src/*.cpp di2/tests/*_test.cpp
+      - run: cmake -S di2 -B build/fuzz -DDI2_FUZZ=ON -DBUILD_TESTING=OFF
+      - run: cmake --build build/fuzz
+      - run: build/fuzz/fuzz -runs=20000 -max_len=128
+
+  apple:
+    name: Swift package on macOS and iOS
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift test
+      - name: Cross-compile for iPhone
+        run: swift build --scratch-path build/swift-ios --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --triple arm64-apple-ios17.0 -c release
+
+  wasm:
+    name: WebAssembly and npm package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: emscripten-core/emsdk
+          ref: 6abe5123c34a7751a2d5b679e856b2591ba04145 # 3.1.73
+          path: build/emsdk
+          persist-credentials: false
+      - name: Build and test the C++ and JavaScript APIs
+        run: |
+          build/emsdk/emsdk install 3.1.73
+          build/emsdk/emsdk activate 3.1.73
+          source build/emsdk/emsdk_env.sh
+          emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON
+          cmake --build build/wasm
+          ctest --test-dir build/wasm --output-on-failure
+      - name: Pack and check the consumer API
+        working-directory: build/wasm/wasm/dist
+        run: |
+          npm pack --ignore-scripts
+          mkdir ../consumer
+          cp ../../../../di2/wasm/consumer.mts ../consumer/
+          cd ../consumer
+          npm install --ignore-scripts --no-audit --no-fund --no-save typescript@5.9.3 ../dist/*.tgz
+          node_modules/.bin/tsc --strict --module nodenext --target es2022 consumer.mts
+          node consumer.mjs
+          stat -c '%n – %s bytes' ../dist/*.wasm ../dist/*.tgz >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ritzel-di2-npm
+          path: build/wasm/wasm/dist/*.tgz
+          if-no-files-found: error
