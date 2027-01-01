@@ -1,4 +1,5 @@
 #include <di2/switch_trial.hpp>
+#include <di2/telemetry.hpp>
 
 #include <algorithm>
 
@@ -19,6 +20,33 @@ std::array<std::uint8_t, 10> paddle(std::uint8_t slot, Function x, bool released
     return {0x33, 0x41, 0x18, slot, idle_x, y, 0xe0, 0xe0, 1, 0xff};
 }
 } // namespace
+
+std::optional<LeverReading>
+read_lever(std::uint8_t slot, std::span<const std::span<const std::uint8_t>> events) noexcept {
+    const std::array<std::uint8_t, 10> request{0, 0x13, 0x41, 0x20, slot, 1, 3, 0, 0, 0};
+    const std::array<std::uint8_t, 10> version{0x33, 0x41, 0x22, slot, 3, 3, 0x43, 0, 0, 0xff};
+    if (slot > 3 || events.size() != 4 || !std::ranges::equal(events[0], request) ||
+        !std::ranges::equal(events[2], version)) {
+        return std::nullopt;
+    }
+
+    // Both levers reported an X press, idle C and S, and the same two trailing bytes.
+    constexpr std::array<std::uint8_t, 4> tail{0xe0, 0xe0, 1, 0xff};
+    for (const auto report : {events[1], events[3]}) {
+        if (report.size() != 10 || !std::ranges::equal(report.last(4), tail)) {
+            return std::nullopt;
+        }
+    }
+    PaddleReader reader;
+    if (!reader.receive(events[1])) {
+        return std::nullopt;
+    }
+    const auto tap = reader.receive(events[3]).value_or(std::nullopt);
+    if (!tap || !tap->pressed_x || tap->slot != slot) {
+        return std::nullopt;
+    }
+    return LeverReading{slot, tap->x, tap->y};
+}
 
 std::optional<SwitchTrial> SwitchTrial::start(std::uint8_t slot, std::uint8_t live_x,
                                               std::uint8_t live_y, FrontAction target) noexcept {

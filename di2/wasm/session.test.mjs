@@ -4,6 +4,22 @@ import { pathToFileURL } from "node:url";
 const { createDi2 } = await import(pathToFileURL("index.js"));
 const di2 = await createDi2();
 
+test("offline lever reads bind the press, version and release to the requested position", () => {
+  const request = Uint8Array.of(0, 0x13, 0x41, 0x20, 0, 1, 3, 0, 0, 0);
+  const press = Uint8Array.of(0x33, 0x41, 0x18, 0, 5, 0xe4, 0xe0, 0xe0, 1, 0xff);
+  const version = Uint8Array.of(0x33, 0x41, 0x22, 0, 3, 3, 0x43, 0, 0, 0xff);
+  const release = Uint8Array.of(0x33, 0x41, 0x18, 0, 0x25, 0xe4, 0xe0, 0xe0, 1, 0xff);
+  const events = [request, press, version, release];
+  assert.deepEqual(di2.readLever(0, events), { slot: 0, liveX: 5, liveY: 4, version: "4.3.0" });
+  assert.equal(di2.readLever(1, events), null);
+  for (const bad of [events.slice(1), [...events, release], [request, release, version, press],
+    [request, press, version.with(6, 0x44), release], [request.with(1, 0x14), press, version, release]]) {
+    assert.equal(di2.readLever(0, bad), null);
+  }
+  assert.throws(() => di2.readLever(256, events), RangeError);
+  assert.throws(() => di2.readLever(0, [Array.from(request)]), TypeError);
+});
+
 test("offline left X checks require an ordered exchange for the same lever", () => {
   const before = { slot: 1, liveX: 2, liveY: 3, target: "Front next" };
   const change = Uint8Array.of(0, 0x13, 0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0);

@@ -77,7 +77,8 @@ recognized functions in `data/paddles-*.json`. Open it alongside a Cyclist file 
 screen. A difference is saved even if an optional `--compare` check fails. Unknown functions prevent export.
 
 The tool waits up to one minute, requests exit and disconnects. If the connection drops during
-exit, the tool discards both readings. Let cleanup finish even after Ctrl+C.
+exit, the tool discards both readings. To cancel at “Ready”, press Ctrl+C once and wait for
+the exit and disconnect checks. If either fails, check the bike before continuing.
 The press and release must agree on both codes. [Cyclist’s layout](../spec/telemetry.md#wireless-switch-reports)
 defines X and Y. Live readings cannot serve as a settings backup. The tool never changes settings,
 stores credentials or retries a login.

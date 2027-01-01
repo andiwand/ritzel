@@ -190,9 +190,28 @@ class ButtonTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_opener_still_closes(self):
         self.link.send_opener.side_effect = TimeoutError
-        with self.assertRaises(TimeoutError):
+        with self.assertRaisesRegex(CheckError, "open button mode"):
             await self.reader.read(self.client)
         self.link.write.assert_awaited_once()
+
+    async def test_disconnected_opener_never_prompts_for_a_tap(self):
+        self.link.send_opener.side_effect = self.reader.disconnected
+        self.reader.collect = AsyncMock()
+        with self.assertRaisesRegex(CheckError, "interrupted"):
+            await self.reader.read(self.client)
+        self.reader.collect.assert_not_awaited()
+        self.link.write.assert_not_awaited()
+
+    async def test_cancel_during_taps_exits_once_and_discards_late_data(self):
+        task = await self.open()
+        self.send(frame(1, 2, 0xe3))
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.send(frame(1, 0x22, 0xe3))
+        self.assertFalse(self.reader.listening)
+        self.assertFalse(self.reader.codes)
+        self.link.write.assert_awaited_once_with(self.client, "exit", b"c")
 
     async def test_comparison_never_enters_button_mode_without_automatic_sides(self):
         self.reader.require_slots = True

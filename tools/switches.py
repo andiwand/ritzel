@@ -129,7 +129,12 @@ class ButtonCheck:
         print("Button mode exit sent.", flush=True)
 
     async def read(self, client):
-        await self.identify(client)
+        try:
+            await self.identify(client)
+        except (CheckError, TimeoutError):
+            raise
+        except Exception:
+            raise CheckError("Lever detection failed before button mode.") from None
         # A half-open session can leave shifting paused. Finish opening before closing on cancel.
         opener = asyncio.create_task(asyncio.wait_for(self.link.send_opener(client), timeout=15))
         try:
@@ -138,6 +143,10 @@ class ButtonCheck:
             except asyncio.CancelledError:
                 await asyncio.gather(opener, return_exceptions=True)
                 raise
+            except Exception:
+                raise CheckError("Could not open button mode. No retry.") from None
+            if self.lost or not client.is_connected:
+                raise CheckError("Connection lost while opening button mode.")
             return await self.collect()
         finally:
             self.listening = False

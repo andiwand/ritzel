@@ -3,9 +3,43 @@
 #include <di2/session.h>
 #include <di2/switch_trial.hpp>
 #include <emscripten/bind.h>
+#include <span>
 #include <string>
 
 namespace {
+bool copy_event(const emscripten::val& event, std::span<std::uint8_t> bytes) {
+    if (event["length"].as<unsigned int>() != bytes.size()) {
+        return false;
+    }
+    auto view = emscripten::val(emscripten::typed_memory_view(bytes.size(), bytes.data()));
+    view.call<void>("set", event);
+    return true;
+}
+
+emscripten::val read_lever(std::uint8_t slot, const emscripten::val& events) {
+    std::array<std::array<std::uint8_t, 10>, 4> frames{};
+    std::array<std::span<const std::uint8_t>, 4> values{};
+    if (events["length"].as<unsigned int>() != frames.size()) {
+        return emscripten::val::null();
+    }
+    for (unsigned int i = 0; i < frames.size(); ++i) {
+        if (!copy_event(events[i], frames[i])) {
+            return emscripten::val::null();
+        }
+        values[i] = frames[i];
+    }
+    const auto reading = di2::read_lever(slot, values);
+    if (!reading) {
+        return emscripten::val::null();
+    }
+    auto result = emscripten::val::object();
+    result.set("slot", reading->slot);
+    result.set("liveX", reading->live_x);
+    result.set("liveY", reading->live_y);
+    result.set("version", std::string("4.3.0"));
+    return result;
+}
+
 std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool next,
                          const emscripten::val& events) {
     const auto target = next ? di2::FrontAction::next : di2::FrontAction::up;
@@ -16,13 +50,11 @@ std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool
     }
     std::array<std::uint8_t, 11> event{};
     for (unsigned int i = 0; i < count; ++i) {
-        const auto size = i == 0 ? 11U : 10U;
-        if (events[i]["length"].as<unsigned int>() != size) {
+        auto bytes = std::span(event).first(i == 0 ? 11U : 10U);
+        if (!copy_event(events[i], bytes)) {
             return "conflict";
         }
-        auto view = emscripten::val(emscripten::typed_memory_view(size, event.data()));
-        view.call<void>("set", events[i]);
-        trial->observe({event.data(), size});
+        trial->observe(bytes);
     }
     switch (trial->result()) {
     case di2::TrialResult::response_matches:
@@ -86,6 +118,7 @@ class Session {
 } // namespace
 
 EMSCRIPTEN_BINDINGS(ritzel) {
+    emscripten::function("readLever", &read_lever);
     emscripten::function("checkLeftX", &check_left_x);
     emscripten::class_<Session>("Session")
         .constructor<>()

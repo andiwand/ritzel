@@ -7,6 +7,17 @@
 
 namespace di2 {
 
+struct LeverReading {
+    std::uint8_t slot;
+    std::uint8_t live_x;
+    std::uint8_t live_y;
+    bool operator==(const LeverReading&) const = default;
+};
+
+// One isolated ST-R7170 4.3.0 read. The expected pairing position comes from the same session.
+[[nodiscard]] std::optional<LeverReading>
+read_lever(std::uint8_t slot, std::span<const std::span<const std::uint8_t>> events) noexcept;
+
 // Offline comparison of characteristic values from the ST-R7170-L trial.
 enum class FrontAction { up, next };
 enum class TrialResult { incomplete, conflict, response_matches };

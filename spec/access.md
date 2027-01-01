@@ -108,6 +108,11 @@ and 5/4 on the right. It exited button mode, disconnected and exported the four 
 Cyclist connection confirmed all four. This establishes that the live reading tracks this saved
 change on this pairing. The Mac did not request a shifter version or write settings.
 
+**Measured on 2027-01-01.** A Mac check failed before the paddle prompt. A fresh owner login
+reached the prompt without a usable lever layout. We cancelled with Ctrl+C while waiting for
+a tap. The exit command completed and Bleak confirmed disconnection. No settings changed.
+This tests cancellation while connected. Abrupt link loss and process termination remain untested.
+
 ### Stored assignments
 
 **Source.** Shimano describes [a separate E-TUBE connection procedure for RD-R7150](https://si.shimano.com/en/pdfs/um/7J4MW/UM-7J4MW-002-ENG.pdf#page=4)

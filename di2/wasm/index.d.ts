@@ -53,6 +53,8 @@ export interface Session {
   close(): void;
 }
 export interface Di2 {
+  readLever(slot: number, events: readonly Uint8Array[]):
+    { slot: number; liveX: number; liveY: number; version: "4.3.0" } | null;
   checkLeftX(
     before: { slot: number; liveX: number; liveY: number; target: "Front next" | "Front up" },
     events: readonly Uint8Array[]

@@ -46,6 +46,11 @@ Nothing in this package configures the bike, contacts a backend or logs peripher
 
 ## Offline switch check
 
+`api.readLever(slot, events)` checks an isolated Cyclist read from the recorded ST-R7170
+4.3.0 profile. Supply four 10-byte values in order. The request, X press, version reply and
+X release must refer to the same pairing position. The result is `{ slot, liveX, liveY, version }`
+or `null` for a missing or conflicting frame. The position alone cannot identify left or right.
+
 `api.checkLeftX({ slot, liveX, liveY, target }, events)` compares one isolated Cyclist exchange
 with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check).
 Use the left lever's current pairing position for `slot`. The wireless unit's destination is separate.

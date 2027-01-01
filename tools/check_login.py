@@ -156,27 +156,44 @@ async def authenticate(client, provider, passkey):
             raise CheckError("The bike disconnected during login.")
 
 
+async def disconnect(client):
+    try:
+        await asyncio.wait_for(client.disconnect(), timeout=10)
+    except Exception:
+        raise CheckError("Disconnection not confirmed. Check Bluetooth and shifting.") from None
+    if client.is_connected:
+        raise CheckError("Bluetooth still connected. Check the bike.")
+
+
 async def check(choice, provider, passkey, *, switches=None):
     if not re.fullmatch(r"[0-9]{6}", passkey):
         raise CheckError("Enter exactly six digits.")
     client = BleakClient(
         choice._device, timeout=30, disconnected_callback=switches.disconnected if switches else None
     )
+    stage = "connecting to the bike"
     try:
         async with asyncio.timeout(75):
             await client.connect()
             if switches:
+                stage = "checking button mode support"
                 switches.preflight(client)
+            stage = "checking the owner login"
             await authenticate(client, provider, passkey)
         if switches:
+            stage = "reading the levers"
             return await switches.read(client)
+    except (CheckError, TimeoutError):
+        raise
+    except Exception:
+        raise CheckError(f"Check failed while {stage}. No retry.") from None
     finally:
+        cleanup = asyncio.create_task(disconnect(client))
         try:
-            await asyncio.wait_for(client.disconnect(), timeout=10)
-        except Exception:
-            raise CheckError("Disconnection not confirmed. Check Bluetooth and shifting.") from None
-        if client.is_connected:
-            raise CheckError("Bluetooth still connected. Check the bike.")
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            await cleanup
+            raise
 
 
 async def main(switches=False, compare=None, save_switches=False):

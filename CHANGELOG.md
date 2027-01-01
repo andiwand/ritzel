@@ -22,6 +22,8 @@
 - Export four live functions on macOS after automatic lever identification and disconnect.
   Discard incomplete taps and readings interrupted during button mode exit.
 - Replay recorded left X changes and restores offline. Check the request, press, settings echo and release.
+- Check recorded ST-R7170 reads against the pairing position and 4.3.0 firmware reply.
+- Report the failed stage of a Mac check and finish disconnecting when cancelled.
 
 ### Demo and apps
 

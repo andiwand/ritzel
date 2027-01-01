@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -5,8 +6,19 @@
 #include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
 #include <initializer_list>
+#include <span>
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    if (size >= 30) {
+        const std::array<std::span<const std::uint8_t>, 4> frames{
+            {{data, 10}, {data + 10, 10}, {data + 20, 10}, {data + 30, size - 30}}};
+        const auto read = di2::read_lever(data[4], frames);
+        if (read && (size != 40 || read->slot != data[4] || read->live_x != data[14] ||
+                     read->live_y != (data[15] & 31))) {
+            std::abort();
+        }
+    }
+
     auto trial = di2::SwitchTrial::start(1, 2, 3, di2::FrontAction::next).value();
     trial.observe(trial.expected_request());
     if (size >= 20) {

@@ -23,20 +23,29 @@ function code(keys, key, first) {
   return index + first;
 }
 
+function validEvents(events) {
+  if (!Array.isArray(events)) throw new TypeError("Expected an array of events");
+  if (events.length > 4) return false;
+  for (const event of events) {
+    if (!(event instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+  }
+  return true;
+}
+
 // Initialize once per page or worker. Each session has independent state.
 export async function createDi2(options = {}) {
   const wasm = await initialize(options.wasmURL ? { locateFile: () => String(options.wasmURL) } : {});
   const api = {
     bluetooth: () => bluetooth(api, wasm.advertisement()),
     simulator: scenario => simulator(api, scenario),
+    readLever(slot, events) {
+      if (!Number.isInteger(slot) || slot < 0 || slot > 3) throw new RangeError("Invalid pairing position");
+      return validEvents(events) ? wasm.readLever(slot, events) : null;
+    },
     checkLeftX({ slot, liveX, liveY, target }, events) {
       if (![slot, liveX, liveY].every(v => Number.isInteger(v) && v >= 0 && v <= 255) ||
           !["Front next", "Front up"].includes(target)) throw new RangeError("Invalid left X trial");
-      if (!Array.isArray(events)) throw new TypeError("Expected an array of events");
-      if (events.length > 4) return "conflict";
-      for (const event of events) {
-        if (!(event instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
-      }
+      if (!validEvents(events)) return "conflict";
       return wasm.checkLeftX(slot, liveX, liveY, target === "Front next", events);
     },
     uuid(reading) {

@@ -114,6 +114,12 @@ derailleur and falls back to the wireless unit. The writer passes that unit's sl
 destination. `DcasWUnitDataLink.setWirelessSwitchCondition` puts the lever's pairing position
 in byte 2 of the internal `41 20` command (counting from zero). These are independent inputs.
 
+**Source.** In Cyclist 5.4.8, `DataLinksPce.checkProtocolMode` takes the application slot from
+the low five bits of the first reply parameter. For a raw unit command, `BlePort.write`
+compares the destination with that slot. On a match, it replaces the internal command and
+destination with `00 13` on PCE_COMMAND. A different destination uses FREE_COMMAND.
+The prefix therefore indicates the route but does not encode the numeric slot.
+
 **Source.** The command packs four conditions in A, B, C, S order.
 Two bytes contain pairs of low nibbles. A third holds two high bits per
 condition. The settings model uses 0 for Front up, 1 for Front down, 18 for Front Shift Next
@@ -138,15 +144,18 @@ values in Cyclist 5.4.8 on one RD-R7150 with ST-R7170 levers. The left lever was
 **Measured.** The press came 19.95 s and 7.41 s after the requests. The echoes followed
 the presses by 34 and 35 ms. The release reports arrived about a second after each press.
 These intervals include the rider’s response. They do not establish timeouts.
-No other ATT write was seen on the same connection within two seconds of either request.
+The filter found no other unfragmented ATT Write Request or Write Command with at least
+three value bytes on that connection within two seconds of either request. Shorter writes,
+fragments and commands outside those windows were not checked.
 Both requests preserved Y and encoded C and S as NONE. Both unused live samples were `E0`.
 
 **Measured.** A left lever read used `00 13 41 20 01 01 03 00 00 00`. Its reply was
 `33 41 22 01 03 03 43 00 00 FF`. The `03` operation returned version 4.3.0.
 The `11` operation echoed the settings instead. A `41 22` prefix alone cannot distinguish them.
 
-**Measured.** The [offline checker](../di2/src/switch_trial.cpp) matched both recorded
-exchanges. It checks all four values exactly, including the Y press and release.
+**Measured.** The [offline checker](../di2/src/switch_trial.cpp) matched one read at
+position 1 (X/Y codes 2/3) and two at position 0 (5/4). Each had an X press, a 4.3.0
+version reply and an X release. The checker also matched both recorded writes.
 Cyclist showed only left X changed during the session. After restoration, a new connection
 confirmed all four original assignments and all 23 visible fields matched the backup.
 
@@ -154,7 +163,7 @@ confirmed all four original assignments and all 23 visible fields matched the ba
 
 **Unknown.** Before [a Ritzel trial](../PLAN.md#3-buttons), verify the current wireless
 destination, left pairing position and firmware independently. Confirm the full scope of
-the operation beyond the filtered packets. Test setup exit after interruption, then read
+the operation beyond the filtered packets. Test setup exit after link loss, then read
 the actual assignments before offering the original value. Never retry automatically.
 
 **Source.** The [partial backup](../website/app/backup.js) lacks the active mode, position control,

@@ -158,6 +158,35 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             await self.attempt()
         self.assertNotIn("private", str(caught.exception))
 
+    async def test_cancel_during_disconnect_waits_for_confirmation(self):
+        started = asyncio.Event()
+        finish = asyncio.Event()
+
+        async def disconnect():
+            started.set()
+            await finish.wait()
+            self.disconnect()
+
+        self.client.disconnect.side_effect = disconnect
+        task = asyncio.create_task(self.attempt())
+        await asyncio.wait_for(started.wait(), 1)
+        task.cancel()
+        await asyncio.sleep(0)
+        self.assertFalse(task.done())
+        finish.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertFalse(self.client.is_connected)
+        self.client.disconnect.assert_awaited_once()
+
+    async def test_connection_error_names_stage_without_backend_details(self):
+        self.client.connect.side_effect = BleakError("private")
+        with self.assertRaisesRegex(login.CheckError, "connecting to the bike") as caught:
+            await self.attempt()
+        self.assertNotIn("private", str(caught.exception))
+        self.client.disconnect.assert_awaited_once()
+        self.client.write_gatt_char.assert_not_called()
+
     async def test_invalid_input_never_opens_bluetooth(self):
         self.credential = "invalid"
         with self.assertRaises(login.CheckError):

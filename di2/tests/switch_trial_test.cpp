@@ -1,5 +1,6 @@
 #include <di2/switch_trial.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -34,6 +35,36 @@ constexpr Reply echo_up{0x33, 0x41, 0x22, 1, 3, 0x11, 0x01, 0xff, 0, 0xff};
 constexpr Reply release_up{0x33, 0x41, 0x18, 1, 0xe2, 0x23, 0xe0, 0xe0, 1, 0xff};
 constexpr Reply version{0x33, 0x41, 0x22, 1, 3, 3, 0x43, 0, 0, 0xff};
 
+void readback() {
+    constexpr Reply request{0, 0x13, 0x41, 0x20, 1, 1, 3, 0, 0, 0};
+    constexpr Reply press{0x33, 0x41, 0x18, 1, 2, 0xe3, 0xe0, 0xe0, 1, 0xff};
+    constexpr Reply release{0x33, 0x41, 0x18, 1, 0x22, 0xe3, 0xe0, 0xe0, 1, 0xff};
+    const std::array<Event, 4> events{request, press, version, release};
+    check(di2::read_lever(1, events) == di2::LeverReading{1, 2, 3}, "Measured left lever read");
+    check(!di2::read_lever(0, events), "Wrong lever requested");
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        check(!di2::read_lever(1, std::span(events).first(i)), "Interrupted read");
+        auto wrong = events;
+        auto frame = Reply{};
+        std::ranges::copy(events[i], frame.begin());
+        frame[i == 0 ? 4 : 3] = 0;
+        wrong[i] = frame;
+        check(!di2::read_lever(1, wrong), "Mixed pairing positions");
+        for (std::size_t n = 0; n < events[i].size(); ++n) {
+            wrong[i] = events[i].first(n);
+            check(!di2::read_lever(1, wrong), "Truncated read");
+        }
+    }
+    auto other = events;
+    other[2] = echo_next;
+    check(!di2::read_lever(1, other), "Write echo instead of version");
+    auto changed = release;
+    changed[4] = 0x2f;
+    other = events;
+    other[3] = changed;
+    check(!di2::read_lever(1, other), "Function changed during read");
+}
+
 void replay(SwitchTrial trial, const std::array<Event, 4>& events) {
     for (const auto event : events) {
         check(trial.result() == TrialResult::incomplete, "No early match");
@@ -65,6 +96,7 @@ void replay(SwitchTrial trial, const std::array<Event, 4>& events) {
 } // namespace
 
 int main() {
+    readback();
     replay(SwitchTrial::start(1, 2, 3, FrontAction::next).value(),
            {change, press_up, echo_next, release_next});
     replay(SwitchTrial::start(1, 15, 3, FrontAction::up).value(),
