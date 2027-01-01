@@ -95,7 +95,10 @@ With those two fields included, Chromium and WebKit reopened and compared 23 mat
 **Measured.** After disconnecting and reconnecting, Cyclist requested both lever presses again.
 A fresh capture from all seven screens matched the earlier session on all 23 fields. Chromium and
 WebKit saved and reopened the [partial backup](backup.md) from these two captures without using
-the notes. Cyclist returned to the bike list. No settings or firmware were changed.
+the notes. Cyclist returned to the bike list. No settings or firmware changed during these reads.
+
+**Measured on 2027-01-01.** In a later [Cyclist trial](backup.md#wireless-buttons), left X
+changed to Front Shift Next and back. The final read matched all 23 backup fields.
 
 ## Kinora
 

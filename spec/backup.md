@@ -35,12 +35,25 @@ apply would leave on this bike. A later screen comparison covers only the visibl
 write response. [Shimano's instructions](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=89)
 describe a lever press during application. Skipping the press leaves that unit unchanged.
 The [Cyclist FAQ](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html) describes Front
-Shift Next. The local rehearsal uses it as an example. Its live function code is unverified.
+Shift Next. Its live function code is unverified.
 
-**Proposed verification.** Confirm the affected lever and preserve both X and Y. Distinguish a
-write response from a fresh read after reconnecting. Check both levers and every other field
-against the original. If the result is missing or different, stop and read again before considering
-recovery. Never retry a write automatically.
+**Measured on 2027-01-01.** The ST-R7170-L Switch X picker offered front and rear shifts in both
+directions, D-FLY Ch. 1–4, RD function and FRONT SHIFT NEXT. “Assign opposite function to Y”
+was disabled for Front Shift Next and available for Front shift up. It stayed unchecked.
+Only the picker labels were checked for D-FLY and RD function.
 
-**Unknown.** The backup lacks the active mode, gear position control, separate directional
+**Measured in Cyclist 5.4.8.** Both levers initially matched the backup. Changing left X from
+Front shift up to Front Shift Next prompted a hold on the left lever. After disconnecting and
+reconnecting, Cyclist requested both levers and showed Front Shift Next on left X with Apply
+disabled. The other three assignments matched. Only the four assignments were read at this point.
+
+**Measured.** Restoring Front shift up prompted a second left lever hold. The first reconnect
+failed. After the owner woke the bike, Cyclist reconnected and requested both levers again.
+Ritzel compared all 23 fields from this session with the backup. All matched. Cyclist returned
+to the bike list after disconnecting. No write was retried.
+
+**Unknown.** The screens do not reveal which bytes Cyclist writes, the response from the lever
+or the effect of interrupting a write. Read again before recovery. Never retry automatically.
+
+**Scope.** The backup lacks the active mode, gear position control, separate directional
 limits and pairing data. It cannot restore the full system. The app has no real-bike write path.

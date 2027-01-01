@@ -59,8 +59,9 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ### 3. Buttons
 
-- Identify each physical switch and verify all available functions
-- Rehearsal and undo work on a copy. Verify the wireless write response and a fresh read before a real trial
+- [Cyclist changed and restored left X](spec/backup.md#wireless-buttons). Fresh reads confirmed both changes.
+- Check the other pickers, physical switch mapping and function codes
+- Rehearsal and undo work on a copy. Verify the wireless write response before a Ritzel trial
 - Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
 - If interrupted, read the actual value before doing anything else. Never retry a write automatically
 

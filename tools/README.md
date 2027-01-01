@@ -8,7 +8,7 @@ Connect one authorized Android device. The reader targets the English Cyclist 5.
 on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never taps or writes to the bike.
 
 1. With the bike stationary, connect in Cyclist. Shifting may pause until you disconnect.
-2. Open **Customize → Switch**. When Cyclist requests a lever, press one paddle on that side once.
+2. Open **Customize → Switch**. At each **Load current setting** prompt, hold a paddle on the indicated lever as directed.
    Wait for both assignments to load. Press Enter on the computer to read each requested screen.
    Skip unavailable screens with `s`. Skip any page with pending edits.
 3. Return to the **Update** tab to see all five versions. Never start an update or apply settings.
@@ -20,8 +20,8 @@ on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never tap
 
 The tool reads the visible Android interface in memory. It saves only the UTC time, source and recognized
 fields. A dash leaves firmware unknown. The Bluetooth LE version is separate. Profile values come
-from the S1/S2 preview. The tool recognizes front and rear shifts, Front Shift Next and the combined
-ANT/Bluetooth LE setting. It cannot determine the active mode.
+from the S1/S2 preview. The tool recognizes front and rear shifts, Front Shift Next, RD function,
+D-FLY channels 1–4 and the combined ANT/Bluetooth LE setting. It cannot determine the active mode.
 Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
 These files cannot restore settings.
 

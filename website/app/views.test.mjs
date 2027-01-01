@@ -223,6 +223,15 @@ test("local observations compare only known readings, independent of date", () =
   assert.doesNotMatch(observationTable([first, second]), /data-act|Newer listed/);
 });
 
+test("Cyclist imports distinguish D-FLY channels and the RD function", () => {
+  const first = observation({ "Left X": "D-FLY 1", "Right Y": "RD function" });
+  const second = observation({ "Left X": "D-FLY 4", "Right Y": "RD function" });
+  assert.match(observationTable([first, second]), /1 same · 1 different · 21 unknown/);
+  for (const value of ["D-FLY 0", "D-FLY 5", "RD", "Rear next"]) {
+    assert.throws(() => observation({ "Left X": value }));
+  }
+});
+
 test("observation files reject invalid, private and unrelated fields", () => {
   for (const fields of [{}, { serial: null }, { "Rear adjustment": "19" }, { "RD-R7150": "4.1.0.0" },
     { "Left X": "<script>" }, { "S2 down": ["34×17 → 50×21"] }]) {

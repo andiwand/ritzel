@@ -59,17 +59,16 @@ class CyclistTest(unittest.TestCase):
         self.assertEqual(cyclist.switches(self.root), {
             "Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up",
         })
-        last.set("text", "FRONT SHIFT NEXT")
-        self.assertEqual(cyclist.switches(self.root)["Left Y"], "Front next")
-        last.set("text", "Rear shift next")
-        with self.assertRaises(ValueError):
-            cyclist.switches(self.root)
+        for label, expected in [("FRONT SHIFT NEXT", "Front next"), ("RD function", "RD function"),
+                                ("D-FLY Ch. 1", "D-FLY 1"), ("D-FLY Ch. 4", "D-FLY 4")]:
+            last.set("text", label)
+            self.assertEqual(cyclist.switches(self.root)["Left Y"], expected)
         last.set("text", "Front shift down")
         apply.set("enabled", "true")
         with self.assertRaises(ValueError):
             cyclist.switches(self.root)
         apply.set("enabled", "false")
-        for invalid in ["", "Skip", "unrecognized"]:
+        for invalid in ["", "Skip", "unrecognized", "Rear shift next", "D-FLY Ch. 0", "D-FLY Ch. 5"]:
             last.set("text", invalid)
             with self.assertRaises(ValueError):
                 cyclist.switches(self.root)

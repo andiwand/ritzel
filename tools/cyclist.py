@@ -12,6 +12,12 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = "com.shimano.etubeprojectmobile.droid.phone"
 MODELS = {"RD-R7150", "FD-R7150", "ST-R7170-L", "ST-R7170-R", "BT-DN300"}
+SWITCH_FUNCTIONS = {
+    "front shift up": "Front up", "front shift down": "Front down",
+    "rear shift up": "Rear up", "rear shift down": "Rear down",
+    "front shift next": "Front next", "rd function": "RD function",
+    **{f"d-fly ch. {i}": f"D-FLY {i}" for i in range(1, 5)},
+}
 
 
 def require(condition):
@@ -80,12 +86,9 @@ def switches(root):
         # Cyclist 5.4.8 shows X above Y on both ST-R7170 levers.
         require(len(values) == 2 and bounds(values[0])[3] <= bounds(values[1])[1])
         for key, field in zip(("X", "Y"), values):
-            if text(field).casefold() == "front shift next":
-                readings[f"{side} {key}"] = "Front next"
-                continue
-            match = re.fullmatch(r"(Front|Rear) shift (up|down)", text(field))
-            require(match)
-            readings[f"{side} {key}"] = f"{match[1]} {match[2]}"
+            function = text(field).casefold()
+            require(function in SWITCH_FUNCTIONS)
+            readings[f"{side} {key}"] = SWITCH_FUNCTIONS[function]
     return readings
 
 

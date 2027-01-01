@@ -5,7 +5,7 @@ const version = /^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/;
 const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
 const compensation = /^Rear (up|down) [0-4]$/;
 const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
-const shift = /^((Front|Rear) (up|down)|Front next)$/;
+const assignment = /^((Front|Rear) (up|down)|Front next|RD function|D-FLY [1-4])$/;
 const interval = /^(Normal|Slow|Very slow)$/;
 const fields = new Map([
   ...[...releases.keys()].map(model => [model, version]),
@@ -16,7 +16,7 @@ const fields = new Map([
   ["Multi-shift", /^(On|Off)$/], ["Interval", /^(Very slow|Slow|Normal|Fast|Very fast)$/],
   ["Limit", /^(No limit|[23] gears)$/],
   ["Front adjustment", offset], ["Rear adjustment", offset],
-  ["Left X", shift], ["Left Y", shift], ["Right X", shift], ["Right Y", shift],
+  ["Left X", assignment], ["Left Y", assignment], ["Right X", assignment], ["Right Y", assignment],
   ["Wireless", /^ANT\/Bluetooth LE$/],
 ]);
 
