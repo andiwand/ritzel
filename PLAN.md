@@ -3,9 +3,8 @@
 Match [E-TUBE PROJECT Cyclist’s bike functions](spec/cyclist.md) on the Shimano 105 Di2 2×12
 with RD-R7150. Build for the web first. Keep data local and leave firmware updates to Shimano.
 
-**Current limit.** Ritzel can display live readings and compare saved files. Only the demo changes
-settings. The first proposed bike change is left X on an ST-R7170-L. Recovery after an
-unexpected disconnect still needs verification.
+**Current limit.** The web app changes only demo settings. The [Pixel tool](tools/README.md#change-left-x-through-cyclist)
+can change and restore left X through Cyclist. Direct Bluetooth writes remain unverified.
 
 ## 0. Record the reference bike
 
@@ -45,7 +44,7 @@ fields. A partial backup cannot restore the entire bike.
 matched three reads and both writes. All 23 fields matched the backup after reconnecting.
 The [Mac check](spec/access.md#live-buttons) exited setup on cancellation while connected.
 
-1. Verify the wireless unit and lever positions in the current connection. Check firmware,
+1. For a direct write, verify the wireless unit and lever positions in the current connection. Check firmware,
    short writes, recovery after link loss and Shimano’s terms and warranty.
 2. On the owner’s stationary bike, require the tested models and firmware, current pairing,
    owner login and a fresh backup. Change one value and display the original and the readback.

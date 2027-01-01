@@ -15,6 +15,9 @@
 Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
 The Android app is a preview with no Bluetooth or internet access.
 
+The separate [left X tool](tools/README.md#change-left-x-through-cyclist) checks a backup and
+can tap Apply in Cyclist on a Pixel 9 Pro. Cyclist communicates with the bike.
+
 ## Connect a bike
 
 1. Keep the bike stationary and disconnect E-TUBE.

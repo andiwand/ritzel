@@ -17,6 +17,7 @@
 
 ### Backups and offline checks
 
+- Check a left X change or restore against a backup and tap Apply once through Cyclist on the Pixel.
 - Import 23 fields from Cyclist on Android and save two matching readings in a partial backup.
   Record UTC capture times and flag incompatible shift points, including reversed ratios.
 - Compare a backup, live paddle functions and a later Cyclist reading in one view.

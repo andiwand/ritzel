@@ -27,6 +27,27 @@ unknown. The active shift mode is also unknown.
 Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
 These files cannot restore settings.
 
+## Change left X through Cyclist
+
+This separate command can tap **Apply** in English Cyclist 5.4.8 on a Pixel 9 Pro. It checks
+the [tested setup](../spec/backup.md#pixel-change-and-restore) and needs Python 3.11+, Node 22.12+
+and ADB. Use a stationary bike on a stand. Shifting pauses during setup.
+
+1. Make a [timestamped backup](../README.md#back-up-cyclist-readings) with left X on Front shift up.
+   Verify the bike and select the phone in ADB. Files contain no bike identifier.
+2. Run `python3 -m tools.left_x change data/backup.json` with that file. Connect in Cyclist,
+   load both levers under Switch and show Update when prompted. The tool saves and reopens
+   the four assignments and five component versions locally before proceeding.
+3. Select **Front Shift Next** for left X only. Leave “Assign opposite function to Y” unchecked.
+   Confirm the selection in the picker. Leave the Switch screen visible without tapping Apply.
+4. Type `APPLY` in the terminal to authorize a single tap. Keep the screen still. Follow Cyclist’s
+   left lever prompt. Disconnect, reconnect and reload both levers to compare the result.
+5. To undo, disconnect and run `python3 -m tools.left_x restore data/backup.json` with the original
+   backup. Select **Front shift up** when prompted. Verify the new reading, disconnect and check shifting.
+
+If interrupted, reconnect and read the actual assignments before deciding what to do. Never repeat
+Apply based on a timeout. If other settings changed, check the full backup in Cyclist.
+
 ## Check Di2 login, settings and paddles on macOS
 
 This optional tool tested [one RD-R7150 with ST-R7170 levers](../spec/access.md#live-buttons).

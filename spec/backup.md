@@ -162,9 +162,31 @@ version reply and an X release. The checker also matched both recorded writes.
 Cyclist showed only left X changed during the session. After restoration, a new connection
 confirmed all four original assignments and all 23 visible fields matched the backup.
 
+## Pixel change and restore
+
+**Measured on 2027-01-01.** In Cyclist 5.4.8 the owner loaded both wireless levers. The Pixel
+reported ST-R7170-L and ST-R7170-R 4.3.0, RD-R7150 4.4.0, FD-R7150 and BT-DN300 4.2.0.
+The four assignments matched the reopened backup. A local script checked the pending values
+and tapped Apply once per operation. Cyclist handled the wireless destination and the write.
+
+| Button | Before | Fresh connection after change | Fresh connection after restore |
+|---|---|---|---|
+| Left X | Front shift up | Front Shift Next | Front shift up |
+| Left Y | Front shift down | Front shift down | Front shift down |
+| Right X | Rear shift down | Rear shift down | Rear shift down |
+| Right Y | Rear shift up | Rear shift up | Rear shift up |
+
+**Measured.** The final reading matched all 23 visible fields. Cyclist returned to the bike list.
+The screen showed the side and model of each lever. It did not expose a numeric wireless destination.
+
+**Source.** The [reusable command](../tools/left_x.py) checks the selected phone, original backup,
+current assignments, firmware and staged change. The owner selects the bike and confirms the tap.
+The tool asks for a fresh connection for readback. It cannot verify bike identity or a reconnect
+from the screen alone. The packaged command was tested with simulated screens.
+
 ## First write assessment
 
-**Unknown.** Before [a Ritzel trial](../PLAN.md#3-buttons), verify the current wireless
+**Unknown.** Before [a direct Bluetooth trial](../PLAN.md#3-buttons), verify the current wireless
 destination, left pairing position and firmware independently. Confirm the full scope of
 the operation beyond the filtered packets. Test setup exit after link loss, then read
 the actual assignments before offering the original value. Never retry automatically.

@@ -74,8 +74,12 @@ def firmware(root):
 
 
 def switches(root):
-    require(value(root, "text_title") == "Switch")
     require(one(nodes(root, "button_apply")).get("enabled") == "false")
+    return switch_values(root)
+
+
+def switch_values(root):
+    require(value(root, "text_title") == "Switch")
     cards = one(nodes(root, "recycler"))
     readings = {}
     for model, side in (("ST-R7170-L", "Left"), ("ST-R7170-R", "Right")):
@@ -177,11 +181,14 @@ def adjustments(root):
     return result
 
 
-def screen():
+def adb(*args):
     sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
-    adb = shutil.which("adb") or sdk / "platform-tools/adb"
-    data = subprocess.run([adb, "shell", "-tt", "uiautomator", "dump", "/dev/tty"],
-                          capture_output=True, timeout=25, check=True).stdout
+    executable = shutil.which("adb") or sdk / "platform-tools/adb"
+    return subprocess.run([executable, *args], capture_output=True, timeout=25, check=True).stdout
+
+
+def screen():
+    data = adb("shell", "-tt", "uiautomator", "dump", "/dev/tty")
     start, end = data.index(b"<hierarchy"), data.rindex(b"</hierarchy>")
     root = ET.fromstring(data[start:end + len(b"</hierarchy>")])
     require(all(n.get("package") == PACKAGE and n.get("password") != "true" for n in root.iter("node")))
