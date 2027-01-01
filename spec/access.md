@@ -2,7 +2,8 @@
 
 **Measured on 2027-01-01.** Ritzel connected to the [RD-R7150](bike.md) with Bleak on macOS.
 The bike advertised Shimano `18FF`. The first three sessions gave the same readings and disconnected cleanly.
-Independent reads of saved settings remain unverified.
+Two later [setup reads](settings.md#bike-check) agreed on seven fields. Neither supplied gearing
+for an independent check against Cyclist.
 
 | Characteristic | Access observed | Initial reading |
 |---|---|---|

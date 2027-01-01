@@ -23,15 +23,28 @@ const fields = new Map([
   ["Wireless", /^(ANT\/Bluetooth LE|ANT|Bluetooth LE|Off)$/],
 ]);
 
-const percent = /^(100|[1-9]?\d)%$/;
+const batteryValue = /^(100|[1-9]?\d)$/;
 const settings = new Map([
   ["Chainrings", fields.get("Chainrings")], ["Cassette", fields.get("Cassette")],
   ["Active shift mode", /^(Manual|S1|S2)$/],
   ["Front position", /^[12]$/], ["Rear position", /^([1-9]|1[0-2])$/],
   ["Front positions", /^1 to 2$/], ["Rear positions", /^1 to 12$/],
   ["Rear adjustment range", /^-([2-9]|1[0-8]) to ([1-9]|1[0-8])$/],
-  ["Battery charge", percent], ["Battery capacity", percent],
+  ["Battery 26 10", batteryValue], ["Battery 26 40", batteryValue],
 ]);
+
+// Earlier exports assigned unverified meanings and units to these two tags.
+function normalizeSettings(readings) {
+  const result = { ...readings };
+  for (const [old, tag] of [["Battery charge", "Battery 26 10"], ["Battery capacity", "Battery 26 40"]]) {
+    if (!Object.hasOwn(result, old)) continue;
+    const value = result[old];
+    if (Object.hasOwn(result, tag) || typeof value !== "string" || !value.endsWith("%")) throw new Error();
+    result[tag] = value.slice(0, -1);
+    delete result[old];
+  }
+  return result;
+}
 
 export function parseObservation(json) {
   return validateObservation(JSON.parse(json));
@@ -53,13 +66,14 @@ export function validateObservation(record) {
   const direct = isSettings(record);
   if (direct && !capturedAt) throw new Error();
   const allowed = direct ? settings : fields;
-  for (const [name, value] of Object.entries(readings)) {
+  const values = direct ? normalizeSettings(readings) : readings;
+  for (const [name, value] of Object.entries(values)) {
     if (!allowed.has(name) || ((direct || value !== null) &&
         (typeof value !== "string" || !allowed.get(name).test(value)))) {
       throw new Error();
     }
   }
-  return record;
+  return direct ? { ...record, readings: values } : record;
 }
 
 export function compareObservations(records) {

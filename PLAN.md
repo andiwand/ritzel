@@ -22,7 +22,8 @@ Keep connection errors and packet warnings separate from the bike’s fault hist
 ## 2a. Verify a setting
 
 The [Mac check](spec/access.md#live-buttons) detected a remapped lever after owner login.
-Compare two [direct readings](spec/settings.md) with the Cyclist backup and live gear reports.
+Two [setup reads](spec/settings.md#bike-check) agreed with live mode and positions. Neither supplied gearing.
+Check the battery tags at a different charge level.
 Confirm slot mapping on a second pairing and read the lever version in the same session.
 Test recovery after Bluetooth loss and app exit. Normal shifting must return in each case.
 Never reconnect to setup automatically.

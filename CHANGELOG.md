@@ -4,6 +4,7 @@
 
 ### Live readings
 
+- Show raw Di2 battery tags in new and earlier readings. Flag comparisons with no shared values.
 - Distinguish missing, unnamed and multiple bikes from Mac Bluetooth scan failures.
 - Show provisional mode, chainrings and cassette from 2×12 gear reports. Reject other record types.
 - Save partial Di2 settings on macOS and compare gearing with a Cyclist backup in the browser.

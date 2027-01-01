@@ -237,6 +237,8 @@ async def main(switches=False, compare=None, save_switches=False, *, settings=Fa
         print("Bluetooth disconnected. Provisional settings")
         for name, value in sorted(result.items()):
             print(f"{name} · {value}")
+        if "Battery 26 10" in result or "Battery 26 40" in result:
+            print("Battery tags are raw values. Use the standard Bluetooth reading for charge.")
         for name in sorted(reader.conflicts):
             print(f"{name} · Conflicting readings omitted")
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

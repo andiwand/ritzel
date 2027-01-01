@@ -23,6 +23,7 @@ class SessionTest(unittest.TestCase):
     def test_settings_notification(self):
         frame = bytes.fromhex("000ab00600ffff000123")
         self.assertEqual(parse_setting(frame), ("Chainrings", "50 - 34T"))
+        self.assertEqual(parse_setting(bytes.fromhex("00261050000000000000")), ("Battery 26 10", "80"))
         self.assertIsNone(parse_setting(frame[:-1]))
         self.assertIsNone(parse_setting(bytes(10)))
 

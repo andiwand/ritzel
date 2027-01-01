@@ -358,6 +358,22 @@ test("direct settings stay separate from Cyclist backups and paddle checks", asy
   assert.throws(() => parseFile(JSON.stringify({ ...direct, source: before.source })));
 });
 
+test("earlier setup files show raw battery tags and cannot imply a Cyclist match", () => {
+  const [before, after] = pair();
+  const read = readings => parseFile(JSON.stringify({ ...after, source: "Di2 settings", readings }));
+  const old = read({ "Battery charge": "80%", "Battery capacity": "50%" });
+  const current = read({ "Battery 26 10": "80", "Battery 26 40": "50" });
+  assert.deepEqual(old, current);
+  const html = observationTable([before, old]);
+  assert.match(html, /No shared readings to compare/);
+  assert.match(html, /Battery tags show raw values/);
+  assert.doesNotMatch(html, /Battery charge|Battery capacity|80%|50%/);
+  assert.match(observationTable([old, current]), /2 same · 0 different · 8 unknown/);
+  assert.throws(() => read({ "Battery charge": "80%", "Battery 26 10": "70" }));
+  assert.throws(() => read({ "Battery capacity": "50" }));
+  assert.throws(() => read({ "Battery 26 40": "101" }));
+});
+
 test("live paddles compare only four functions and cannot form a backup", () => {
   const [before, second] = pair();
   const readings = { "Left X": "Front next", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up" };

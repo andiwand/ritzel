@@ -3,7 +3,7 @@
 **Source.** [Freehub’s gear report](https://github.com/BrickyStudios/freehub/blob/main/PROTOCOL.md#0x2ac1-periodic-information)
 and [setup stream](https://github.com/BrickyStudios/freehub/blob/main/PROTOCOL.md#the-settings-stream-on-0x2afd)
 describe these fields. The [decoder](../di2/src/settings.cpp) accepts a subset for 2×12.
-All tags and offsets below are provisional on the reference bike.
+The [bike check](#bike-check) covers the fields received on one RD-R7150.
 
 | Field | Gear report `2AC1` byte | Setup `2AFD` tag | Accepted values |
 |---|---|---|---|
@@ -13,7 +13,7 @@ All tags and offsets below are provisional on the reference bike.
 | Front and rear positions | 3 and 5 | `0A 08`, `0B 08` | 1–2 and 1–12 |
 | Front and rear limits | Counts at 4 and 6 | `0A 18`, `0B 18` | Min and max of 1–2 and 1–12 |
 | Rear adjustment range | — | `0B 20` | Signed limits within ±18. Current offset unknown |
-| Battery charge and capacity | — | `26 10`, `26 40` | 0–100% each |
+| Battery tags | — | `26 10`, `26 40` | Raw values 0–100, meaning unknown |
 
 **Source.** Offsets start at zero. Pattern IDs are little-endian. The [gear report](telemetry.md#gear-notification)
 has 17 bytes and type zero. Only valid 2×12 positions enable the three extra labels.
@@ -29,5 +29,24 @@ using the existing setup and exit sequence. Chromium and WebKit compared synthet
 [real Cyclist backup](backup.md). Only chainrings and cassette overlap. A settings file cannot
 create a backup, verify a button change or authorize a write.
 
-**Unknown.** Which fields the reference bike sends on each connection. Compare two independent reads
-with Cyclist. A shift profile preview cannot confirm the active mode.
+## Bike check
+
+**Measured on 2027-01-01.** Two independent Mac sessions on the [RD-R7150](bike.md) sent the
+exit sequence and disconnected. CoreBluetooth reported no remaining gear connection afterwards.
+Both files reopened in Chromium and WebKit. Seven fields agreed.
+
+| Reading | First setup | Second setup | Standard readings before second setup |
+|---|---|---|---|
+| Mode | Manual | Manual | Manual |
+| Positions | Front 1, rear 7 | Front 1, rear 7 | Front 1, rear 7 |
+| Position ranges | 1–2 and 1–12 | 1–2 and 1–12 | Counts 2 and 12 |
+| Rear adjustment range | −18 to +18 | Missing | Unchecked |
+| Battery tags `26 10` and `26 40` | 80 and 50 | 80 and 50 | Battery level `2A19` was 50% |
+
+**Measured.** Neither file supplied chainrings or cassette. The second setup returned `FF FF`
+for chainrings and no cassette tag. The gear report also gave no recognized patterns.
+This leaves no common values to check against the 23 Cyclist fields. The backup remains unchanged.
+
+**Unknown.** The reported 80 differs from the standard charge reading. One match at 50 cannot
+establish what the other tag means. Compare both again at a different charge level. Earlier exports
+used charge and capacity labels. The web reader shows their raw values without changing the files.

@@ -31,8 +31,10 @@ int main() {
     verify({0, 0x0a, 0xb0, 6, 0, 2, 3, 4, 5, 6}, Setting{"Chainrings", "50 - 34T"});
     verify({0, 0x0b, 0xb0, 18}, Setting{"Cassette", "11 - 34T"});
     verify({0, 0x0b, 0xb0, 20}, Setting{"Cassette", "11 - 36T"});
-    verify({0, 0x26, 0x10, 0}, Setting{"Battery charge", "0%"});
-    verify({0, 0x26, 0x40, 100}, Setting{"Battery capacity", "100%"});
+    verify({0, 0x26, 0x10, 80}, Setting{"Battery 26 10", "80"});
+    verify({0, 0x26, 0x40, 50}, Setting{"Battery 26 40", "50"});
+    verify({0, 0x26, 0x10, 0}, Setting{"Battery 26 10", "0"});
+    verify({0, 0x26, 0x40, 100}, Setting{"Battery 26 40", "100"});
     for (const auto& frame :
          {Frame{1, 0x0b, 0, 5}, Frame{0, 0x0b, 0, 4}, Frame{0, 0x0b, 0, 0xff},
           Frame{0, 0x0b, 8, 13}, Frame{0, 0x0a, 8, 0}, Frame{0, 0x0b, 0x18, 1, 11},

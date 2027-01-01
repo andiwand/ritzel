@@ -25,6 +25,8 @@ test("gear reports update mode and gearing without setup", () => {
 test("decode a settings notification without exposing its padding", () => {
   const frame = Uint8Array.of(0, 0x0b, 0xb0, 18, 0, 1, 2, 3, 4, 5);
   assert.deepEqual(di2.parseSetting(frame), { name: "Cassette", value: "11 - 34T" });
+  const battery = Uint8Array.of(0, 0x26, 0x40, 50, 0, 0, 0, 0, 0, 0);
+  assert.deepEqual(di2.parseSetting(battery), { name: "Battery 26 40", value: "50" });
   assert.equal(di2.parseSetting(frame.slice(1)), null);
   assert.equal(di2.parseSetting(new Uint8Array(10)), null);
   assert.throws(() => di2.parseSetting(Array.from(frame)), TypeError);

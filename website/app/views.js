@@ -112,7 +112,9 @@ export function observationTable(records, labels = []) {
   const live = records.some(isLive);
   const checks = compareObservations(records).filter(row => !live || paddles.includes(row.name));
   const count = status => checks.filter(row => row.status === status).length;
-  const summary = records.length === 2
+  const direct = records.some(isSettings);
+  const noOverlap = direct && records.length === 2 && count("Unknown") === checks.length;
+  const summary = noOverlap ? "No shared readings to compare." : records.length === 2
     ? `${count("Same")} same · ${count("Different")} different · ${count("Unknown")} unknown`
     : `${checks.length - count("Unknown")} of ${checks.length} readings available`;
   const rows = checks.map(({ name, values, status }) =>
@@ -120,8 +122,10 @@ export function observationTable(records, labels = []) {
   const table = `<p><b>${summary}</b></p>
 <table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>`;
-  if (records.some(isSettings)) {
-    return table + "<p>Provisional Di2 readings. Only chainrings and cassette overlap with Cyclist. Missing or conflicting values stay unknown.</p>";
+  if (direct) {
+    const battery = checks.some(row => row.name.startsWith("Battery ") && row.values.some(v => v !== null));
+    return table + "<p>Provisional Di2 readings. Only chainrings and cassette overlap with Cyclist. Missing or conflicting values stay unknown.</p>" +
+      (battery ? "<p>Battery tags show raw values. Use the bike’s standard Bluetooth reading for charge.</p>" : "");
   }
   if (live) return table + "<p>Live functions only. Compare readings from the same bike. This cannot verify saved settings.</p>";
   return `${table}

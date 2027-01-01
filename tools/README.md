@@ -61,6 +61,8 @@ A refusal ends the attempt. Check the bike and passkey in Cyclist before any fur
 **Shifting pauses briefly.** Leave the paddles alone. After exit and disconnect, the tool saves the UTC
 time and consistent fields in `data/settings-*.json`. It skips empty readings. Open one or two files on
 the start screen, or compare one with a Cyclist reading or backup. Only chainrings and cassette overlap.
+Both were missing in [two bike checks](../spec/settings.md#bike-check). For battery charge, use the
+standard Bluetooth reading. The two setup tags have no confirmed meaning.
 
 **Live paddles** — `python -m tools.check_login --switches` logs in, listens for shifter batteries
 for five seconds and opens [button mode](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/docs/DI2.md).

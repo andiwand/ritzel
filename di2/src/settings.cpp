@@ -97,8 +97,8 @@ std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame) {
     case 0x2610:
     case 0x2640:
         if (a <= 100) {
-            return Setting{tag == 0x2610 ? "Battery charge" : "Battery capacity",
-                           std::to_string(a) + "%"};
+            // Neither tag is confirmed as the standard battery level.
+            return Setting{tag == 0x2610 ? "Battery 26 10" : "Battery 26 40", std::to_string(a)};
         }
         break;
     }
