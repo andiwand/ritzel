@@ -83,7 +83,11 @@ uses the C++ decoder through Python. The regular Bluetooth adapters never subscr
 | 0–2 | Report prefix `33 41 18` (hex) |
 | 3 | Pairing slot. Do not infer left or right from it |
 | 4–7 | Four switch samples. `FF` means absent. Otherwise the low five bits hold the function code and the high three hold the state |
-| 8–9 | Uninterpreted |
+| 8–9 | The decoder leaves these bytes uninterpreted |
+
+**Source.** Cyclist 5.4.8's `DcasWSwitchUnit.updateWirelessSettingValues` reads bit 0 of
+internal byte 7 into the battery level. With the leading `33` this would be byte 8.
+**Unknown.** How that bit relates to the [two-bit levels](#shifter-batteries) on this bike.
 
 **Source.** In the examples, a press (`05`), release (`25`), hold (`45`) and idle (`E5`)
 all carry function code 5. The decoder preserves unknown codes. A present switch can have code zero.

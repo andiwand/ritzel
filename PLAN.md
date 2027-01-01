@@ -39,11 +39,11 @@ fields. A partial backup cannot restore the entire bike.
 
 ## 3. Buttons
 
-[Cyclist changed and restored left X](spec/backup.md#wireless-buttons). The
-[offline model](spec/backup.md#offline-switch-check) has only synthetic request and reply tests.
+[Cyclist changed and restored left X](spec/backup.md#wireless-buttons). Ritzel can compare a
+recheck with the backup. The [exchange model](spec/backup.md#offline-switch-check) is synthetic.
 
-1. Verify the destination, both assignments, both unused fields and the replies for a Cyclist
-   change and restore. Check Shimano’s terms and warranty before a Ritzel trial.
+1. Verify the wireless unit slot, lever pairing position, four button fields and replies for a
+   Cyclist change and restore. Check setup exit after interruption and review Shimano’s terms and warranty.
 2. On the owner’s stationary bike, require the tested models and firmware, current pairing,
    owner login and a fresh backup. Change one value and display the original and the readback.
 3. Reconnect in Cyclist to verify persistence. Undo, recheck all affected values, disconnect and

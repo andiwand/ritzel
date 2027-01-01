@@ -48,7 +48,10 @@ Nothing in this package configures the bike, contacts a backend or logs peripher
 
 `api.checkLeftX({ slot, liveX, liveY, target }, events)` compares one isolated Cyclist exchange
 with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check).
-Provide the current left slot and live codes, then the intended `"Front next"` or `"Front up"`.
+Use the left lever's current pairing position for `slot`. The wireless unit's destination is separate.
+Provide the live codes and the intended `"Front next"` or `"Front up"`.
 Each event is a nine-byte `Uint8Array` without transport framing. Supply the request, paddle report
 and version event in order. A prefix returns `incomplete`. Unexpected data returns `conflict`.
-`responseMatches` means the input fits the model. It cannot confirm routing or persistence.
+`responseMatches` means the input fits the model. The model assumes byte 4 of the version
+event is 3. Cyclist uses that comparison for reads. This check cannot confirm routing,
+write acceptance or persistence.

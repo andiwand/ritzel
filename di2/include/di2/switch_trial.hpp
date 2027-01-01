@@ -13,7 +13,7 @@ enum class TrialResult { incomplete, conflict, response_matches };
 
 class SwitchTrial {
   public:
-    // The slot comes from the current pairing. Y must stay Front down.
+    // The slot identifies the paired lever. The wireless unit has a separate destination.
     static std::optional<SwitchTrial> start(std::uint8_t slot, std::uint8_t live_x,
                                             std::uint8_t live_y, FrontAction target) noexcept;
     [[nodiscard]] std::array<std::uint8_t, 9> expected_request() const noexcept;

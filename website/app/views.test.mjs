@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
+import { baseline, checkChange, leftXRecovery, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
 import { observeReadings } from "./readings.js";
 import { openFiles } from "./records.js";
 import { compareObservations, parseObservation } from "./observations.js";
-import { app, backupActions, observationTable, start, trialReview } from "./views.js";
+import { app, backupActions, backupPanel, observationTable, start, trialReview } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
 import { cassettes, holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
@@ -365,6 +365,46 @@ test("a later recheck accounts for other changes, missing values and chronology"
   }
   assert.throws(() => reviewTrial([saved, { ...live, capturedAt: before.capturedAt }, after]));
   assert.throws(() => reviewTrial([before, live, after]));
+});
+
+test("left X recovery requires a later, complete Cyclist reading with just the expected change", () => {
+  const saved = makeBackup(pair());
+  const before = baseline(saved);
+  const later = { ...before, capturedAt: "2027-01-01T14:00:00Z" };
+  const after = { ...later, readings: { ...later.readings, "Left X": "Front next" } };
+  const buttons = { "Left X": "Front next", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up" };
+  const live = { ...later, source: "Live paddles", capturedAt: "2027-01-01T13:00:00Z", readings: buttons };
+  const restore = /select Front shift up in Cyclist/;
+  assert.match(backupPanel(saved, after, proposals(before)), restore);
+  assert.match(trialReview(reviewTrial([saved, live, after])), restore);
+  assert.match(leftXRecovery(saved, later), /All 23/);
+  assert.match(leftXRecovery(saved, { ...after, readings: buttons }), /other three buttons match/);
+  assert.match(leftXRecovery(saved, { ...after, readings: { ...buttons, "Left X": "Front up" } }), /All four buttons match/);
+  assert.match(leftXRecovery(saved, { ...after, readings: { ...buttons, "Left Y": null } }), /Read all four/);
+  for (const change of [{ "Left Y": "Front up" }, { "Right X": "Rear up" }, { Limit: "2 gears" },
+    { "Left X": "RD function" }, { "ST-R7170-L": "4.3.1" }, { "Right Y": "Rear down", Limit: null }]) {
+    assert.match(leftXRecovery(saved, { ...after, readings: { ...after.readings, ...change } }), /Review every difference/);
+  }
+  for (const capturedAt of [undefined, before.capturedAt, "2027-01-01T09:00:00Z"]) {
+    assert.match(leftXRecovery(saved, { ...after, capturedAt }), /timestamped backup/);
+  }
+  for (const other of [live, undefined, { ...after, source: "Cyclist notes" }]) {
+    assert.equal(leftXRecovery(saved, other), null);
+  }
+  const unexpected = { ...live, readings: { ...buttons, "Right Y": "Rear down" } };
+  assert.match(trialReview(reviewTrial([saved, unexpected, after])), /buttons and recheck disagree/);
+  const legacy = pair();
+  delete legacy[0].capturedAt;
+  assert.match(leftXRecovery(makeBackup(legacy), after), /timestamped backup/);
+});
+
+test("recovery takes the original from the backup and checks the tested firmware", () => {
+  const records = pair();
+  for (const record of records) record.readings["Left X"] = "Front next";
+  const after = { ...pair()[0], capturedAt: "2027-01-01T14:00:00Z" };
+  assert.match(leftXRecovery(makeBackup(records), after), /select Front Shift Next in Cyclist/);
+  for (const record of [...records, after]) record.readings["RD-R7150"] = "4.5.0";
+  assert.equal(leftXRecovery(makeBackup(records), after), null);
 });
 
 test("a partial backup reopens only with two distinct, matching screen records", () => {

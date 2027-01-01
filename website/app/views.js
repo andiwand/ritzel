@@ -1,7 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
-import { backupIssue } from "./backup.js";
+import { backupIssue, leftXRecovery } from "./backup.js";
 import { compareObservations, isLive, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
@@ -61,6 +61,7 @@ ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 }
 
 export function backupPanel(backup, readback, choices) {
+  const recovery = leftXRecovery(backup, readback);
   const options = choices.map(({ field, value }, i) =>
     `<option value="${i}">${field === "Interval" ? "Multi-shift interval" : field} · ${value}</option>`).join("");
   const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
@@ -70,6 +71,7 @@ export function backupPanel(backup, readback, choices) {
 ${options ? `<div class="trial">
 <b>${readback ? "Check a new reading" : "Rehearse a change offline"}</b>
 <label>Proposed change<select data-proposal>${options}</select></label>
+${recovery ? `<p data-recovery>${esc(recovery)}</p>` : ""}
 <button type="button" class="main" data-trial>${readback ? "Check readback" : "Change a copy"}</button>
 <button type="button" data-restore hidden>Undo on copy</button>
 <p role="status" data-result></p>
@@ -85,7 +87,7 @@ export function backupActions(records) {
 <p>Reopen the saved file to rehearse a change.</p>`;
 }
 
-export function trialReview({ before, live, after, rows, changed, differences, missing, total }) {
+export function trialReview({ before, live, after, rows, changed, differences, missing, recovery, total }) {
   const matches = differences.length === 0 && missing.length === 0;
   const headings = ["Before", "Live", "Recheck"];
   const times = [before, live, after].map((record, i) =>
@@ -100,7 +102,7 @@ export function trialReview({ before, live, after, rows, changed, differences, m
 <tbody>${buttons.join("")}</tbody></table>
 <p><b>${matches ? `All ${total} Cyclist fields matched on recheck.` : "Recheck needs attention."}</b></p>
 ${changes.join("")}${missing.length ? `<p>Missing on recheck · ${missing.join(", ")}</p>` : ""}
-${matches ? "" : "<p>Reconnect in Cyclist and read the settings again before making any changes.</p>"}
+${matches ? "" : `<p>${esc(recovery ?? "Reconnect in Cyclist and read the settings again before making any changes.")}</p>`}
 <small>${times.join("<br>")}</small>
 <p>Use files from the same bike. Live taps show only the four paddle functions. No settings were written by Ritzel.</p>`;
 }

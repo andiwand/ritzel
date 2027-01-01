@@ -16,6 +16,7 @@
 - Import 23 fields from Cyclist on Android and save two matching readings in a partial backup.
   Record UTC capture times and flag incompatible shift points, including reversed ratios.
 - Compare a backup, live paddle functions and a later Cyclist reading in one view.
+- Check a left X change against the backup and show the original Cyclist choice when only left X differs.
 - Rehearse left X, shift intervals, multi-shift limits and one-step adjustments on a copy. Undo leaves the file intact.
 - Recognize wireless modes, disabled multi-shift, Front Shift Next, RD function and D-FLY 1–4.
 - Export four live functions on macOS after automatic lever identification and disconnect.

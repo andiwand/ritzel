@@ -50,7 +50,7 @@ void SwitchTrial::observe(std::span<const std::uint8_t> event) noexcept {
         stage_ = Stage::version;
         return;
     }
-    // Only the ST-R7170 4.3.0 profile. Even a match is not proof of persistence.
+    // Byte 4 is a read flag in Cyclist. We assume 3 for this synthetic 4.3.0 profile.
     if (stage_ == Stage::version && event.size() == 9 && event[0] == 0x41 && event[1] == 0x22 &&
         event[2] == slot_ && event[4] == 3 && event[5] == 0x43 && event[6] == 0) {
         stage_ = Stage::matched;

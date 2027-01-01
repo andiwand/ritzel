@@ -90,6 +90,12 @@ Cyclist reading while left X was remapped. All four functions matched. Only left
 the backup. After restoration in Cyclist, a new connection confirmed all 23 original fields.
 Ritzel saved and reopened the two matching Cyclist readings from before and after the trial.
 
+**Source.** The [left X check](../website/app/backup.js) compares a timestamped backup with a
+later Cyclist reading. It shows the original picker choice only for the tested firmware and
+button layout when left X alone changed between Front shift up and Front Shift Next.
+All 23 fields must be present. If supplied, the intervening live reading must agree with all
+four assignments on recheck. The files cannot confirm bike identity, setup exit or normal shifting.
+
 **Source.** In Cyclist 5.4.8 both ST-R7170 models define X as A and Y as B. The shared wireless
 setter packs four conditions together (A, B, C and S). For each missing entry,
 `STSWUnit.setLoadedValueIfEmpty` takes the matching button's loaded value, or `NONE` if no
@@ -97,25 +103,33 @@ button matches. C and S have no corresponding button in these two models. The fa
 the app's ordinary value for `NONE`. Do not substitute a wireless event code for it.
 
 **Source.** `CustomizeSwitchPresenter.onReceiveWriteResponse` checks the pairing field and
-uses the response to update the unit's settings in memory. A refreshed overview can therefore
-reflect the response. The separate read after reconnecting verifies persistence.
+updates the unit in memory. Reconnect and read again to verify persistence. The presenter can
+also configure two-stage presses on models that enable X2 and Y2 by default. We found no such
+enablement for either ST-R7170 lever.
 
 ## Offline switch check
 
-**Source.** In Cyclist 5.4.8, `DcasWUnitDataLink.setWirelessSwitchCondition` takes a routing
-argument separate from the pairing position. The internal `41 20` command packs four conditions
-in A, B, C, S order. Two bytes contain pairs of low nibbles. A third holds two high bits per
+**Source.** In Cyclist 5.4.8, `SwitchUnitReadWriter.setUnits` prefers the wireless rear
+derailleur and falls back to the wireless unit. The writer passes that unit's slot as the
+destination. `DcasWUnitDataLink.setWirelessSwitchCondition` puts the lever's pairing position
+in byte 2 of the internal `41 20` command (counting from zero). These are independent inputs.
+
+**Source.** The command packs four conditions in A, B, C, S order.
+Two bytes contain pairs of low nibbles. A third holds two high bits per
 condition. The settings model uses 0 for Front up, 1 for Front down, 18 for Front Shift Next
 and 15 for NONE. The corresponding [live codes](telemetry.md#wireless-switch-reports) for the
 first three are 2, 3 and 15.
 
 **Source.** `DcasWInformationReceiver` clears cached switch reports before a write. It correlates
 a `41 18` report with a `41 22` version event for the same pairing position. It passes 200 to
-the cache fetch. This does not establish a Bluetooth timeout or the order of arrival. The completion
-path checks status 3. For lever version 4.3.0 the expected version bytes are `43 00`.
+the cache fetch. This does not establish a Bluetooth timeout or the order of arrival.
+Comparing byte 4 of `41 22` with 3 supplies a flag for the **read** result. The write callback
+receives the pairing position and cached parameters. The flag cannot confirm a write.
+For lever version 4.3.0 the expected version bytes are `43 00`.
 
 **Guess.** The [offline model](../di2/src/switch_trial.cpp) assumes nine-byte internal events,
-NONE for C and S in the request, absent C and S in the report, and one active paddle.
+NONE for C and S in the request, absent C and S in the report, one active paddle and
+byte 4 equal to 3 in the version event.
 Synthetic tests cover the change and undo, wrong slot, missing or conflicting data and interruption.
 Matching these events does not prove that the bike accepted or saved a change.
 
@@ -129,8 +143,8 @@ write has been sent.
 
 | Check | Evidence still needed |
 |---|---|
-| Target | Match the current left pairing slot to the destination and lever firmware. Never reuse a previous slot. |
-| Scope | Observe the request for both directions. Confirm Y is preserved and C and S cannot overwrite an unbacked setting. |
+| Target | Verify the wireless unit slot and left pairing position separately on this connection. Check the lever firmware. |
+| Scope | Observe change and restore. Verify Y, the unused C and S fields and whether Cyclist sends any further settings. |
 | Response | Check event framing, ordering, timing and status against both exchanges. A matching report alone cannot prove persistence. |
 | Recovery | Verify setup exit after interruption. Reconnect and read the actual assignments before offering the original value. Never retry automatically. |
 

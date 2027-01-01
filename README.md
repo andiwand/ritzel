@@ -44,6 +44,10 @@ Use Shimano’s app for updates and recovery.
 3. Reopen the backup to try left X, a shift interval, a multi-shift limit or one adjustment step
    on a copy. Open it with a fresh Cyclist file to check a later reading.
 
+After an interrupted left X change, reconnect in Cyclist and capture all 23 fields before
+making another change. Open that reading with the original backup. On the [tested setup](spec/backup.md#wireless-buttons),
+Ritzel shows the original Cyclist choice when only left X differs. Both files need capture times.
+
 To review a paddle change, add a [Mac live reading](tools/README.md#run-one-check) captured
 between the two Cyclist readings. If the backup already contains both, open it with just the live file.
 The review needs UTC capture times.
