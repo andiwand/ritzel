@@ -50,8 +50,9 @@ Nothing in this package configures the bike, contacts a backend or logs peripher
 with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check).
 Use the left lever's current pairing position for `slot`. The wireless unit's destination is separate.
 Provide the live codes and the intended `"Front next"` or `"Front up"`.
-Each event is a nine-byte `Uint8Array` without transport framing. Supply the request, paddle report
-and version event in order. A prefix returns `incomplete`. Unexpected data returns `conflict`.
-`responseMatches` means the input fits the model. The model assumes byte 4 of the version
-event is 3. Cyclist uses that comparison for reads. This check cannot confirm routing,
-write acceptance or persistence.
+Supply four characteristic values as `Uint8Array` objects, including their prefixes.
+The 11-byte request precedes three 10-byte replies. A Y press shows the old assignment,
+the echo repeats the settings and a Y release shows the new assignment.
+
+A prefix returns `incomplete`. Unexpected bytes or extra events return `conflict`.
+`responseMatches` means the input fits the recorded exchange. Verify persistence after reconnecting.

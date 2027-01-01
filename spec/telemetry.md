@@ -110,9 +110,11 @@ state was 0, 2 or 1 respectively. The other paddle stayed idle (7). Both functio
 present in every report. The [Python replay](../di2/python/tests/test_session.py) uses these
 X/Y samples with synthetic slots and unrelated fields.
 
-**Source.** Cyclist 5.4.8 handles a separate version event with internal prefix `41 22`.
-**Measured.** The second session found no such event at offsets 1–2 on `2AF9` through 1.5 seconds
-after the first right press. Its Bluetooth framing and delivery conditions remain unknown.
+**Measured.** The Mac tap check saw no `41 22` event during the first 1.5 seconds after
+a right press. A later [Cyclist recording](backup.md#offline-switch-check) showed `33 41 22`
+after a press for both reads and writes. The two unused switch samples were `E0 E0`
+(idle, code 0). The write’s press and release reported different X assignments, so the
+ordinary tap reader would reject that pair.
 
 **Source.** Cyclist 5.4.8 for Android has separate wired and wireless values in its
 `SwitchCondition` model. The wireless values for the [left X picker](backup.md#wireless-buttons)

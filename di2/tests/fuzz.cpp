@@ -9,10 +9,11 @@
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     auto trial = di2::SwitchTrial::start(1, 2, 3, di2::FrontAction::next).value();
     trial.observe(trial.expected_request());
-    if (size >= 9) {
-        trial.observe({data, 9});
-        trial.observe({data + 9, size - 9});
-        if (trial.result() == di2::TrialResult::response_matches && size != 18) {
+    if (size >= 20) {
+        trial.observe({data, 10});
+        trial.observe({data + 10, 10});
+        trial.observe({data + 20, size - 20});
+        if (trial.result() == di2::TrialResult::response_matches && size != 30) {
             std::abort();
         }
     }

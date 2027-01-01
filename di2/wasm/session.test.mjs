@@ -6,13 +6,18 @@ const di2 = await createDi2();
 
 test("offline left X checks require an ordered exchange for the same lever", () => {
   const before = { slot: 1, liveX: 2, liveY: 3, target: "Front next" };
-  const change = Uint8Array.of(0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0);
-  const report = Uint8Array.of(0x41, 0x18, 1, 0xef, 3, 0xff, 0xff, 1, 0);
-  const version = Uint8Array.of(0x41, 0x22, 1, 0, 3, 0x43, 0, 0, 0);
-  const events = [change, report, version];
+  const change = Uint8Array.of(0, 0x13, 0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0);
+  const press = Uint8Array.of(0x33, 0x41, 0x18, 1, 0xe2, 3, 0xe0, 0xe0, 1, 0xff);
+  const echo = Uint8Array.of(0x33, 0x41, 0x22, 1, 3, 0x11, 0x21, 0xff, 0x40, 0xff);
+  const release = Uint8Array.of(0x33, 0x41, 0x18, 1, 0xef, 0x23, 0xe0, 0xe0, 1, 0xff);
+  const version = Uint8Array.of(0x33, 0x41, 0x22, 1, 3, 3, 0x43, 0, 0, 0xff);
+  const events = [change, press, echo, release];
   assert.equal(di2.checkLeftX(before, events), "responseMatches");
-  assert.equal(di2.checkLeftX(before, [change, report]), "incomplete");
-  for (const bad of [[report, change, version], [change.slice(1)], [...events, version]]) {
+  for (let i = 0; i < events.length; ++i) {
+    assert.equal(di2.checkLeftX(before, events.slice(0, i)), "incomplete");
+  }
+  for (const bad of [[change, echo, press, release], [change.slice(1)], [...events, release],
+    [change, press, version, release], [change, press, echo, press]]) {
     assert.equal(di2.checkLeftX(before, bad), "conflict");
   }
   for (const fields of [{ slot: 2 }, { liveY: 5 }, { target: "Front up" }]) {
@@ -20,10 +25,12 @@ test("offline left X checks require an ordered exchange for the same lever", () 
   }
   assert.throws(() => di2.checkLeftX({ ...before, slot: 257 }, events), RangeError);
   assert.throws(() => di2.checkLeftX(before, [Array.from(change)]), TypeError);
-  const undo = Uint8Array.of(0x41, 0x20, 1, 1, 0x11, 1, 0xff, 0, 0);
-  const original = Uint8Array.of(0x41, 0x18, 1, 2, 0xe3, 0xff, 0xff, 1, 0);
+  const undo = Uint8Array.of(0, 0x13, 0x41, 0x20, 1, 1, 0x11, 1, 0xff, 0, 0);
+  const pressNext = Uint8Array.of(0x33, 0x41, 0x18, 1, 0xef, 3, 0xe0, 0xe0, 1, 0xff);
+  const echoUp = Uint8Array.of(0x33, 0x41, 0x22, 1, 3, 0x11, 1, 0xff, 0, 0xff);
+  const releaseUp = Uint8Array.of(0x33, 0x41, 0x18, 1, 0xe2, 0x23, 0xe0, 0xe0, 1, 0xff);
   assert.equal(di2.checkLeftX({ ...before, liveX: 15, target: "Front up" },
-    [undo, original, version]), "responseMatches");
+    [undo, pressNext, echoUp, releaseUp]), "responseMatches");
 });
 
 test("read characteristic values, reset and ignore late data", () => {

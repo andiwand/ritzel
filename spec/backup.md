@@ -120,33 +120,42 @@ condition. The settings model uses 0 for Front up, 1 for Front down, 18 for Fron
 and 15 for NONE. The corresponding [live codes](telemetry.md#wireless-switch-reports) for the
 first three are 2, 3 and 15.
 
-**Source.** `DcasWInformationReceiver` clears cached switch reports before a write. It correlates
-a `41 18` report with a `41 22` version event for the same pairing position. It passes 200 to
-the cache fetch. This does not establish a Bluetooth timeout or the order of arrival.
-Comparing byte 4 of `41 22` with 3 supplies a flag for the **read** result. The write callback
-receives the pairing position and cached parameters. The flag cannot confirm a write.
-For lever version 4.3.0 the expected version bytes are `43 00`.
+**Source.** `DcasWInformationReceiver` correlates a cached `41 18` report with a `41 22`
+reply for the same pairing position. The comparison with 3 in internal byte 4 supplies
+a flag for reads. The write callback gets the pairing position and cached parameters.
 
-**Guess.** The [offline model](../di2/src/switch_trial.cpp) assumes nine-byte internal events,
-NONE for C and S in the request, absent C and S in the report, one active paddle and
-byte 4 equal to 3 in the version event.
-Synthetic tests cover the change and undo, wrong slot, missing or conflicting data and interruption.
-Matching these events does not prove that the bike accepted or saved a change.
+**Measured on 2027-01-01.** The Pixel’s Bluetooth log captured the following characteristic
+values in Cyclist 5.4.8 on one RD-R7150 with ST-R7170 levers. The left lever was in position
+1 in this session. The table shows both changes in order, from top to bottom in each column.
+
+| Event | Front shift up → Front Shift Next | Restore Front shift up |
+|---|---|---|
+| Request | `00 13 41 20 01 01 11 21 FF 40 00` | `00 13 41 20 01 01 11 01 FF 00 00` |
+| Y pressed, old X | `33 41 18 01 E2 03 E0 E0 01 FF` | `33 41 18 01 EF 03 E0 E0 01 FF` |
+| Settings echo | `33 41 22 01 03 11 21 FF 40 FF` | `33 41 22 01 03 11 01 FF 00 FF` |
+| Y released, new X | `33 41 18 01 EF 23 E0 E0 01 FF` | `33 41 18 01 E2 23 E0 E0 01 FF` |
+
+**Measured.** The press came 19.95 s and 7.41 s after the requests. The echoes followed
+the presses by 34 and 35 ms. The release reports arrived about a second after each press.
+These intervals include the rider’s response. They do not establish timeouts.
+No other ATT write was seen on the same connection within two seconds of either request.
+Both requests preserved Y and encoded C and S as NONE. Both unused live samples were `E0`.
+
+**Measured.** A left lever read used `00 13 41 20 01 01 03 00 00 00`. Its reply was
+`33 41 22 01 03 03 43 00 00 FF`. The `03` operation returned version 4.3.0.
+The `11` operation echoed the settings instead. A `41 22` prefix alone cannot distinguish them.
+
+**Measured.** The [offline checker](../di2/src/switch_trial.cpp) matched both recorded
+exchanges. It checks all four values exactly, including the Y press and release.
+Cyclist showed only left X changed during the session. After restoration, a new connection
+confirmed all four original assignments and all 23 visible fields matched the backup.
 
 ## First write assessment
 
-**Measured.** The owner login, live taps, Cyclist change and Cyclist restore worked on one
-RD-R7150 with ST-R7170 levers. The saved files lack the wireless exchange. No Ritzel setting
-write has been sent.
-
-**Unknown.** The following checks remain before [a left X trial](../PLAN.md#3-buttons).
-
-| Check | Evidence still needed |
-|---|---|
-| Target | Verify the wireless unit slot and left pairing position separately on this connection. Check the lever firmware. |
-| Scope | Observe change and restore. Verify Y, the unused C and S fields and whether Cyclist sends any further settings. |
-| Response | Check event framing, ordering, timing and status against both exchanges. A matching report alone cannot prove persistence. |
-| Recovery | Verify setup exit after interruption. Reconnect and read the actual assignments before offering the original value. Never retry automatically. |
+**Unknown.** Before [a Ritzel trial](../PLAN.md#3-buttons), verify the current wireless
+destination, left pairing position and firmware independently. Confirm the full scope of
+the operation beyond the filtered packets. Test setup exit after interruption, then read
+the actual assignments before offering the original value. Never retry automatically.
 
 **Source.** The [partial backup](../website/app/backup.js) lacks the active mode, position control,
 directional limits and pairing data. Evaluate those gaps separately for each later operation.

@@ -12,10 +12,11 @@ struct Function {
 constexpr Function up{0, 2}, down{1, 3}, next{18, 15};
 constexpr std::uint8_t unused = 15;
 
-bool one_active(std::uint8_t x, std::uint8_t y) noexcept {
-    constexpr int held = 2, idle = 7;
-    const int a = x >> 5, b = y >> 5;
-    return (a <= held && b == idle) || (a == idle && b <= held);
+// Both observed writes used the Y paddle. The two unused switch samples were idle.
+std::array<std::uint8_t, 10> paddle(std::uint8_t slot, Function x, bool released) noexcept {
+    const auto idle_x = static_cast<std::uint8_t>(0xe0 | x.live);
+    const auto y = static_cast<std::uint8_t>((released ? 0x20 : 0) | down.live);
+    return {0x33, 0x41, 0x18, slot, idle_x, y, 0xe0, 0xe0, 1, 0xff};
 }
 } // namespace
 
@@ -29,34 +30,33 @@ std::optional<SwitchTrial> SwitchTrial::start(std::uint8_t slot, std::uint8_t li
     return SwitchTrial(slot, target);
 }
 
-std::array<std::uint8_t, 9> SwitchTrial::expected_request() const noexcept {
+std::array<std::uint8_t, 11> SwitchTrial::expected_request() const noexcept {
     // Two pairs of low nibbles, then two high bits per condition in A, B, C, S order.
     const auto x = (target_ == FrontAction::next ? next : up).setting;
     const auto xy = static_cast<std::uint8_t>(((x & 15) << 4) | down.setting);
     constexpr std::uint8_t cs = (unused << 4) | unused;
     const auto high = static_cast<std::uint8_t>((x >> 4) << 6);
-    return {0x41, 0x20, slot_, 1, 0x11, xy, cs, high, 0};
+    return {0, 0x13, 0x41, 0x20, slot_, 1, 0x11, xy, cs, high, 0};
 }
 
 void SwitchTrial::observe(std::span<const std::uint8_t> event) noexcept {
-    if (stage_ == Stage::request && std::ranges::equal(event, expected_request())) {
-        stage_ = Stage::report;
-        return;
-    }
-    if (stage_ == Stage::report && event.size() == 9 && event[0] == 0x41 && event[1] == 0x18 &&
-        event[2] == slot_ && one_active(event[3], event[4]) &&
-        (event[3] & 31) == (target_ == FrontAction::next ? next : up).live &&
-        (event[4] & 31) == down.live && event[5] == 0xff && event[6] == 0xff) {
-        stage_ = Stage::version;
-        return;
-    }
-    // Byte 4 is a read flag in Cyclist. We assume 3 for this synthetic 4.3.0 profile.
-    if (stage_ == Stage::version && event.size() == 9 && event[0] == 0x41 && event[1] == 0x22 &&
-        event[2] == slot_ && event[4] == 3 && event[5] == 0x43 && event[6] == 0) {
+    const auto request = expected_request();
+    const auto before = target_ == FrontAction::next ? up : next;
+    const auto after = target_ == FrontAction::next ? next : up;
+    // The write reply echoes the packed settings. A read has version bytes here instead.
+    const std::array<std::uint8_t, 10> echo{0x33, 0x41,       0x22,       slot_,      3,
+                                            0x11, request[7], request[8], request[9], 0xff};
+    if (stage_ == Stage::request && std::ranges::equal(event, request)) {
+        stage_ = Stage::press;
+    } else if (stage_ == Stage::press && std::ranges::equal(event, paddle(slot_, before, false))) {
+        stage_ = Stage::echo;
+    } else if (stage_ == Stage::echo && std::ranges::equal(event, echo)) {
+        stage_ = Stage::release;
+    } else if (stage_ == Stage::release && std::ranges::equal(event, paddle(slot_, after, true))) {
         stage_ = Stage::matched;
-        return;
+    } else {
+        stage_ = Stage::conflict;
     }
-    stage_ = Stage::conflict;
 }
 
 void SwitchTrial::interrupt() noexcept {

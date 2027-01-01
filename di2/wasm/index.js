@@ -33,7 +33,7 @@ export async function createDi2(options = {}) {
       if (![slot, liveX, liveY].every(v => Number.isInteger(v) && v >= 0 && v <= 255) ||
           !["Front next", "Front up"].includes(target)) throw new RangeError("Invalid left X trial");
       if (!Array.isArray(events)) throw new TypeError("Expected an array of events");
-      if (events.length > 3) return "conflict";
+      if (events.length > 4) return "conflict";
       for (const event of events) {
         if (!(event instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
       }

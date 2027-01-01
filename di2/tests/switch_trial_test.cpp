@@ -7,12 +7,13 @@
 #include <iostream>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace {
-using Event = std::array<std::uint8_t, 9>;
 using di2::FrontAction;
 using di2::SwitchTrial;
 using di2::TrialResult;
+using Event = std::span<const std::uint8_t>;
 
 void check(bool passed, std::string_view message) {
     if (!passed) {
@@ -21,90 +22,55 @@ void check(bool passed, std::string_view message) {
     }
 }
 
-// Synthetic Cyclist command data, without BLE framing.
-constexpr Event change{0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0};
-constexpr Event restore{0x41, 0x20, 1, 1, 0x11, 0x01, 0xff, 0x00, 0};
-constexpr Event changed{0x41, 0x18, 1, 0xef, 0x03, 0xff, 0xff, 1, 0};
-constexpr Event restored{0x41, 0x18, 1, 0x02, 0xe3, 0xff, 0xff, 1, 0};
-constexpr Event version{0x41, 0x22, 1, 0, 3, 0x43, 0, 0, 0};
+// Cyclist 5.4.8, RD-R7150, ST-R7170-L. See spec/backup.md.
+constexpr std::array<std::uint8_t, 11> change{0, 0x13, 0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0};
+constexpr std::array<std::uint8_t, 11> restore{0, 0x13, 0x41, 0x20, 1, 1, 0x11, 0x01, 0xff, 0, 0};
+using Reply = std::array<std::uint8_t, 10>;
+constexpr Reply press_up{0x33, 0x41, 0x18, 1, 0xe2, 0x03, 0xe0, 0xe0, 1, 0xff};
+constexpr Reply echo_next{0x33, 0x41, 0x22, 1, 3, 0x11, 0x21, 0xff, 0x40, 0xff};
+constexpr Reply release_next{0x33, 0x41, 0x18, 1, 0xef, 0x23, 0xe0, 0xe0, 1, 0xff};
+constexpr Reply press_next{0x33, 0x41, 0x18, 1, 0xef, 0x03, 0xe0, 0xe0, 1, 0xff};
+constexpr Reply echo_up{0x33, 0x41, 0x22, 1, 3, 0x11, 0x01, 0xff, 0, 0xff};
+constexpr Reply release_up{0x33, 0x41, 0x18, 1, 0xe2, 0x23, 0xe0, 0xe0, 1, 0xff};
+constexpr Reply version{0x33, 0x41, 0x22, 1, 3, 3, 0x43, 0, 0, 0xff};
 
-void round_trip() {
-    auto apply = SwitchTrial::start(1, 2, 3, FrontAction::next);
-    auto undo = SwitchTrial::start(1, 15, 3, FrontAction::up);
-    check(apply && apply->expected_request() == change, "Change keeps Y, C and S");
-    check(undo && undo->expected_request() == restore, "Restore encodes the original condition");
-    for (const auto& event : {change, changed, version}) {
-        apply->observe(event);
-    }
-    for (const auto& event : {restore, restored, version}) {
-        undo->observe(event);
-    }
-    check(apply->result() == TrialResult::response_matches &&
-              undo->result() == TrialResult::response_matches,
-          "Both responses match");
-    apply->observe(version);
-    check(apply->result() == TrialResult::conflict, "Ambiguous extra response");
-    check(!SwitchTrial::start(4, 2, 3, FrontAction::next), "Slot outside pairing table");
-    check(!SwitchTrial::start(0, 2, 5, FrontAction::next), "Unexpected Y");
-    check(!SwitchTrial::start(0, 18, 3, FrontAction::up), "Setting code in a live report");
-    check(!SwitchTrial::start(0, 2, 3, FrontAction::up), "No change");
-}
-
-void interrupted() {
-    constexpr std::array events{change, changed, version};
-    for (std::size_t i = 0; i < events.size(); ++i) {
-        auto trial = SwitchTrial::start(1, 2, 3, FrontAction::next).value();
-        for (std::size_t j = 0; j < i; ++j) {
-            trial.observe(events[j]);
-        }
+void replay(SwitchTrial trial, const std::array<Event, 4>& events) {
+    for (const auto event : events) {
         check(trial.result() == TrialResult::incomplete, "No early match");
         auto lost = trial;
         lost.interrupt();
-        for (const auto& event : events) {
-            lost.observe(event);
+        for (const auto later : events) {
+            lost.observe(later);
         }
-        check(lost.result() == TrialResult::conflict, "No automatic restart after link loss");
-        for (std::size_t n = 0; n < events[i].size(); ++n) {
+        check(lost.result() == TrialResult::conflict, "No restart after interruption");
+        for (std::size_t n = 0; n < event.size(); ++n) {
             auto truncated = trial;
-            truncated.observe(std::span(events[i]).first(n));
+            truncated.observe(event.first(n));
             check(truncated.result() == TrialResult::conflict, "Truncated event");
-        }
-        auto stale = trial;
-        stale.observe(events[(i + 1) % events.size()]);
-        check(stale.result() == TrialResult::conflict, "Out-of-order event");
-        for (std::size_t n = 0; n < events[i].size(); ++n) {
-            if ((i == 1 && n >= 7) || (i == 2 && (n == 3 || n >= 7))) {
-                continue; // Uninterpreted fields.
-            }
             auto wrong = trial;
-            auto event = events[i];
-            event[n] ^= 1;
-            wrong.observe(event);
-            check(wrong.result() == TrialResult::conflict, "Changed target, setting or version");
+            std::vector<std::uint8_t> altered(event.begin(), event.end());
+            altered[n] ^= 1;
+            wrong.observe(altered);
+            check(wrong.result() == TrialResult::conflict, "Unexpected byte");
         }
+        auto read = trial;
+        read.observe(version);
+        check(read.result() == TrialResult::conflict, "Read reply in write sequence");
+        trial.observe(event);
     }
-}
-
-void paddle_states() {
-    for (int x = 0; x < 8; ++x) {
-        for (int y = 0; y < 8; ++y) {
-            auto trial = SwitchTrial::start(1, 2, 3, FrontAction::next).value();
-            auto report = changed;
-            report[3] = static_cast<std::uint8_t>((x << 5) | 15);
-            report[4] = static_cast<std::uint8_t>((y << 5) | 3);
-            trial.observe(change);
-            trial.observe(report);
-            trial.observe(version);
-            const bool valid = (x == 7 && y < 3) || (y == 7 && x < 3);
-            check(trial.result() == (valid ? TrialResult::response_matches : TrialResult::conflict),
-                  "Require one active paddle and one idle paddle");
-        }
-    }
+    check(trial.result() == TrialResult::response_matches, "Measured exchange");
+    trial.observe(events.back());
+    check(trial.result() == TrialResult::conflict, "Duplicate release");
 }
 } // namespace
 
 int main() {
-    round_trip();
-    interrupted();
-    paddle_states();
+    replay(SwitchTrial::start(1, 2, 3, FrontAction::next).value(),
+           {change, press_up, echo_next, release_next});
+    replay(SwitchTrial::start(1, 15, 3, FrontAction::up).value(),
+           {restore, press_next, echo_up, release_up});
+    check(!SwitchTrial::start(4, 2, 3, FrontAction::next), "Slot outside pairing table");
+    check(!SwitchTrial::start(0, 2, 5, FrontAction::next), "Unexpected Y");
+    check(!SwitchTrial::start(0, 18, 3, FrontAction::up), "Setting code in a live report");
+    check(!SwitchTrial::start(0, 2, 3, FrontAction::up), "No change");
 }

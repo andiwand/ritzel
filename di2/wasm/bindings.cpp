@@ -11,17 +11,18 @@ std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool
     const auto target = next ? di2::FrontAction::next : di2::FrontAction::up;
     auto trial = di2::SwitchTrial::start(slot, x, y, target);
     const auto count = events["length"].as<unsigned int>();
-    if (!trial || count > 3) {
+    if (!trial || count > 4) {
         return "conflict";
     }
-    std::array<std::uint8_t, 9> event{};
-    auto view = emscripten::val(emscripten::typed_memory_view(event.size(), event.data()));
+    std::array<std::uint8_t, 11> event{};
     for (unsigned int i = 0; i < count; ++i) {
-        if (events[i]["length"].as<unsigned int>() != event.size()) {
+        const auto size = i == 0 ? 11U : 10U;
+        if (events[i]["length"].as<unsigned int>() != size) {
             return "conflict";
         }
+        auto view = emscripten::val(emscripten::typed_memory_view(size, event.data()));
         view.call<void>("set", events[i]);
-        trial->observe(event);
+        trial->observe({event.data(), size});
     }
     switch (trial->result()) {
     case di2::TrialResult::response_matches:

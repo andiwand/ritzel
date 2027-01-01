@@ -21,7 +21,7 @@
 - Recognize wireless modes, disabled multi-shift, Front Shift Next, RD function and D-FLY 1–4.
 - Export four live functions on macOS after automatic lever identification and disconnect.
   Discard incomplete taps and readings interrupted during button mode exit.
-- Check left X exchanges offline in C++ and WebAssembly. Real bikes remain read-only.
+- Replay recorded left X changes and restores offline. Check the request, press, settings echo and release.
 
 ### Demo and apps
 

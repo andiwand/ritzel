@@ -4,8 +4,8 @@ Match [E-TUBE PROJECT Cyclist’s bike functions](spec/cyclist.md) on the Shiman
 with RD-R7150. Build for the web first. Keep data local and leave firmware updates to Shimano.
 
 **Current limit.** Ritzel can display live readings and compare saved files. Only the demo changes
-settings. The first proposed bike change is left X on an ST-R7170-L. Its wireless exchange and
-recovery still need verification.
+settings. The first proposed bike change is left X on an ST-R7170-L. Cyclist’s exchange is
+recorded. Recovery after interruption still needs verification.
 
 ## 0. Record the reference bike
 
@@ -39,11 +39,11 @@ fields. A partial backup cannot restore the entire bike.
 
 ## 3. Buttons
 
-[Cyclist changed and restored left X](spec/backup.md#wireless-buttons). Ritzel can compare a
-recheck with the backup. The [exchange model](spec/backup.md#offline-switch-check) is synthetic.
+[Cyclist changed and restored left X](spec/backup.md#offline-switch-check). The offline checker
+matched both exchanges. All 23 fields matched the backup after reconnecting.
 
-1. Verify the wireless unit slot, lever pairing position, four button fields and replies for a
-   Cyclist change and restore. Check setup exit after interruption and review Shimano’s terms and warranty.
+1. Verify the current wireless destination, lever pairing position, firmware and full write scope.
+   Check setup exit after interruption and review Shimano’s terms and warranty.
 2. On the owner’s stationary bike, require the tested models and firmware, current pairing,
    owner login and a fresh backup. Change one value and display the original and the readback.
 3. Reconnect in Cyclist to verify persistence. Undo, recheck all affected values, disconnect and
