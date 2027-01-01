@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseline, checkChange, makeBackup, parseFile, proposals } from "./backup.js";
+import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
 import { observeReadings } from "./readings.js";
 import { compareObservations, parseObservation } from "./observations.js";
-import { app, backupActions, observationTable, start } from "./views.js";
+import { app, backupActions, observationTable, start, trialReview } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
 import { cassettes, holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
@@ -314,6 +314,44 @@ test("live paddles compare only four functions and cannot form a backup", () => 
   assert.throws(() => parseFile(JSON.stringify({ ...live, capturedAt: undefined })));
 });
 
+test("a paddle check between matching Cyclist readings shows all three stages", () => {
+  const [before, after] = pair();
+  const saved = makeBackup([after, before]);
+  const live = { ...before, source: "Live paddles", capturedAt: "2027-01-01T11:00:00Z",
+    readings: { "Left X": "Front next", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up" } };
+  const trial = reviewTrial([live, saved]);
+  assert.deepEqual(trial.changed, ["Left X"]);
+  assert.deepEqual(trial.rows[0].values, ["Front up", "Front next", "Front up"]);
+  const html = trialReview(trial);
+  assert.match(html, /All 23 Cyclist fields matched on recheck/);
+  assert.doesNotMatch(html, /data-save-backup|data-proposal|data-trial/);
+  for (const time of [before.capturedAt, after.capturedAt, "2027-01-01T13:00:00Z"]) {
+    assert.equal(reviewTrial([saved, { ...live, capturedAt: time }]), null);
+  }
+});
+
+test("a later recheck accounts for other changes, missing values and chronology", () => {
+  const saved = makeBackup(pair());
+  const before = baseline(saved);
+  const live = { ...before, source: "Live paddles", capturedAt: "2027-01-01T13:00:00Z",
+    readings: { "Left X": "Front next", "Left Y": "Front up", "Right X": "Rear down", "Right Y": "Rear up" } };
+  const after = { ...before, capturedAt: "2027-01-01T14:00:00Z",
+    readings: { ...before.readings, "Left X": "Front next", "Left Y": null, "RD-R7150": "4.4.1" } };
+  const trial = reviewTrial([after, saved, live]);
+  assert.deepEqual(trial.changed, ["Left X", "Left Y"]);
+  const html = trialReview(trial);
+  assert.match(html, /Original Front up · Recheck Front next/);
+  assert.match(html, /Original 4.4.0 · Recheck 4.4.1/);
+  assert.match(html, /Missing on recheck · Left Y/);
+  assert.doesNotMatch(html, /All 23/);
+  for (const bad of [before, live, saved, { ...after, source: "Cyclist notes" },
+    { ...after, capturedAt: undefined }, { ...after, capturedAt: live.capturedAt }]) {
+    assert.throws(() => reviewTrial([saved, live, bad]));
+  }
+  assert.throws(() => reviewTrial([saved, { ...live, capturedAt: before.capturedAt }, after]));
+  assert.throws(() => reviewTrial([before, live, after]));
+});
+
 test("a partial backup reopens only with two distinct, matching screen records", () => {
   const [a, b] = pair();
   const saved = makeBackup([b, a]);
@@ -333,6 +371,42 @@ test("a partial backup reopens only with two distinct, matching screen records",
   }
   for (const record of saved.observations) record.readings["S2 up"] = "34×18 → 50×21";
   assert.throws(() => parseFile(JSON.stringify(saved)));
+});
+
+test("a legacy backup still opens but cannot establish a same-day order", () => {
+  const [a, b] = pair();
+  delete a.capturedAt;
+  for (const records of [[a, b], [b, a]]) {
+    const saved = parseFile(JSON.stringify(makeBackup(records)));
+    const before = baseline(saved);
+    const later = { ...b, capturedAt: "2027-01-01T13:00:00Z" };
+    assert.match(checkChange(before, proposals(before)[0], later).result, /not newer/);
+  }
+});
+
+test("rehearsals stay within the visible settings and adjust one step at a time", () => {
+  const [before] = pair();
+  const choices = field => proposals(before).filter(p => p.field === field).map(p => p.value);
+  assert.deepEqual(choices("Front adjustment"), ["-1", "1"]);
+  assert.deepEqual(choices("Rear adjustment"), ["-3", "-1"]);
+  assert.deepEqual(choices("Interval"), ["Very slow", "Slow", "Fast", "Very fast"]);
+  for (const slot of ["S1", "S2"]) assert.deepEqual(choices(slot + " interval"), ["Very slow", "Slow"]);
+  for (const proposal of proposals(before)) {
+    const after = observation({ ...before.readings, [proposal.field]: proposal.value }, "2027-01-02");
+    assert.equal(checkChange(before, proposal, after).result, "Only the proposed value changed");
+  }
+  Object.assign(before.readings, { "Multi-shift": "Off", "Front adjustment": "18",
+    "Rear adjustment": "-18", "Left X": "Front next" });
+  assert.deepEqual(choices("Left X"), ["Front up"]);
+  assert.deepEqual(choices("Front adjustment"), ["17"]);
+  assert.deepEqual(choices("Rear adjustment"), ["-17"]);
+  assert.deepEqual(choices("Limit"), []);
+  assert.deepEqual(choices("Interval"), []);
+  for (const mode of ["ANT", "Bluetooth LE", "Off"]) {
+    const after = observation({ ...before.readings, Wireless: mode }, "2027-01-02");
+    assert.equal(checkChange(before, proposals(before)[0], after).result, "Other values changed");
+  }
+  assert.throws(() => observation({ Wireless: "Invalid" }));
 });
 
 test("rehearsal and readback check the target and every other field", () => {

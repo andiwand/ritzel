@@ -1,10 +1,38 @@
 #include <array>
 #include <cstdint>
 #include <di2/session.h>
+#include <di2/switch_trial.hpp>
 #include <emscripten/bind.h>
 #include <string>
 
 namespace {
+std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool next,
+                         const emscripten::val& events) {
+    const auto target = next ? di2::FrontAction::next : di2::FrontAction::up;
+    auto trial = di2::SwitchTrial::start(slot, x, y, target);
+    const auto count = events["length"].as<unsigned int>();
+    if (!trial || count > 3) {
+        return "conflict";
+    }
+    std::array<std::uint8_t, 9> event{};
+    auto view = emscripten::val(emscripten::typed_memory_view(event.size(), event.data()));
+    for (unsigned int i = 0; i < count; ++i) {
+        if (events[i]["length"].as<unsigned int>() != event.size()) {
+            return "conflict";
+        }
+        view.call<void>("set", events[i]);
+        trial->observe(event);
+    }
+    switch (trial->result()) {
+    case di2::TrialResult::response_matches:
+        return "responseMatches";
+    case di2::TrialResult::incomplete:
+        return "incomplete";
+    default:
+        return "conflict";
+    }
+}
+
 emscripten::val position(int number, int count) {
     if (!number) {
         return emscripten::val::null();
@@ -56,6 +84,7 @@ class Session {
 } // namespace
 
 EMSCRIPTEN_BINDINGS(ritzel) {
+    emscripten::function("checkLeftX", &check_left_x);
     emscripten::class_<Session>("Session")
         .constructor<>()
         .function("simulate", &Session::simulate)

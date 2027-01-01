@@ -3,8 +3,8 @@ import { bluetoothSupport, createDi2 } from "./di2/index.js";
 import { observeReadings } from "./readings.js";
 import { isLive } from "./observations.js";
 import { firmwareStatus } from "./firmware.js";
-import { baseline, checkChange, makeBackup, parseFile, proposals } from "./backup.js";
-import { app, backupActions, backupPanel, observationTable, start } from "./views.js";
+import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
+import { app, backupActions, backupPanel, observationTable, start, trialReview } from "./views.js";
 import { holdSteps, paired, preview, profile, settings, storageKey, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
@@ -168,6 +168,11 @@ landing.addEventListener("input", ({ target }) => {
 });
 
 function openRecords(output, files) {
+  const review = reviewTrial(files);
+  if (review) {
+    output.innerHTML = trialReview(review);
+    return;
+  }
   const backup = files.find(file => file.observations);
   if (!backup) {
     output.innerHTML = backupActions(files) + observationTable(files);
@@ -244,14 +249,16 @@ landing.addEventListener("change", async ({ target }) => {
   output.replaceChildren();
   if (!files.length) return;
   try {
-    if (files.length > 2 || [...files].some(file => file.size > 16384)) throw new Error();
+    if (files.length > 3 || [...files].some(file => file.size > 16384)) throw new Error();
     const records = await Promise.all([...files].map(async file => parseFile(await file.text())));
     if (files === target.files) openRecords(output, records);
   } catch {
     if (files === target.files) {
       const error = document.createElement("p");
       error.setAttribute("role", "status");
-      error.textContent = "Choose up to two Cyclist or live paddle files, or a backup with one optional reading.";
+      error.textContent = files.length === 3
+        ? "Choose a backup, a later live paddle file and a final Cyclist reading. Each needs a capture time."
+        : "Choose up to two Cyclist or live paddle files, or a backup with one optional reading.";
       output.replaceChildren(error);
     }
   }

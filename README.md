@@ -28,8 +28,11 @@ load both levers in Cyclist’s Switch screen and return to Update. Shimano desc
    sessions on the same bike. Disconnect between sessions.
 2. On the start screen, choose **Back up or compare Cyclist readings**. Open both JSON files.
    If all 23 fields match, **Save partial backup** downloads both readings in one file.
-3. Reopen that file to rehearse a change to left X or the multi-shift limit. Undo resets the copy.
-   To check a later reading, open the backup and the new Cyclist file together.
+3. Reopen the backup to try one change on a copy. Choose left X, a multi-shift limit or interval,
+   an S1 or S2 interval, or a single adjustment step. Undo resets the copy.
+4. Open the backup with a fresh Cyclist file to check the result. Add a [live paddle file](tools/README.md#run-one-check)
+   from between the two readings to see all four buttons before, during and after a change.
+   If the backup already contains both readings, just add the live file. This check needs capture times.
 
 Files stay local. The [backup](spec/backup.md) covers the visible values, including five firmware
 versions. It cannot restore the bike. Open one reading to check firmware or compare two readings
@@ -48,7 +51,7 @@ Ritzel can't read or change saved settings directly over Bluetooth yet. Future c
 passkey, a verified backup of all affected settings and a fresh read after each change.
 Keep Shimano's app for firmware updates and recovery.
 The [Mac tool](tools/README.md#run-one-check) can save four live paddle functions for comparison with a Cyclist
-reading or backup. The web app shows just those four rows when a live file is selected.
+reading or backup. Live readings alone cannot confirm a saved setting.
 The website never asks for a passkey.
 
 ## Build and test the library

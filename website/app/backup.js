@@ -1,11 +1,11 @@
 // Offline only. A matching pair covers the visible Cyclist fields, never a full bike restore.
-import { compareObservations, parseObservation } from "./observations.js";
+import { compareObservations, isLive, paddles, parseObservation } from "./observations.js";
 import { cassettes } from "./demo.js";
 
 const format = "ritzel-backup-v1";
 const scope = "Cyclist screen values only";
 const gaps = ["Active shift mode", "Gear position control", "Separate up and down limits", "Pairing data"];
-const limits = ["No limit", "2 gears", "3 gears"];
+const intervals = ["Very slow", "Slow", "Normal"];
 
 function validProfile(r) {
   const [big, small] = r.Chainrings.match(/\d+/g).map(Number);
@@ -48,21 +48,65 @@ export function parseFile(json) {
   return makeBackup(file.observations);
 }
 
+function newer(a, b) {
+  if (a.date !== b.date) return a.date > b.date;
+  return Boolean(a.capturedAt && b.capturedAt && a.capturedAt > b.capturedAt);
+}
+
 export function baseline(backup) {
   const [a, b] = backup.observations;
-  return (a.capturedAt ?? a.date) > (b.capturedAt ?? b.date) ? a : b;
+  // Keep the date alone when we cannot order two readings from the same day.
+  if (a.date === b.date && !a.capturedAt) return a;
+  return newer(a, b) ? a : b;
+}
+
+// A backup can itself contain the two Cyclist readings on either side of a live check.
+export function reviewTrial(files) {
+  const backup = files.find(file => file.observations);
+  const live = files.find(isLive);
+  const recheck = files.find(file => file.source === "Cyclist 5.4.8");
+  if (files.length === 3 && !(backup && live && recheck)) throw new Error();
+  if (!backup || !live) return null;
+
+  const latest = baseline(backup);
+  const before = recheck ? latest : backup.observations.find(record => record !== latest);
+  const after = recheck ?? latest;
+  if (backup.observations.some(record => !record.capturedAt) || !after.capturedAt ||
+      !(before.capturedAt < live.capturedAt && live.capturedAt < after.capturedAt)) {
+    if (recheck) throw new Error();
+    return null;
+  }
+
+  const rows = paddles.map(name => ({
+    name, values: [before, live, after].map(record => record.readings[name] ?? "Unknown"),
+  }));
+  const changed = rows.filter(row => row.values[0] !== row.values[1]).map(row => row.name);
+  const checks = compareObservations([before, after]);
+  const differences = checks.filter(row => row.status === "Different");
+  const missing = checks.filter(row => row.status === "Unknown").map(row => row.name);
+  return { before, live, after, rows, changed, differences, missing, total: checks.length };
 }
 
 export function proposals(before) {
   const values = before.readings;
   const changes = [];
-  if (values["Left X"] === "Front up" && values["Left Y"] === "Front down") {
-    changes.push({ field: "Left X", value: "Front next" });
+  function offer(field, options) {
+    for (const value of options) {
+      if (value !== values[field]) changes.push({ field, value });
+    }
+  }
+  const front = ["Front up", "Front next"];
+  if (front.includes(values["Left X"]) && values["Left Y"] === "Front down") {
+    offer("Left X", front);
   }
   if (values["Multi-shift"] === "On") {
-    for (const value of limits) {
-      if (value !== values.Limit) changes.push({ field: "Limit", value });
-    }
+    offer("Limit", ["No limit", "2 gears", "3 gears"]);
+    offer("Interval", [...intervals, "Fast", "Very fast"]);
+  }
+  for (const profile of ["S1", "S2"]) offer(profile + " interval", intervals);
+  for (const field of ["Front adjustment", "Rear adjustment"]) {
+    const current = Number(values[field]);
+    offer(field, [current - 1, current + 1].filter(n => Math.abs(n) <= 18).map(String));
   }
   return changes;
 }
@@ -73,7 +117,7 @@ export function checkChange(before, { field, value }, after) {
   const checks = compareObservations([before, after]);
   const changed = checks.filter(c => c.status === "Different").map(c => c.name);
   let result;
-  if (after.source && (after.capturedAt ?? after.date) <= (before.capturedAt ?? before.date)) {
+  if (after.source && !newer(after, before)) {
     result = "Reading is not newer than the backup";
   } else if (checks.some(c => c.status === "Unknown")) result = "Incomplete reading";
   else if (!changed.length) result = "Original values";

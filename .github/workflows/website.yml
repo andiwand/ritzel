@@ -40,7 +40,9 @@ jobs:
           cmake --build build/wasm
           ctest --test-dir build/wasm --output-on-failure
       - name: Test the screens
-        run: node --test website/app/views.test.mjs
+        run: |
+          node --input-type=module --check < website/app/main.js
+          node --test website/app/views.test.mjs
       - name: Test the site builder
         run: python3 -m unittest discover -s website
       - name: Put the site together and check its links

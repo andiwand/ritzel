@@ -21,7 +21,8 @@ on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never tap
 The tool reads the visible Android interface in memory. It saves only the UTC time, source and recognized
 fields. A dash leaves firmware unknown. The Bluetooth LE version is separate. Profile values come
 from the S1/S2 preview. The tool recognizes front and rear shifts, Front Shift Next, RD function,
-D-FLY channels 1–4 and the combined ANT/Bluetooth LE setting. It cannot determine the active mode.
+D-FLY channels 1–4 and wireless mode labels. With multi-shift off, its interval and limit stay
+unknown. The active shift mode is also unknown.
 Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
 These files cannot restore settings.
 

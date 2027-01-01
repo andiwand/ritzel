@@ -182,8 +182,8 @@ container:frame / size;height:100dvh;background:var(--bg);color:var(--ink);font:
 .observations table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px;overflow-wrap:anywhere;font-size:14px}
 .observations th,.observations td{text-align:left;vertical-align:top;padding:6px 3px;border-bottom:1px solid #1d202333}
 .observations .trial{background:#fff9;padding:14px;border-radius:14px}
-.observations .trial label{grid-template-columns:1fr auto}
-.trial select{font:inherit;padding:8px;border:1px solid #1d202380;border-radius:8px;background:#fff}
+.observations .trial label{grid-template-columns:minmax(0,1fr)}
+.trial select{width:100%;font:inherit;padding:8px;border:1px solid #1d202380;border-radius:8px;background:#fff}
 .trial [data-result]{font-weight:600}
 .observations tr.different{background:#ffdf80;font-weight:600}
 
@@ -911,7 +911,7 @@ figure{width:352px;max-width:100%;margin:0}figure{zoom:.74}figcaption{margin-top
 <input type="text" data-model="BT-DN300" aria-label="BT-DN300 firmware" maxlength="11" autocomplete="off" placeholder="x.y.z">
 <output></output></label><p>Missing ST-R7170 versions? Load both levers under Switch in Cyclist, then reopen Update. Lever updates require a wired connection.</p><p>Offline list checked 1 Jan 2027. Confirm versions and update in E-TUBE PROJECT Cyclist.</p></details>
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare a backup with a new Cyclist reading or live paddle file. Files stay on this device.</p>
+<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare it with a new Cyclist reading, a live paddle file or both. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details></div>
 </div>
@@ -1048,7 +1048,7 @@ session.close();</code></pre>
 <input type="text" data-model="BT-DN300" aria-label="BT-DN300 firmware" maxlength="11" autocomplete="off" placeholder="x.y.z">
 <output></output></label><p>Missing ST-R7170 versions? Load both levers under Switch in Cyclist, then reopen Update. Lever updates require a wired connection.</p><p>Offline list checked 1 Jan 2027. Confirm versions and update in E-TUBE PROJECT Cyclist.</p></details>
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare a backup with a new Cyclist reading or live paddle file. Files stay on this device.</p>
+<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare it with a new Cyclist reading, a live paddle file or both. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details></div>
 </div>

@@ -63,7 +63,7 @@ body{margin:0;overflow-x:clip}
 .observations table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px;overflow-wrap:anywhere;font-size:14px}
 .observations th,.observations td{text-align:left;vertical-align:top;padding:6px 3px;border-bottom:1px solid #1d202333}
 .observations .trial{background:#fff9;padding:14px;border-radius:14px}
-.observations .trial label{grid-template-columns:1fr auto}
-.trial select{font:inherit;padding:8px;border:1px solid #1d202380;border-radius:8px;background:#fff}
+.observations .trial label{grid-template-columns:minmax(0,1fr)}
+.trial select{width:100%;font:inherit;padding:8px;border:1px solid #1d202380;border-radius:8px;background:#fff}
 .trial [data-result]{font-weight:600}
 .observations tr.different{background:#ffdf80;font-weight:600}

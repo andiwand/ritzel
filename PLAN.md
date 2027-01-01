@@ -65,7 +65,8 @@ value. Ignore timestamps and live readings. Unrelated settings do not block this
 
 - [Cyclist changed and restored left X](spec/backup.md#wireless-buttons). Fresh reads confirmed both changes.
 - Check the other pickers, physical switch mapping and function codes
-- Rehearsal and undo work on a copy. Verify the wireless write response before a Ritzel trial
+- [Offline checks](spec/backup.md#offline-switch-check) cover both directions and interruptions.
+  Verify routing, unused fields and responses on a Cyclist change and restore before a Ritzel write
 - Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
 - If interrupted, read the actual value before doing anything else. Never retry a write automatically
 

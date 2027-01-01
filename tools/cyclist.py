@@ -98,14 +98,18 @@ def wireless(root):
                if any(text(n) == "Wireless settings" for n in nodes(card, "text_label1")))
     require(value(card, "text_model_no") == "RD-R7150")
     mode = value(card, "text_setting1").replace("®", "")
-    require(mode == "ANT/Bluetooth LE")
+    require(mode in {"ANT/Bluetooth LE", "ANT", "Bluetooth LE", "Off"})
     return {"Wireless": mode}
 
 
 def multi(root):
     require(one(nodes(root, "button_apply")).get("enabled") == "false")
     switch = one(nodes(root, "switch_setting"))
-    require(switch.get("checked") == "true")
+    require(switch.get("checked") in {"true", "false"})
+    if switch.get("checked") == "false":
+        # A disabled form may hide the saved interval and limits.
+        require(any(text(title) == "Gear-shifting interval" for title in nodes(root, "text_title")))
+        return {"Multi-shift": "Off"}
     interval = one(nodes(root, "text_value"))
     require(row_title(root, interval) == "Gear-shifting interval")
     require(text(interval) in {"Very slow", "Slow", "Normal", "Fast", "Very fast"})

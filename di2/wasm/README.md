@@ -42,3 +42,12 @@ The browser handles permissions. Never collect passkeys in the page.
   characteristic values as `Uint8Array`, then call `close()` at the end of the session.
 
 Nothing in this package configures the bike, contacts a backend or logs peripheral identifiers.
+
+## Offline switch check
+
+`api.checkLeftX({ slot, liveX, liveY, target }, events)` compares one isolated Cyclist exchange
+with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check).
+Provide the current left slot and live codes, then the intended `"Front next"` or `"Front up"`.
+Each event is a nine-byte `Uint8Array` without transport framing. Supply the request, paddle report
+and version event in order. A prefix returns `incomplete`. Unexpected data returns `conflict`.
+`responseMatches` means the input fits the model. It cannot confirm routing or persistence.

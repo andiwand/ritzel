@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Compare a backup, live paddle functions and a later Cyclist reading in one view.
+- Rehearse shift intervals, one-step adjustments and restoring left X on a copy of a backup.
+- Recognize additional wireless labels and report disabled multi-shift without assuming hidden values.
+- Check recorded left X exchanges offline in C++ and WebAssembly. Real bikes remain read-only.
 - Clarify that each planned change requires a verified backup of all settings it can affect.
 - Recognize Front Shift Next, RD function and D-FLY 1–4 in the Mac paddle check.
 - Save live paddle functions on macOS and compare them locally with a Cyclist file or backup.

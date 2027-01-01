@@ -63,7 +63,7 @@ ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 export function backupPanel(backup, readback) {
   const before = baseline(backup);
   const options = proposals(before).map(({ field, value }, i) =>
-    `<option value="${i}">${field} · ${value}</option>`).join("");
+    `<option value="${i}">${field === "Interval" ? "Multi-shift interval" : field} · ${value}</option>`).join("");
   const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
   return `<p><b>Backup of 23 visible fields</b></p>
 <p>${sources.join("<br>")}</p>
@@ -84,6 +84,26 @@ export function backupActions(records) {
   return issue ? `<p>${issue}</p>` : `<p>Save both readings in one file. This covers the visible fields only.</p>
 <button type="button" class="main" data-save-backup>Save partial backup</button>
 <p>Reopen the saved file to rehearse a change.</p>`;
+}
+
+export function trialReview({ before, live, after, rows, changed, differences, missing, total }) {
+  const matches = differences.length === 0 && missing.length === 0;
+  const headings = ["Before", "Live", "Recheck"];
+  const times = [before, live, after].map((record, i) =>
+    `${headings[i]} · ${esc(record.capturedAt.replace("T", " "))}`);
+  const buttons = rows.map(({ name, values }) =>
+    `<tr${new Set(values).size > 1 ? ' class="different"' : ""}><th scope="row">${name}</th>${values.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`);
+  const changes = differences.map(({ name, values }) =>
+    `<p>${name} · Original ${esc(values[0])} · Recheck ${esc(values[1])}</p>`);
+  return `<h3>Paddle check</h3>
+<p>${changed.length ? `${changed.join(", ")} differed during the live check.` : "All four live functions matched."}</p>
+<table><thead><tr><th scope="col">Button</th>${headings.map(h => `<th scope="col">${h}</th>`).join("")}</tr></thead>
+<tbody>${buttons.join("")}</tbody></table>
+<p><b>${matches ? `All ${total} Cyclist fields matched on recheck.` : "Recheck needs attention."}</b></p>
+${changes.join("")}${missing.length ? `<p>Missing on recheck · ${missing.join(", ")}</p>` : ""}
+${matches ? "" : "<p>Reconnect in Cyclist and read the settings again before making any changes.</p>"}
+<small>${times.join("<br>")}</small>
+<p>Use files from the same bike. Live taps show only the four paddle functions. No settings were written by Ritzel.</p>`;
 }
 
 export function observationTable(records, labels = []) {
@@ -121,7 +141,7 @@ export function start(s) {
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare a backup with a new Cyclist reading or live paddle file. Files stay on this device.</p>
+<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare it with a new Cyclist reading, a live paddle file or both. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details>`;
 }

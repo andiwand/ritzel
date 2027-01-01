@@ -46,6 +46,14 @@ of limit values. Supported branches depend on the connected hardware.
 **Unknown.** The one visible limit cannot establish both stored values or what an interrupted
 apply would leave on this bike. A later screen comparison covers only the visible fields.
 
+**Source.** The screen reader records only the off state if the multi-shift switch is unchecked
+and the interval label is visible. The web app can rehearse a limit, multi-shift interval,
+S1 or S2 interval, or one adjustment step on a copy. Each check compares all 23 visible fields.
+
+**Source.** Cyclist 5.4.8 defines ANT, Bluetooth LE, both and off in `WirelessMode`.
+**Measured.** Only the combined mode was seen on this bike. The other labels and disabled
+multi-shift were tested with synthetic screens. Available choices and recovery remain unknown.
+
 ## Wireless buttons
 
 **Source.** The [Mac tool](../tools/README.md#run-one-check) exports only four live functions after
@@ -88,9 +96,32 @@ the app's ordinary value for `NONE`. Do not substitute a wireless event code for
 uses the response to update the unit's settings in memory. A refreshed overview can therefore
 reflect the response. The separate read after reconnecting verifies persistence.
 
-**Unknown.** The trials recorded screen values and live taps, without the actual wireless
-request and reply. Verify the target, all four conditions and the reply against a single
-Cyclist change and restore. Check interruption handling offline. Never retry a write automatically.
+**Measured.** Chromium and WebKit reviewed the saved trial files. The live reading fell between
+the two Cyclist captures. Only left X differed during the check. The final 23 fields matched.
+The files contain no bike identifier, so the owner must verify they came from the same bike.
+
+## Offline switch check
+
+**Source.** In Cyclist 5.4.8, `DcasWUnitDataLink.setWirelessSwitchCondition` takes a routing
+argument separate from the pairing position. The internal `41 20` command packs four conditions
+in A, B, C, S order. Two bytes contain pairs of low nibbles. A third holds two high bits per
+condition. The settings model uses 0 for Front up, 1 for Front down, 18 for Front Shift Next
+and 15 for NONE. The corresponding [live codes](telemetry.md#wireless-switch-reports) for the
+first three are 2, 3 and 15.
+
+**Source.** `DcasWInformationReceiver` clears cached switch reports before a write. It correlates
+a `41 18` report with a `41 22` version event for the same pairing position. It passes 200 to
+the cache fetch. This does not establish a Bluetooth timeout or the order of arrival. The completion
+path checks status 3. For lever version 4.3.0 the expected version bytes are `43 00`.
+
+**Guess.** The [offline model](../di2/src/switch_trial.cpp) assumes nine-byte internal events,
+NONE for C and S in the request, absent C and S in the report, and one active paddle.
+Synthetic tests cover the change and undo, wrong slot, missing or conflicting data and interruption.
+Matching these events does not prove that the bike accepted or saved a change.
+
+**Unknown.** The trials captured no actual request or reply. Verify routing, unused fields,
+timing and replies during a Cyclist change and restore. After interruption, reconnect and
+read the setting before deciding how to recover. Never retry automatically.
 
 **Scope.** The backup lacks the active mode, gear position control, separate directional
 limits and pairing data. It cannot restore the full system. The app has no real-bike write path.

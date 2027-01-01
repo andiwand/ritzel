@@ -2,10 +2,21 @@
 #include <cstdint>
 #include <cstdlib>
 #include <di2/session.h>
+#include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
 #include <initializer_list>
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    auto trial = di2::SwitchTrial::start(1, 2, 3, di2::FrontAction::next).value();
+    trial.observe(trial.expected_request());
+    if (size >= 9) {
+        trial.observe({data, 9});
+        trial.observe({data + 9, size - 9});
+        if (trial.result() == di2::TrialResult::response_matches && size != 18) {
+            std::abort();
+        }
+    }
+
     if (const auto report = di2::parse_switch_report({data, size})) {
         for (std::size_t i = 0; i < report->switches.size(); ++i) {
             const auto& sample = report->switches[i];

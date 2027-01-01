@@ -53,6 +53,10 @@ export interface Session {
   close(): void;
 }
 export interface Di2 {
+  checkLeftX(
+    before: { slot: number; liveX: number; liveY: number; target: "Front next" | "Front up" },
+    events: readonly Uint8Array[]
+  ): "incomplete" | "conflict" | "responseMatches";
   bluetooth(): BikeLink;
   simulator(scenario?: Scenario): Simulator;
   uuid(reading: Reading): { service: string; characteristic: string };

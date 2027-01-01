@@ -84,6 +84,9 @@ class CyclistTest(unittest.TestCase):
         node(card, "text_model_no", "RD-R7150")
         mode = node(card, "text_setting1", "ANT/Bluetooth® LE")
         self.assertEqual(cyclist.wireless(self.root), {"Wireless": "ANT/Bluetooth LE"})
+        for label in ("ANT", "Bluetooth® LE", "Off"):
+            mode.set("text", label)
+            self.assertEqual(cyclist.wireless(self.root)["Wireless"], label.replace("®", ""))
         mode.set("text", "Unexpected value")
         with self.assertRaises(ValueError):
             cyclist.wireless(self.root)
@@ -99,6 +102,17 @@ class CyclistTest(unittest.TestCase):
             with patch("tools.cyclist.subprocess.run", return_value=response), self.assertRaises(ValueError):
                 cyclist.screen()
             self.root.remove(field)
+
+    def test_disabled_multi_does_not_infer_hidden_settings(self):
+        node(self.root, "button_apply", enabled="false")
+        switch = node(self.root, "switch_setting", checked="false")
+        with self.assertRaises(ValueError):
+            cyclist.multi(self.root)
+        node(self.root, "text_title", "Gear-shifting interval")
+        self.assertEqual(cyclist.multi(self.root), {"Multi-shift": "Off"})
+        switch.set("checked", "unknown")
+        with self.assertRaises(ValueError):
+            cyclist.multi(self.root)
 
     def test_multi_requires_clean_form_and_one_limit(self):
         apply = node(self.root, "button_apply", enabled="false")

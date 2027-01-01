@@ -4,6 +4,28 @@ import { pathToFileURL } from "node:url";
 const { createDi2 } = await import(pathToFileURL("index.js"));
 const di2 = await createDi2();
 
+test("offline left X checks require an ordered exchange for the same lever", () => {
+  const before = { slot: 1, liveX: 2, liveY: 3, target: "Front next" };
+  const change = Uint8Array.of(0x41, 0x20, 1, 1, 0x11, 0x21, 0xff, 0x40, 0);
+  const report = Uint8Array.of(0x41, 0x18, 1, 0xef, 3, 0xff, 0xff, 1, 0);
+  const version = Uint8Array.of(0x41, 0x22, 1, 0, 3, 0x43, 0, 0, 0);
+  const events = [change, report, version];
+  assert.equal(di2.checkLeftX(before, events), "responseMatches");
+  assert.equal(di2.checkLeftX(before, [change, report]), "incomplete");
+  for (const bad of [[report, change, version], [change.slice(1)], [...events, version]]) {
+    assert.equal(di2.checkLeftX(before, bad), "conflict");
+  }
+  for (const fields of [{ slot: 2 }, { liveY: 5 }, { target: "Front up" }]) {
+    assert.equal(di2.checkLeftX({ ...before, ...fields }, events), "conflict");
+  }
+  assert.throws(() => di2.checkLeftX({ ...before, slot: 257 }, events), RangeError);
+  assert.throws(() => di2.checkLeftX(before, [Array.from(change)]), TypeError);
+  const undo = Uint8Array.of(0x41, 0x20, 1, 1, 0x11, 1, 0xff, 0, 0);
+  const original = Uint8Array.of(0x41, 0x18, 1, 2, 0xe3, 0xff, 0xff, 1, 0);
+  assert.equal(di2.checkLeftX({ ...before, liveX: 15, target: "Front up" },
+    [undo, original, version]), "responseMatches");
+});
+
 test("read characteristic values, reset and ignore late data", () => {
   const session = di2.session();
   assert.equal(session.connect().phase, "connecting");

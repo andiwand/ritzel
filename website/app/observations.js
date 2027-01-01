@@ -19,7 +19,7 @@ const fields = new Map([
   ["Limit", /^(No limit|[23] gears)$/],
   ["Front adjustment", offset], ["Rear adjustment", offset],
   ...paddles.map(name => [name, assignment]),
-  ["Wireless", /^ANT\/Bluetooth LE$/],
+  ["Wireless", /^(ANT\/Bluetooth LE|ANT|Bluetooth LE|Off)$/],
 ]);
 
 export function parseObservation(json) {
