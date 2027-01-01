@@ -25,7 +25,7 @@ const row = (id, title, text, body) => `<section id="${id}"><div class="in"><h2>
 
 const page = read("../website/index.html").match(/<div id="site"[\s\S]*?<\/footer>\n<\/div>/)[0]
   .replace(/<div id="start">.*?<\/div>/, `<div id="start">${start(state({}, none, "idle"))}</div>`).replaceAll('src="icon.svg"', `src="${icon}"`)
-  .replace(/ id="[^"]*"/g, "").replace(/href="(#|\.\/)[^"]*"/g, "");
+  .replace(/ id="[^"]*"/g, "").replace(/href="(#|\.\/|protocol\.html)[^"]*"/g, "");
 
 fs.writeFileSync(new URL("ritzel.html", import.meta.url), `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

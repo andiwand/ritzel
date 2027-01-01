@@ -4,7 +4,7 @@
 
 **Explore Shimano Di2 shifting in your browser.** No account, backend or tracking.
 
-[Open Ritzel](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
+[Open Ritzel](https://andiwand.github.io/ritzel/) · [How Di2 talks](https://andiwand.github.io/ritzel/protocol.html) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
 | Mode | What you can do |
 |---|---|
@@ -114,7 +114,7 @@ Build the [WebAssembly package](#build-the-webassembly-package) first. Its linke
 execution to meet the site’s content security policy. Use a dedicated output directory.
 
 ```sh
-node --test website/app/views.test.mjs
+node --test website/app/views.test.mjs website/protocol/data.test.mjs
 python3 -m unittest discover -s website
 python3 website/build.py build/wasm/wasm/dist build/site/ritzel
 python3 -m http.server --bind 127.0.0.1 -d build/site
@@ -139,7 +139,8 @@ cd android
 | [`di2/`](di2/) | The C++23 library with decoders, a simulated bike and packages for JavaScript, Kotlin, Swift and Python |
 | [`android/`](android/) | The Android app |
 | [`tools/`](tools/) | Local Cyclist and paddle checks |
-| [`spec/`](spec/) | What is known of the bike, and where it comes from |
+| [`spec/`](spec/) | What is known of the bike, and where it comes from. Start with the [protocol](spec/protocol.md) |
+| [`docs/`](docs/implementation.md) | How the code works |
 | [`website/`](website/) | The website, which is also the web app |
 | [`design/`](design/) | The design, as one HTML page |
 

@@ -11,9 +11,10 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 assets = (
-    "index.html", "404.html", "style.css", "sw.js", "manifest.webmanifest",
+    "index.html", "protocol.html", "404.html", "style.css", "sw.js", "manifest.webmanifest",
     "app/main.js", "app/views.js", "app/picture.js", "app/app.css",
     "app/backup.js", "app/firmware.js", "app/observations.js", "app/readings.js", "app/records.js", "app/demo.js",
+    "protocol/main.js", "protocol/data.js", "protocol/protocol.css",
     "font/Archivo.woff2", "font/OFL.txt", "icon.svg", "apple-touch-icon.png",
     "icon-192.png", "icon-512.png", "icon-maskable.png", "og.png",
 )

@@ -139,10 +139,11 @@ This matches the Bluetooth LE version in Cyclist. Leave the component firmware u
 **Source.** In Cyclist 5.4.8 for Android, the unit version reader splits the first parameter
 into major and minor nibbles and reads the next two parameters separately.
 
-**Measured.** During setup a ten-byte `2AF9` report contained `01 2E 44 00` at offset 1.
-**Guess.** If the parameters start at offset 3, the first three version numbers would be 4.4.0.
-The `44 00` pair occurred elsewhere too. Confirm the reply type, target component and a second
-version before interpreting this as derailleur firmware.
+**Measured.** During setup a ten-byte `2AF9` report [began with](access.md#stored-assignments) `33 01 2E 44 00 00`.
+**Source.** Freehub's [request format](protocol.md#read-settings) gives `01 2E` as the reply to the
+firmware request `01 2C`. Parameters then start at offset 3 and read 4.4.0.
+The `44 00` pair occurred elsewhere too. Confirm the target component and a second version
+before interpreting this as derailleur firmware.
 
 **Source.** The [session API](../di2/include/di2/session.h) accepts 1–64 printable ASCII bytes as a conservative local
 limit. Missing values stay unknown. Neither value establishes a component inventory or permits changes.

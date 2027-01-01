@@ -60,6 +60,11 @@
 - Fit gear and battery labels on narrow screens. Install the web app for offline use.
 - Clarify the Android preview’s limits on its start screen and use the Ritzel launcher icon.
 
+### Protocol guide
+
+- Play through Di2 conversations, take packets apart and see which settings can be read in an interactive guide.
+- Document the protocol and the implementation.
+
 ### Library and builds
 
 - Mark initial reads in Kotlin and Swift so they cannot replace newer notifications.

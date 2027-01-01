@@ -5,9 +5,9 @@ name: website
 on:
   push:
     branches: [main]
-    paths: ["website/**", "design/**", "di2/**", ".github/workflows/website.yml"]
+    paths: ["website/**", "design/**", "di2/**", "spec/protocol.md", ".github/workflows/website.yml"]
   pull_request:
-    paths: ["website/**", "design/**", "di2/**", ".github/workflows/website.yml"]
+    paths: ["website/**", "design/**", "di2/**", "spec/protocol.md", ".github/workflows/website.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -42,7 +42,7 @@ jobs:
       - name: Test the screens
         run: |
           node --input-type=module --check < website/app/main.js
-          node --test website/app/views.test.mjs
+          node --test website/app/views.test.mjs website/protocol/data.test.mjs
           node design/build.mjs
           git diff --exit-code --stat -- design/ritzel.html
       - name: Test the site builder

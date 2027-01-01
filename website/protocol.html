@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>How Di2 talks · Ritzel</title>
+<meta name="description" content="Play through the Bluetooth messages between an app and Shimano Di2. See how gears and settings are read and what a change sends.">
+<meta name="theme-color" content="#ffc524">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:title" content="How Di2 talks · Ritzel">
+<meta property="og:description" content="Play through the Bluetooth messages between an app and Shimano Di2. See how gears and settings are read and what a change sends.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/ritzel/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="app/app.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="protocol/protocol.css">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="module" src="protocol/main.js"></script>
+</head>
+<body>
+<div class="frame site">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="hero">
+<nav class="top wrap"><a class="brand" href="./"><img src="icon.svg" width="34" height="34" alt="">Ritzel</a><a href="#packet">Packets</a><a href="#settings">Settings</a><a class="opt" href="#change">Changes</a></nav>
+<div class="intro wrap">
+<h1>How Di2 talks</h1>
+<p>Your derailleur speaks Bluetooth in short messages. Play through them here to see what an app asks, what the bike answers and where our knowledge ends.</p>
+<p>Nothing on this page connects to a bike.</p>
+<noscript>The examples need JavaScript. The <a href="https://github.com/andiwand/ritzel/blob/main/spec/protocol.md">written reference</a> works without it.</noscript>
+</div>
+</header>
+<main id="content">
+<section class="band" id="talk"><div class="wrap">
+<h2>Follow a conversation</h2>
+<p class="lead">Live readings are open to any app you let connect. Settings need your passkey and a setup session, and the bike stops shifting while that is open.</p>
+<div class="choose" id="talks" role="group" aria-label="Conversation"></div>
+<div class="panel">
+<p class="about"><span id="who"></span><span id="status"></span><span id="from"></span></p>
+<div class="talk">
+<div>
+<div id="stage">
+<div class="end"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18.5h2"/></svg>App</div>
+<div class="wire"><div id="message"></div></div>
+<div class="end"><img src="icon.svg" alt="">Derailleur</div>
+</div>
+<p class="health" id="shift"></p>
+<p id="caption" aria-live="polite"></p>
+<div class="acts"><button type="button" class="main" id="next">Next</button><button type="button" id="play">Play</button></div>
+</div>
+<ol id="steps"></ol>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="packet" style="padding-top:0"><div class="wrap">
+<h2>Open a packet</h2>
+<p class="lead">Each message is a short row of numbers, written here in hex. Move a control and watch which ones change. Choose a byte to see what it means.</p>
+<div class="choose" id="packets" role="group" aria-label="Packet"></div>
+<div class="panel lab">
+<div id="controls"></div>
+<div id="view" aria-hidden="true"></div>
+<div class="wide"><div class="bytes" id="bytes"></div><p class="note" id="byte-note" aria-live="polite"></p></div>
+</div>
+</div></section>
+
+<section class="band" id="settings" style="padding-top:0"><div class="wrap">
+<h2>Are settings just memory?</h2>
+<p class="lead">It doesn’t look that way. The bike files each setting under a two-part tag and decides how to answer. Many can be read with one command.</p>
+<div class="versus">
+<div class="tile"><h3>If it were memory</h3><p>We could copy everything from the first address to the last without understanding any of it, then put it all back.</p></div>
+<div class="tile now"><h3>How it works</h3><p>An app asks for a tag or starts a read-out. The bike answers in its own format, can leave things out and can refuse a change.</p></div>
+</div>
+<ul id="legend"></ul>
+<div class="cabinet">
+<div id="drawers" role="group" aria-label="Settings by tag"></div>
+<div class="panel" id="drawer" aria-live="polite"></div>
+</div>
+<p class="lead">So reading is mostly a matter of collecting and decoding. To restore a setting, we also need the exact write message, and that can differ from the message that reads it. Most tags come from <a href="https://github.com/BrickyStudios/freehub/blob/main/PROTOCOL.md">Freehub’s notes</a> for the same derailleur. Those marked “Measured” also arrived from our bike.</p>
+</div></section>
+
+<section class="band" id="change" style="padding-top:0"><div class="wrap">
+<h2>Change one button, send four</h2>
+<p class="lead">We recorded these requests when Cyclist changed and restored left X. The Mac tool later sent both requests directly. Cyclist confirmed each result after reconnecting.</p>
+<div class="choose" id="targets" role="group" aria-label="New function for left X"></div>
+<div class="panel">
+<ul class="four"><li class="new"><small>Left X</small><b id="new-x"></b></li><li><small>Left Y</small><b>Front shift down</b></li><li><small>Third button</small><b>None</b></li><li><small>Fourth button</small><b>None</b></li></ul>
+<div class="bytes" id="request"></div>
+<p class="note" id="request-note" aria-live="polite"></p>
+</div>
+<p class="lead">A wrong value for left Y would overwrite a button nobody meant to touch. That is why Ritzel needs a backup of every setting in the message, and a fresh reading afterwards.</p>
+</div></section>
+
+<section class="band dim"><div class="wrap two">
+<div><h2>What is left to find out</h2>
+<p class="lead">Direct writes have been verified only for left X on one pairing.</p></div>
+<ul>
+<li><h3>Check the battery tags</h3><p>Two setup readings gave 80 and 50 while Bluetooth showed 50% charge. Compare them again at another charge level.</p></li>
+<li><h3>Check the destination</h3><p>Verify the wireless unit and the lever’s pairing position on each connection.</p></li>
+<li><h3>Know how to recover</h3><p>If the connection drops halfway, shifting must come back and the old value must be restorable.</p></li>
+</ul>
+</div></section>
+
+<section class="band more"><div class="wrap two">
+<h2>Go deeper</h2>
+<ul>
+<li><h3><a href="https://github.com/andiwand/ritzel/blob/main/spec/protocol.md">Protocol reference</a></h3><p>Every characteristic, message and tag, with the evidence for each.</p></li>
+<li><h3><a href="https://github.com/andiwand/ritzel/blob/main/docs/implementation.md">How Ritzel is built</a></h3><p>The library, its bindings, the web app and the local tools.</p></li>
+</ul>
+</div></section>
+</main>
+<footer class="foot wrap">
+<p>Ritzel is German for a cog, and the name is provisional. Not made or approved by Shimano. Shimano, Di2 and E-TUBE are its trademarks.</p>
+<a href="https://github.com/andiwand/ritzel">Source on GitHub</a><a href="https://github.com/andiwand/ritzel/blob/main/LICENSE">MIT licence</a><a href="https://andiwand.github.io/kinora/">Kinora, for the ride itself</a>
+</footer>
+</div>
+</body>
+</html>

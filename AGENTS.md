@@ -36,6 +36,8 @@ The web app comes first and should do everything if browsers allow it. Android a
 | `android/app/` | The app: Bluetooth, files and the screens, Compose with Material 3. Package `at.stefl.ritzel`. |
 | `website/` | The website and web app in one page, for GitHub Pages: plain HTML, CSS and JavaScript. `build.py` adds the library and the offline files. `icon.svg` is the logo; `ic_cog.xml` in the Android app has the same shape. |
 | `website/app/` | The app. `views.js` turns state into HTML, `main.js` holds the state and the bike. Settings only change on the demo bike. |
+| `website/protocol.html` | The interactive protocol guide. Its content is in `website/protocol/data.js`. Keep it in step with `spec/protocol.md`. |
+| `docs/` | How the code works. |
 | `design/` | The design. Follow it. `node design/build.mjs` draws `ritzel.html` from `views.js`; run it after changing a screen. |
 | `spec/` | What is known of the bike. Change the spec and the code together. |
 
@@ -45,7 +47,7 @@ The web app comes first and should do everything if browsers allow it. Android a
   NDK 28.2.13676358, CMake and Ninja. See the [binding guide](di2/README.md) for the other toolchains.
 - `cmake -S di2 -B build/native && cmake --build build/native && ctest --test-dir build/native --output-on-failure` tests the library.
 - `cd android && ./gradlew build spotlessCheck` builds, tests and lints Android. `./gradlew spotlessApply` formats.
-- `node --test website/app/views.test.mjs` tests the screens of the web app. The [README](README.md#build-the-web-app) says how to run it.
+- `node --test website/app/views.test.mjs` tests the screens of the web app, and `node --test website/protocol/data.test.mjs` the protocol guide. The [README](README.md#build-the-web-app) says how to run it.
 - Install on an emulator only, real devices when the user asks. Bluetooth can't be judged on an emulator: say so.
 
 ## Conventions

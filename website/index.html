@@ -23,7 +23,7 @@
 <div id="site" class="frame site">
 <a class="skip" href="#main">Skip to the content</a>
 <header class="hero">
-<nav class="top wrap"><a class="brand" href="./"><img src="icon.svg" width="34" height="34" alt="">Ritzel</a><a class="opt" href="#devices">Devices</a><a class="opt" href="#bikes">Bikes</a><a href="#plan">Plan</a><a href="https://github.com/andiwand/ritzel">Source</a></nav>
+<nav class="top wrap"><a class="brand" href="./"><img src="icon.svg" width="34" height="34" alt="">Ritzel</a><a class="opt" href="#devices">Devices</a><a class="opt" href="#bikes">Bikes</a><a href="#plan">Plan</a><a href="protocol.html">Protocol</a><a href="https://github.com/andiwand/ritzel">Source</a></nav>
 <div class="first wrap">
 <div class="say">
 <h1>Explore your bike’s shifting.</h1>
@@ -50,11 +50,12 @@
 <li>Shows front and rear positions, battery levels, model and firmware when available</li>
 <li>Checks firmware against an offline list, even without Bluetooth</li>
 <li>Compares Cyclist readings and saves a partial backup on this device</li>
+<li>Changes one button through an <a href="https://github.com/andiwand/ritzel/blob/main/tools/README.md#change-a-button-directly-on-macos">experimental Mac tool</a>, tested on one bike</li>
 <li>Previews button assignments, shift profiles and multi-shift on the demo bike</li>
 <li>Works offline after installation</li>
 </ul></div>
 <div class="tile"><h3>Planned</h3><ul>
-<li>Choose what each button does</li>
+<li>Choose what each button does in the web app</li>
 <li>Shift modes, multi-shift and shift speed</li>
 <li>Fine adjustment of the derailleurs</li>
 <li>Wireless settings and maintenance checks</li>
@@ -86,14 +87,14 @@
 
 <section class="band" id="plan"><div class="wrap two">
 <div><h2>Progress</h2>
-<p class="lead">Each change stays disabled until Ritzel can back up and restore all affected settings on a real bike.</p>
+<p class="lead">In the web app, each change stays disabled until Ritzel can back up and restore all affected settings on a real bike.</p>
 <p class="lead"><a href="https://github.com/andiwand/ritzel/blob/main/PLAN.md">The whole plan</a> · <a href="https://github.com/andiwand/ritzel/blob/main/spec/cyclist.md">Cyclist feature checklist</a></p></div>
 <ol class="plan">
 <li class="done"><h3>Foundation</h3><p>The library, simulator and web app.</p></li>
 <li class="done"><h3>Look at the bike</h3><p>Recorded components, firmware and settings in E-TUBE.</p></li>
 <li class="now"><h3>Connect <b>Now</b></h3><p>Tested in Chrome on a Mac with a Shimano 105 Di2 RD-R7150.</p></li>
 <li><h3>Read and back up</h3><p>Verify a backup for each kind of change.</p></li>
-<li><h3>Buttons</h3><p>Change one button assignment and restore it.</p></li>
+<li><h3>Buttons</h3><p>Local tools changed and restored left X on the test bike. The web app comes later.</p></li>
 <li><h3>Shift modes</h3><p>With multi-shift and shift speed.</p></li>
 <li><h3>Fine adjustment</h3><p>Adjust the derailleur one step at a time.</p></li>
 </ol>
@@ -122,7 +123,7 @@
 <section class="band" id="library"><div class="wrap two">
 <div><h2>The library behind it</h2>
 <p class="lead">The C++23 library has no external dependencies. Its session API is read-only. Build the <a href="https://github.com/andiwand/ritzel/tree/main/di2">packages for JavaScript, Kotlin, Swift and Python</a> locally.</p>
-<p class="lead">The <a href="https://github.com/andiwand/ritzel/tree/main/spec">protocol notes</a> distinguish measurements, published sources and guesses.</p></div>
+<p class="lead"><a href="protocol.html">See how Di2 talks</a> in an interactive guide. The <a href="https://github.com/andiwand/ritzel/tree/main/spec">protocol notes</a> distinguish measurements, published sources and guesses.</p></div>
 <pre tabindex="0" aria-label="Example in JavaScript"><code>import { createDi2 } from "@ritzel/di2";
 
 const di2 = await createDi2();
