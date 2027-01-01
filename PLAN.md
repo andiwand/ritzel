@@ -21,7 +21,7 @@ Use Shimano's app for firmware updates and recovery.
 
 ## Steps
 
-Each step ends with something that works on the real bike. The next one begins only then.
+Verify each step on the real bike before moving to the next. Repeat step 2 for each kind of change.
 
 ### 0. Look at the bike (done)
 
@@ -49,14 +49,17 @@ firmware, adjustments, switch assignments, both shift profiles, multi-shift and 
 **Done when** the assignment matches and normal shifting returns after disconnect, loss of Bluetooth and app exit.
 If this fails, keep Ritzel read-only or stop development. Kinora stays independent.
 
-### 2b. Read all settings and back them up
+### 2b. Back up the affected settings
 
 - [Partial backup](spec/backup.md) tested on two separate Cyclist connections. All 23 values matched.
-- Read saved settings directly. Resolve directional limits, position control, active mode and pairing coverage.
-  Compare with step 0 and keep writes blocked while recovery is incomplete.
+- Identify every value the operation can change, including fields sent together. For a lever,
+  preserve both X and Y and verify how the device handles unused fields.
+- Keep each operation read-only while its scope or recovery is unclear. Expand the full backup
+  separately to cover directional limits, position control, active mode and pairing.
 
-**Done when** two independent reads, saved and reopened, match the screenshots and each other for every setting.
-Compare model and firmware too. Ignore timestamps and live readings. No code to change settings until this works on the bike.
+**Done when** two independent reads from the same bike, saved and reopened, agree with Cyclist
+and each other on every affected setting, model and firmware version. Verify how to restore each
+value. Ignore timestamps and live readings. Unrelated settings do not block this write.
 
 ### 3. Buttons
 

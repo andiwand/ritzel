@@ -44,8 +44,9 @@ can run the demo. The Android app currently has only a start screen and no inter
 2. Select **Connect your bike** and choose your own bike in the browser. Readings stay on your device.
 3. Disconnect and check that the bike shifts normally before riding.
 
-Ritzel can't read or change saved settings directly over Bluetooth yet. Any future changes will require the owner's passkey,
-a verified backup and a readback after each change. Keep Shimano's app for firmware updates and recovery.
+Ritzel can't read or change saved settings directly over Bluetooth yet. Future changes require the owner's
+passkey, a verified backup of all affected settings and a fresh read after each change.
+Keep Shimano's app for firmware updates and recovery.
 The [Mac tool](tools/README.md#run-one-check) can save four live paddle functions for comparison with a Cyclist
 reading or backup. The web app shows just those four rows when a live file is selected.
 The website never asks for a passkey.

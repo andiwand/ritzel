@@ -155,4 +155,5 @@ These are proposed measurements. Keep all identifiers, screenshots and captures 
 4. Only after step 1 of the plan succeeds, investigate one documented or independently understood read
    of a known button assignment with the owner's normal pairing. Stop if authorization or meaning is unclear.
    Compare against Cyclist, disconnect and check normal operation. No speculative commands or setup retries.
-5. Configuration changes stay blocked until every setting has a verified backup as specified in [step 2b](../PLAN.md).
+5. Before implementing a write, verify a backup of all settings it can affect on the real bike.
+   See [step 2b](../PLAN.md#2b-back-up-the-affected-settings).

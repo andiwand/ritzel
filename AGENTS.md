@@ -13,7 +13,9 @@ The web app comes first and should do everything if browsers allow it. Android a
 ## Rules
 
 - **The bike must always shift.** Nothing is written that isn't understood, and nothing without a backup of the value before.
-- **Reading comes first.** No code that changes a setting before the backup of plan step 2 works on a real bike.
+- **Reading comes first.** Before implementing a write, verify a backup on the real bike for every value that
+  write can affect, including settings written together. Follow [step 2b](PLAN.md#2b-back-up-the-affected-settings).
+  If the scope is unknown or any affected value cannot be restored, keep that operation read-only.
 - **One change at a time.** After writing, read it back and show both. When they differ, say so and offer the old value.
 - **Only one's own bike.** The user connects by choice and with the passkey of the bike. Ritzel never tries to get around it.
 - **Never while riding.** Changes are made on a standing bike, and the app says so.

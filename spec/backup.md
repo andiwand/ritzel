@@ -17,6 +17,23 @@ alone cannot prove independence or bike identity. Device identifiers and passkey
 or the hold limit on an in-memory copy and undoing it left the file unchanged. Tests checked
 unchanged, unexpected, missing and additional changes. No command was sent to the bike.
 
+## Cyclist presets
+
+**Measured on 2027-01-01.** The Pixel had a single binary `latest.dat` in the bike's MyBike
+presets folder. Its modification time was within seconds of the final read of the restored
+assignments. The private copy matched the phone's SHA-256 checksum before and after transfer.
+The contents and restoration procedure remain unverified. Keep the file private and use
+independently verified readings for [step 2b](../PLAN.md#2b-back-up-the-affected-settings).
+
+**Source.** In the Pixel's Android build of Cyclist 5.4.8, `BikeSettingPresenter.makePresetSection`
+defines save and write actions. The menu builder `makeListSections` adds only the bike section.
+We found no call to the preset section builder. The save dialog uses the latest Mybike preset.
+The write path filters out disabled settings. Neither establishes a complete restore on this bike.
+
+**Source.** Shimano documents [shift profile files](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=62)
+in Cyclist. The [preset file workflow](https://si.shimano.com/en/pdfs/um/7J4WA/UM-7J4WA-016-ENG.pdf#page=33)
+in E-TUBE PROJECT Professional belongs to a separate app.
+
 ## Multi-shift
 
 **Source.** [Shimano's manual](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=70)
@@ -61,11 +78,19 @@ failed. After the owner woke the bike, Cyclist reconnected and requested both le
 Ritzel compared all 23 fields from this session with the backup. All matched. Cyclist returned
 to the bike list after disconnecting. No write was retried.
 
-**Source.** Cyclist 5.4.8 checks four switch conditions (A, B, C and S) for missing values before
-calling its wireless setter. A one-row edit in the UI does not establish a one-field write.
+**Source.** In Cyclist 5.4.8 both ST-R7170 models define X as A and Y as B. The shared wireless
+setter packs four conditions together (A, B, C and S). For each missing entry,
+`STSWUnit.setLoadedValueIfEmpty` takes the matching button's loaded value, or `NONE` if no
+button matches. C and S have no corresponding button in these two models. The fallback uses
+the app's ordinary value for `NONE`. Do not substitute a wireless event code for it.
 
-**Unknown.** The screens do not reveal which bytes Cyclist writes, the response from the lever
-or the effect of interrupting a write. Read again before recovery. Never retry automatically.
+**Source.** `CustomizeSwitchPresenter.onReceiveWriteResponse` checks the pairing field and
+uses the response to update the unit's settings in memory. A refreshed overview can therefore
+reflect the response. The separate read after reconnecting verifies persistence.
+
+**Unknown.** The trials recorded screen values and live taps, without the actual wireless
+request and reply. Verify the target, all four conditions and the reply against a single
+Cyclist change and restore. Check interruption handling offline. Never retry a write automatically.
 
 **Scope.** The backup lacks the active mode, gear position control, separate directional
 limits and pairing data. It cannot restore the full system. The app has no real-bike write path.

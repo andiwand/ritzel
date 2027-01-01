@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clarify that each planned change requires a verified backup of all settings it can affect.
 - Recognize Front Shift Next, RD function and D-FLY 1–4 in the Mac paddle check.
 - Save live paddle functions on macOS and compare them locally with a Cyclist file or backup.
 - Import and compare Cyclist assignments for RD function and D-FLY channels 1–4.
