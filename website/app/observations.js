@@ -5,7 +5,7 @@ const version = /^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/;
 const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
 const compensation = /^Rear (up|down) [0-4]$/;
 const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
-const shift = /^(Front|Rear) (up|down)$/;
+const shift = /^((Front|Rear) (up|down)|Front next)$/;
 const interval = /^(Normal|Slow|Very slow)$/;
 const fields = new Map([
   ...[...releases.keys()].map(model => [model, version]),
@@ -22,8 +22,12 @@ const fields = new Map([
 
 export function parseObservation(json) {
   const record = JSON.parse(json);
-  const { format, date, source, readings } = record;
-  if (format !== "ritzel-observation-v1" || Object.keys(record).length !== 4 ||
+  const { format, date, source, readings, capturedAt } = record;
+  if (capturedAt !== undefined && (typeof capturedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(capturedAt) ||
+      new Date(capturedAt).toISOString() !== capturedAt.replace("Z", ".000Z") ||
+      capturedAt.slice(0, 10) !== date)) throw new Error();
+  if (format !== "ritzel-observation-v1" || Object.keys(record).length !== (capturedAt ? 5 : 4) ||
       !["Cyclist 5.4.8", "Cyclist notes"].includes(source) ||
       typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date).toISOString().slice(0, 10) !== date ||

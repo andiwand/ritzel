@@ -1,6 +1,6 @@
 """Save selected readings from the visible English Cyclist 5.4.8 screens."""
 
-from datetime import date
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -80,6 +80,9 @@ def switches(root):
         # Cyclist 5.4.8 shows X above Y on both ST-R7170 levers.
         require(len(values) == 2 and bounds(values[0])[3] <= bounds(values[1])[1])
         for key, field in zip(("X", "Y"), values):
+            if text(field).casefold() == "front shift next":
+                readings[f"{side} {key}"] = "Front next"
+                continue
             match = re.fullmatch(r"(Front|Rear) shift (up|down)", text(field))
             require(match)
             readings[f"{side} {key}"] = f"{match[1]} {match[2]}"
@@ -179,9 +182,11 @@ def screen():
     return root
 
 
-def save(directory, readings, day):
+def save(directory, readings, day, *, captured_at=None):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     record = {"format": "ritzel-observation-v1", "date": day, "source": "Cyclist 5.4.8", "readings": readings}
+    if captured_at:
+        record["capturedAt"] = captured_at
     with tempfile.NamedTemporaryFile("w", dir=directory, encoding="utf-8", prefix="cyclist-",
                                      suffix=".json", delete=False) as file:
         json.dump(record, file, ensure_ascii=False, indent=2)
@@ -209,7 +214,8 @@ def main():
             except (OSError, ValueError, ET.ParseError, subprocess.SubprocessError):
                 print("Could not verify this screen. Check the phone and ADB connection.")
     if readings:
-        print("Partial observation saved in", save(Path("data"), readings, date.today().isoformat()))
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        print("Partial observation saved in", save(Path("data"), readings, stamp[:10], captured_at=stamp))
 
 
 if __name__ == "__main__":

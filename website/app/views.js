@@ -1,6 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
+import { backupIssue, baseline, proposals } from "./backup.js";
 import { compareObservations } from "./observations.js";
 import { picture } from "./picture.js";
 
@@ -59,20 +60,47 @@ function firmwareCheck() {
 ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 }
 
-export function observationTable(records) {
-  const columns = records.map(r => `<th scope="col">${esc(r.source)}<br>${esc(r.date)}</th>`);
+export function backupPanel(backup, readback) {
+  const before = baseline(backup);
+  const options = proposals(before).map(({ field, value }, i) =>
+    `<option value="${i}">${field} · ${value}</option>`).join("");
+  const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
+  return `<p><b>Backup of 23 visible fields</b></p>
+<p>${sources.join("<br>")}</p>
+<p>The backup excludes active mode, gear position control, separate up and down limits, and pairing data. Automatic restore is unavailable.</p>
+${options ? `<div class="trial">
+<b>${readback ? "Check a new reading" : "Rehearse a change offline"}</b>
+<label>Proposed change<select data-proposal>${options}</select></label>
+<button type="button" class="main" data-trial>${readback ? "Check readback" : "Change a copy"}</button>
+<button type="button" data-restore hidden>Undo on copy</button>
+<p role="status" data-result></p>
+<small>${readback ? "The table compares the backup with the selected reading." : "Only the in-memory copy changes. Open a backup and a fresh Cyclist file together to check a real reading."}</small>
+</div>` : ""}`;
+}
+
+export function backupActions(records) {
+  const issue = backupIssue(records);
+  return issue ? `<p>${issue}</p>` : `<p>Save both readings in one file. This covers the visible fields only.</p>
+<button type="button" class="main" data-save-backup>Save partial backup</button>
+<p>Reopen the saved file to rehearse a change.</p>`;
+}
+
+export function observationTable(records, labels = []) {
+  const columns = records.map((r, i) => `<th scope="col">${esc(labels[i] ?? r.source)}<br>${esc(r.date)}${r.capturedAt ? `<br>${esc(r.capturedAt.slice(11))}` : ""}</th>`);
   const checks = compareObservations(records);
   const count = status => checks.filter(row => row.status === status).length;
   const summary = records.length === 2
     ? `${count("Same")} same · ${count("Different")} different · ${count("Unknown")} unknown`
     : `${checks.length - count("Unknown")} of ${checks.length} readings available`;
   const rows = checks.map(({ name, values, status }) =>
-    `<tr><th scope="row">${name}</th>${values.map(v => `<td>${esc(v ?? "–")}</td>`).join("")}<td>${status}</td></tr>`);
+    `<tr${status === "Different" ? ' class="different"' : ""}><th scope="row">${name}</th>${values.map(v => `<td>${esc(v ?? "–")}</td>`).join("")}<td>${status}</td></tr>`);
   return `<p><b>${summary}</b></p>
 <table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>
 <p>S1 and S2 show previews. The active mode and full settings are unknown.</p>
-<p>${records.length === 1 ? leverNote + " " + firmwareNote : "Check that both files belong to the same bike. Open one file to check firmware."}</p>`;
+<p>${records.length === 1 ? leverNote + " " + firmwareNote :
+    labels[1] === "Copy" ? "The copy is temporary. The saved backup stays unchanged." :
+    "Check that both files belong to the same bike. Open one file to check firmware."}</p>`;
 }
 
 export function start(s) {
@@ -88,10 +116,10 @@ export function start(s) {
 <div class="acts">${available ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", available ? "" : "main")}</div>
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
 ${firmwareCheck()}
-<details class="versions observations"><summary>Open or compare Cyclist readings</summary>
-<p>Choose one or two local JSON files from Ritzel’s Cyclist tool. These partial readings can’t restore settings.</p>
+<details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
+<p>Choose two matching Cyclist files from the same bike to save a partial backup. You can also reopen a backup or compare it with a new reading. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
-<div role="status"></div></details>`;
+<div data-records></div></details>`;
 }
 
 function gearButtons(s, gear) {
@@ -285,9 +313,9 @@ ${act("open", "Check buttons", "", 'data-key="buttons"')}${act("open", "Fine adj
   adjust: s => `<p class="text">Move the demo derailleur one step at a time.</p>${scale(s, "rear")}${scale(s, "front")}`,
 };
 
-const backup = s => `<h2 tabindex="-1">A copy before every change.</h2>
-<p class="text">Before any change, Ritzel will save all settings on your device. Backups will exclude passkeys and serial numbers.</p>
-<div class="card soon"><b>Not possible yet</b><p>${s.demo ? "Demo settings are examples and can't be backed up." : "Open partial Cyclist readings on the start screen after disconnecting."}</p></div>`;
+const backup = s => `<h2 tabindex="-1">Backups</h2>
+<p class="text">On the start screen, save a local backup of the settings Cyclist shows. Reopen it to try a change on a copy.</p>
+<div class="card soon"><b>Bike restore unavailable</b><p>${s.demo ? "Demo settings are examples and can't be backed up." : "Disconnect first. Ritzel cannot yet read every saved setting on your bike."}</p></div>`;
 
 const change = s => {
   if (!s.pending || !profile(s)) return "";

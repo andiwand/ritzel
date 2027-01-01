@@ -15,11 +15,12 @@ on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never tap
 4. Read multi-shift, the selected tooth counts and the profile preview without changing any selection.
    Scroll down in **Customize** until Wireless settings is visible. Finish on **Maintenance**.
 5. Disconnect in Cyclist and check normal shifting before riding.
-6. Open one or two of the JSON files in `data/` from the Ritzel start screen.
+6. Repeat in a new connection for a [partial backup](../README.md#back-up-cyclist-readings).
+   Open the two files from `data/` together on the Ritzel start screen.
 
-The tool reads the visible Android interface in memory. It saves only the date, source and recognized
+The tool reads the visible Android interface in memory. It saves only the UTC time, source and recognized
 fields. A dash leaves firmware unknown. The Bluetooth LE version is separate. Profile values come
-from the S1/S2 preview. The tool recognizes front and rear shift assignments and the combined
+from the S1/S2 preview. The tool recognizes front and rear shifts, Front Shift Next and the combined
 ANT/Bluetooth LE setting. It cannot determine the active mode.
 Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
 These files cannot restore settings.

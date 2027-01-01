@@ -50,9 +50,9 @@ If this fails, keep Ritzel read-only or stop development. Kinora stays independe
 
 ### 2b. Read all settings and back them up
 
-- [Cyclist readings and notes](spec/bike.md#local-comparison) agreed on 23 values. Read settings independently
-  over Bluetooth. Compare every setting with step 0 and block changes when any are missing
-- Save one readable local file with model, firmware and date. Leave out passkeys and serial numbers
+- [Partial backup](spec/backup.md) tested on two separate Cyclist connections. All 23 values matched.
+- Read saved settings directly. Resolve directional limits, position control, active mode and pairing coverage.
+  Compare with step 0 and keep writes blocked while recovery is incomplete.
 
 **Done when** two independent reads, saved and reopened, match the screenshots and each other for every setting.
 Compare model and firmware too. Ignore timestamps and live readings. No code to change settings until this works on the bike.
@@ -60,7 +60,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 ### 3. Buttons
 
 - Identify each physical switch and verify all available functions
-- Start with one button assignment that is easy to verify and restore
+- Rehearsal and undo work on a copy. Verify the wireless write response and a fresh read before a real trial
 - Save the current value, change one setting, read it back and show both. Offer undo and restore from the backup
 - If interrupted, read the actual value before doing anything else. Never retry a write automatically
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { baseline, checkChange, makeBackup, parseFile, proposals } from "./backup.js";
 import { observeReadings } from "./readings.js";
 import { compareObservations, parseObservation } from "./observations.js";
 import { app, observationTable, start } from "./views.js";
@@ -270,4 +271,60 @@ test("a brief length warning never hides a gear change or survives disconnect", 
   t.mock.timers.tick(500);
   assert.equal(receive, null);
   assert.equal(results.at(-1), "none");
+});
+
+function pair() {
+  const values = {
+    "RD-R7150": "4.4.0", "FD-R7150": "4.2.0", "BT-DN300": "4.2.0",
+    "ST-R7170-L": "4.3.0", "ST-R7170-R": "4.3.0",
+    Chainrings: "50 - 34T", Cassette: "11 - 34T",
+    "Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up",
+    "S1 front up": "Rear down 2", "S1 front down": "Rear up 2", "S1 interval": "Normal",
+    "S2 up": "34×17 → 50×21", "S2 down": "50×30 → 34×24", "S2 interval": "Normal",
+    "Multi-shift": "On", Interval: "Normal", Limit: "No limit", Wireless: "ANT/Bluetooth LE",
+    "Front adjustment": "0", "Rear adjustment": "-2",
+  };
+  return ["10:00", "12:00"].map(time => ({
+    ...observation(values), capturedAt: `2027-01-01T${time}:00Z`,
+  }));
+}
+
+test("a partial backup reopens only with two distinct, matching screen records", () => {
+  const [a, b] = pair();
+  const saved = makeBackup([b, a]);
+  const reopened = parseFile(JSON.stringify(saved));
+  assert.deepEqual(reopened, saved);
+  assert.deepEqual(baseline(reopened), b);
+  assert.ok(reopened.missing.includes("Active shift mode"));
+  assert.throws(() => makeBackup([a, a]));
+  assert.throws(() => makeBackup([a, { ...b, source: "Cyclist notes" }]));
+  assert.throws(() => makeBackup([a, { ...b, capturedAt: "2027-01-02T10:00:00Z" }]));
+  assert.throws(() => parseFile(JSON.stringify({ ...saved, missing: [] })));
+  assert.throws(() => parseFile(JSON.stringify({ ...saved, name: "private" })));
+  for (const [field, value] of [["Limit", null], ["Left X", "Rear up"], ["RD-R7150", "4.3.1"]]) {
+    const changed = structuredClone(saved);
+    changed.observations[0].readings[field] = value;
+    assert.throws(() => parseFile(JSON.stringify(changed)));
+  }
+  for (const record of saved.observations) record.readings["S2 up"] = "34×18 → 50×21";
+  assert.throws(() => parseFile(JSON.stringify(saved)));
+});
+
+test("rehearsal and readback check the target and every other field", () => {
+  const [old, before] = pair();
+  const after = changes => observation({ ...before.readings, ...changes }, "2027-01-02");
+  const change = { field: "Left X", value: "Front next" };
+  assert.deepEqual(proposals(before)[0], change);
+  assert.equal(checkChange(before, change, after({})).result, "Original values");
+  assert.match(checkChange(before, change, old).result, /not newer/);
+  const reading = after({ "Left X": "Front next" });
+  assert.deepEqual(checkChange(before, change, reading), {
+    original: "Front up", observed: "Front next", result: "Only the proposed value changed",
+  });
+  assert.equal(checkChange(before, change, after({ "Left X": "Rear up" })).result, "Unexpected value");
+  assert.equal(checkChange(before, change, after({ "Left X": "Front next", "Left Y": null })).result, "Incomplete reading");
+  const limit = { field: "Limit", value: "2 gears" };
+  assert.equal(checkChange(before, limit, after({ Limit: "2 gears", Interval: "Fast" })).result, "Other values changed");
+  assert.throws(() => checkChange(before, { field: "Wireless", value: "Off" }, reading));
+  assert.equal(before.readings["Left X"], "Front up");
 });

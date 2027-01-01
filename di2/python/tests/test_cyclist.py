@@ -34,7 +34,9 @@ class CyclistTest(unittest.TestCase):
         self.assertIsNone(readings["ST-R7170-L"])
         self.assertEqual(readings["RD-R7150"], "4.2.0")
         with tempfile.TemporaryDirectory() as temp:
-            path = cyclist.save(Path(temp), readings, "2027-01-01")
+            stamp = "2027-01-01T10:15:30Z"
+            path = cyclist.save(Path(temp), readings, stamp[:10], captured_at=stamp)
+            self.assertEqual(json.loads(path.read_text())["capturedAt"], stamp)
             saved = path.read_text()
             self.assertNotIn("private", saved)
             self.assertNotIn("4.1.0.0", saved)
@@ -57,6 +59,12 @@ class CyclistTest(unittest.TestCase):
         self.assertEqual(cyclist.switches(self.root), {
             "Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up",
         })
+        last.set("text", "FRONT SHIFT NEXT")
+        self.assertEqual(cyclist.switches(self.root)["Left Y"], "Front next")
+        last.set("text", "Rear shift next")
+        with self.assertRaises(ValueError):
+            cyclist.switches(self.root)
+        last.set("text", "Front shift down")
         apply.set("enabled", "true")
         with self.assertRaises(ValueError):
             cyclist.switches(self.root)

@@ -22,12 +22,18 @@ covers the rear and front derailleurs, both shifters and battery. If an ST-R7170
 load both levers in Cyclist’s Switch screen and return to Update. Shimano describes
 [wired updates for the levers](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html).
 
-## Compare Cyclist readings
+## Back up Cyclist readings
 
-The optional [Android screen reader](tools/README.md#read-cyclist-screens) saves selected component versions
-and settings to a local JSON file. Choose **Open or compare Cyclist readings** on the start screen.
-One file checks firmware. Two files compare known values. Missing readings stay unknown.
-These observations cannot restore settings.
+1. Use the [Android screen reader](tools/README.md#read-cyclist-screens) in two separate Cyclist
+   sessions on the same bike. Disconnect between sessions.
+2. On the start screen, choose **Back up or compare Cyclist readings**. Open both JSON files.
+   If all 23 fields match, **Save partial backup** downloads both readings in one file.
+3. Reopen that file to rehearse a change to left X or the multi-shift limit. Undo resets the copy.
+   To check a later reading, open the backup and the new Cyclist file together.
+
+Files stay local. The [backup](spec/backup.md) covers the visible values, including five firmware
+versions. It cannot restore the bike. Open one reading to check firmware or compare two readings
+to see which values differ or remain unknown.
 
 ## Connect a bike
 

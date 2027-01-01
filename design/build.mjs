@@ -81,7 +81,7 @@ ${row("settings", "Settings", "Each one is a sentence in the list and a page of 
   + phone("Maintenance", "Example shifter status and checks.", detail("maintenance"))
   + phone("Multi-shift", "Speed and limit only show when it is on.", detail("multi"))
   + phone("Fine adjustment", "One step at a time.", detail("adjust"))
-  + phone("Backup", "Says plainly that it isn't possible yet.", state({ tab: "backup" }))
+  + phone("Backup", "Save and compare visible settings locally. Bike restore is unavailable.", state({ tab: "backup" }))
   + phone("Dark", "", detail("adjust"), "night"))}
 ${row("trouble", "When something is wrong", "The colour goes when the bike does. The text says what to do next.",
   phone("Choosing", "The browser shows its own list on top.", state({}, none, "choosing"))
