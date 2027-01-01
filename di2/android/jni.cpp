@@ -48,7 +48,7 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
         return nullptr;
     }
     const auto constructor = env->GetMethodID(
-        type, "<init>", "(IIZIIIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+        type, "<init>", "(IIZIIIIIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     if (!constructor) {
         return nullptr;
     }
@@ -67,5 +67,6 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
     }
     return env->NewObject(type, constructor, state.phase, state.error, state.simulated != 0,
                           state.has_battery ? state.battery : -1, state.rear, state.rear_count,
-                          state.unverified_front, state.front_count, model, firmware, demo);
+                          state.unverified_front, state.front_count, state.left_cell,
+                          state.right_cell, model, firmware, demo);
 }

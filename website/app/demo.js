@@ -24,7 +24,7 @@ export const settings = {
   leftY: { name: "Left, smooth button", choices: functions, at: p => p.examples.buttons.leftY },
   rightX: { name: "Right, ribbed button", choices: functions, at: p => p.examples.buttons.rightX },
   rightY: { name: "Right, smooth button", choices: functions, at: p => p.examples.buttons.rightY },
-  rings: { name: "Chainrings", choices: { "50-34": "50 / 34", "52-36": "52 / 36" }, at: p => p.settings.chainrings.join("-") },
+  rings: { name: "Chainrings", choices: { "50-34": "50 / 34", "52-36": "52 / 36", "46-36": "46 / 36" }, at: p => p.settings.chainrings.join("-") },
   cassette: { name: "Cassette", choices: { 34: "11–34", 36: "11–36" }, at: () => "34" },
   mode: { name: "Shift mode", choices: { manual: "Manual", S1: "S1", S2: "S2" }, at: p => p.examples.activeMode },
   S1: { name: "S1 profile", choices: files, at: () => "1" },
@@ -44,8 +44,8 @@ export const settings = {
   rightPair: { name: "Right shifter", choices: { paired: "Paired", removed: "Unpaired" }, at: () => "paired" },
   wireless: { name: "Wireless transmission", choices: { both: "ANT + Bluetooth LE", ant: "ANT", ble: "Bluetooth LE", off: "Off" },
     at: () => "both" },
-  rear: { name: "Rear adjustment", at: p => p.settings.adjustment.rear, range: 16 },
-  front: { name: "Front adjustment", at: p => p.settings.adjustment.front, range: 16 },
+  rear: { name: "Rear adjustment", at: p => p.settings.adjustment.rear, range: 18 },
+  front: { name: "Front adjustment", at: p => p.settings.adjustment.front, range: 18 },
 };
 
 export const profile = s => s.demo ? s.link.snapshot?.demoProfile : null;

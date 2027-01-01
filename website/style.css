@@ -59,3 +59,6 @@ body{margin:0;overflow-x:clip}
 .versions input{width:100%;padding:10px 6px;border:1px solid #1d202380;border-radius:10px;font:inherit;font-size:16px}
 .versions output{text-align:right;font-weight:600}
 @container (max-width:400px){.versions label{grid-template-columns:1fr 6em}.versions output:not(:empty){grid-column:1/-1}.versions output:empty{display:none}}
+.observations{width:100%;max-width:min(100%,34em)}
+.observations table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:12px;overflow-wrap:anywhere;font-size:14px}
+.observations th,.observations td{text-align:left;vertical-align:top;padding:6px 3px;border-bottom:1px solid #1d202333}

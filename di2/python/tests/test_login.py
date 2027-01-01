@@ -1,0 +1,190 @@
+"""Simulated login. No Bluetooth, passkeys, GUI or Swift Click checkout required."""
+
+import asyncio
+import json
+from pathlib import Path
+import tempfile
+from io import StringIO
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from bleak.exc import BleakError
+
+from tools import check_login as login
+
+
+class LoginTest(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.choice = SimpleNamespace(_device=object(), name="Test bike")
+        self.frames = [bytes([i]) + bytes(16) for i in (1, 2)]
+        self.provider = SimpleNamespace(
+            AUTH_NONCE="challenge", AUTH_CONTROL="login",
+            login_frames=Mock(return_value=self.frames),
+            login_reply=lambda data: (data[0], bool(data[1])) if len(data) == 2 else None,
+            guard_write=Mock(side_effect=lambda _, data: data),
+        )
+        self.client = SimpleNamespace(
+            services=Mock(), is_connected=True, connect=AsyncMock(),
+            disconnect=AsyncMock(side_effect=self.disconnect),
+            read_gatt_char=AsyncMock(return_value=bytes(16)),
+            start_notify=AsyncMock(), write_gatt_char=AsyncMock(side_effect=self.write),
+        )
+        self.factory = self.enterContext(patch.object(login, "BleakClient", return_value=self.client))
+        self.credential = "7" * 6
+
+    def disconnect(self):
+        self.client.is_connected = False
+
+    def reply(self, value):
+        self.client.start_notify.call_args.args[1](None, value)
+
+    def write(self, control, frame, response):
+        self.assertEqual(control, "login")
+        self.assertTrue(response)
+        self.reply(bytes([frame[0], 1]))
+
+    async def attempt(self):
+        await login.check(self.choice, self.provider, self.credential)
+
+    async def test_only_login_frames_and_explicit_disconnect(self):
+        await self.attempt()
+        self.assertEqual([c.args[1] for c in self.client.write_gatt_char.call_args_list], self.frames)
+        self.assertEqual(self.provider.guard_write.call_count, 2)
+        self.client.disconnect.assert_awaited_once()
+
+    async def test_button_check_requires_successful_login(self):
+        reader = SimpleNamespace(preflight=Mock(), disconnected=Mock(), read=AsyncMock())
+        self.client.write_gatt_char.side_effect = lambda *a, **k: self.reply(bytes([1, 0]))
+        with self.assertRaises(login.CheckError):
+            await login.check(self.choice, self.provider, self.credential, switches=reader)
+        reader.read.assert_not_called()
+        self.client.disconnect.assert_awaited_once()
+
+    async def test_switch_output_uses_cyclist_labels_and_preserves_unknowns(self):
+        reader = SimpleNamespace(
+            preflight=Mock(), disconnected=Mock(), read=AsyncMock(return_value=((2, 3), (5, 31)))
+        )
+        with (
+            patch.object(login, "load_provider", return_value=self.provider),
+            patch.object(login, "ButtonCheck", return_value=reader),
+            patch.object(login, "ask_owner", return_value=self.credential) as prompt,
+            patch.object(login, "scan", return_value=[self.choice]),
+            patch("sys.stdout", new_callable=StringIO) as output,
+        ):
+            await login.main(switches=True)
+        prompt.assert_called_once_with(self.choice.name, switches=True)
+        reader.read.assert_awaited_once_with(self.client)
+        self.client.disconnect.assert_awaited_once()
+        self.assertIn("Left X · Front shift up (2)", output.getvalue())
+        self.assertIn("Right X · Rear shift down (5)", output.getvalue())
+        self.assertIn("Right Y · Unknown (31)", output.getvalue())
+        self.assertNotIn(self.credential, output.getvalue())
+        self.assertNotIn(self.choice.name, output.getvalue())
+
+    async def test_refusal_or_wrong_order_stops_immediately(self):
+        for response in (bytes([1, 0]), bytes([2, 1])):
+            with self.subTest(response=response):
+                self.client.is_connected = True
+                self.client.write_gatt_char.reset_mock()
+                self.client.write_gatt_char.side_effect = lambda *a, **k: self.reply(response)
+                with self.assertRaises(login.CheckError):
+                    await self.attempt()
+                self.client.write_gatt_char.assert_awaited_once()
+                self.assertFalse(self.client.is_connected)
+
+    async def test_write_error_still_requires_positive_indication(self):
+        def error_after_reply(*args, **kwargs):
+            self.write(*args, **kwargs)
+            raise BleakError("backend detail")
+
+        self.client.write_gatt_char.side_effect = error_after_reply
+        await self.attempt()
+        self.assertEqual(self.client.write_gatt_char.await_count, 2)
+
+    async def test_silence_never_counts_as_success(self):
+        self.client.write_gatt_char.side_effect = BleakError("backend detail")
+        with self.assertRaises(TimeoutError):
+            await asyncio.wait_for(self.attempt(), 0.1)
+        self.client.write_gatt_char.assert_awaited_once()
+        self.client.disconnect.assert_awaited_once()
+
+    async def test_bad_challenge_or_frame_never_sent(self):
+        self.client.read_gatt_char.return_value = b""
+        with self.assertRaises(login.CheckError):
+            await self.attempt()
+        self.client.is_connected = True
+        self.client.read_gatt_char.return_value = bytes(16)
+        self.provider.login_frames.return_value = self.frames[::-1]
+        with self.assertRaises(login.CheckError):
+            await self.attempt()
+        self.client.write_gatt_char.assert_not_called()
+
+    async def test_disconnect_failure_never_reports_success(self):
+        self.client.disconnect.side_effect = BleakError("private")
+        with self.assertRaisesRegex(login.CheckError, "Disconnection not confirmed") as caught:
+            await self.attempt()
+        self.assertNotIn("private", str(caught.exception))
+
+    async def test_invalid_input_never_opens_bluetooth(self):
+        self.credential = "invalid"
+        with self.assertRaises(login.CheckError):
+            await self.attempt()
+        self.factory.assert_not_called()
+
+    async def test_link_loss_after_first_reply_stops_login(self):
+        def drop(*args, **kwargs):
+            self.write(*args, **kwargs)
+            self.disconnect()
+
+        self.client.write_gatt_char.side_effect = drop
+        with self.assertRaises(login.CheckError):
+            await self.attempt()
+        self.client.write_gatt_char.assert_awaited_once()
+        self.client.disconnect.assert_awaited_once()
+
+    async def test_extra_verdict_cannot_authenticate_a_later_step(self):
+        def extra(*args, **kwargs):
+            self.write(*args, **kwargs)
+            self.reply(bytes([2, 1]))
+
+        self.client.write_gatt_char.side_effect = extra
+        with self.assertRaises(login.CheckError):
+            await self.attempt()
+        self.client.write_gatt_char.assert_awaited_once()
+
+    async def test_cancel_or_ambiguous_choice_does_not_connect(self):
+        with patch.object(login, "load_provider", return_value=self.provider), \
+             patch.object(login, "ask_owner", return_value=None) as prompt, \
+             patch.object(login, "scan", side_effect=[[self.choice, self.choice], [self.choice]]):
+            for _ in range(2):
+                with self.assertRaises(login.CheckError):
+                    await login.main()
+            prompt.assert_called_once()
+            self.factory.assert_not_called()
+
+    async def test_invalid_comparison_stops_before_scan(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(login, "scan") as scan:
+            path = Path(temp) / "reference.json"
+            for data in ("{}", "invalid", " " * 16385):
+                path.write_text(data)
+                with self.assertRaisesRegex(login.CheckError, "four supported"):
+                    await login.main(switches=True, compare=path)
+            scan.assert_not_called()
+
+    def test_compare_known_functions_only(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "reference.json"
+            readings = {"Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up"}
+            path.write_text(json.dumps({
+                "format": "ritzel-observation-v1", "source": "Cyclist 5.4.8", "readings": readings,
+            }))
+            expected = login.reference(path)
+            self.assertEqual(expected, (2, 3, 5, 4))
+        with patch("sys.stdout", new_callable=StringIO) as out:
+            login.compare_switches(expected, ((2, 3), (5, 4)))
+        self.assertIn("four live functions match", out.getvalue())
+        with self.assertRaisesRegex(login.CheckError, "Right X differs"):
+            login.compare_switches(expected, ((2, 3), (4, 5)))
+        with self.assertRaisesRegex(login.CheckError, "Unknown"):
+            login.compare_switches(expected, ((2, 3), (5, 31)))

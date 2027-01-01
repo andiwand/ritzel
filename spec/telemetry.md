@@ -1,8 +1,8 @@
-# Reading battery and gears
+# Reading battery, gears and switches
 
-**Source.** Kinora's `spec/shifting.md` (revision `78baf50`) and `Di2` in its `Shifting.kt`.
+**Source.** Kinora's `spec/shifting.md` (revision `38e9c4c`) and `Di2` in its `Shifting.kt`.
 Kinora cites [observations from a single-chainring RD-M8250](https://github.com/vanderkley/garmin-edge-di2/blob/main/docs/PROTOCOL.md).
-**No measurements yet** on [our RD-R7150](bike.md). The tests use synthetic values.
+**Measured.** See the [first RD-R7150 readings](access.md). The tests use synthetic values.
 
 Pass the characteristic value alone to the [decoders](../di2/include/di2/telemetry.hpp).
 Offsets start at zero. The [Bluetooth adapters](access.md) handle device connections outside C++.
@@ -18,12 +18,16 @@ specifies one unsigned byte from 0 to 100 percent. A missing reading is distinct
 **Source.** Kinora listens on Shimano service `000018ef-5348-494d-414e-4f5f424c4500`,
 characteristic `00002ac1-5348-494d-414e-4f5f424c4500`. Only the 17-byte layout is recognized.
 The [source observations](https://github.com/vanderkley/garmin-edge-di2/blob/main/docs/PROTOCOL.md)
-also report 3- and 6-byte packets. The session ignores those without changing the last reading or error.
+also report 3- and 6-byte packets. These leave the last gear and any warning intact.
+
+**Measured on 2027-01-01.** In a 40-second Bleak check, `2AC1` sent 158 reports of 17 bytes,
+three of 3 bytes and one of 15 bytes. No change in gear was observed. The 15-byte packet triggered
+a length warning. The next valid report cleared it. Its purpose is unknown. No raw packets were saved.
 
 | Byte | Meaning | Evidence |
 |---|---|---|
-| 3 | Possible front position | Guess |
-| 4 | Possible front count | Guess |
+| 3 | Front position, 1 for small and 2 for large | Measured on one RD-R7150 |
+| 4 | Front count | Measured on one 2×12 |
 | 5 | Rear position, 1 for the largest cog | Source – Kinora |
 | 6 | Rear count | Source – Kinora |
 
@@ -31,15 +35,94 @@ also report 3- and 6-byte packets. The session ignores those without changing th
 3 chainrings. These are plausibility checks. An impossible rear value invalidates the reading.
 Unknown front values such as `FF FF` leave the rear intact.
 
-**Guess.** Even plausible front values are exposed as `unverified_front`. Compare both chainrings on the
-stationary bike before assigning small or large to either number. No other bytes are interpreted.
+**Measured on 2027-01-01.** In a later shift test, the front reading changed 1 → 2 → 1 with the rear
+at 4. The rear then changed 4 → 3 → 2 → 3 → 4 with the front at 1. Counts stayed at 2 and 12.
+The session received 340 gear reports, three 3-byte notifications and two unknown 15-byte notifications.
+The [browser adapter test](../di2/wasm/link.test.mjs) replays the sequence using synthetic packets.
+
+**Measured.** The [physical check in Kinora](bike.md#kinora) confirmed 1 → 2 → 1 for small → large → small.
+The value reports derailleur position. It cannot confirm that the chain has moved.
+The API keeps the name `unverified_front` for compatibility. Other drivetrains are untested.
+
+## Shifter batteries
+
+**Source.** Kinora's `spec/shifting.md` at `38e9c4c` reports a six-byte `2AC1` notification
+starting with `06` on an RD-R7150. Bytes 1–4 describe slots. `11` identifies the left road
+lever and `12` the right (hex). Each slot uses two bits in byte 5, first slot lowest.
+Values 0–3 mean unknown, low, medium and high. Kinora observed only high on this bike.
+
+**Measured on 2027-01-01.** The timed gear test missed this report. A later Mac session received
+it during five seconds of listening before button mode. Slot 0 was right and slot 1 left.
+In the same connection, switch slot 0 reported codes 5/4 and slot 1 reported 2/3.
+Both matched [Cyclist](bike.md#settings-seen-on-the-bike). That check retained no battery levels.
+
+**Measured.** Both levels were high on the first [Chrome connection](access.md#browser-test)
+and absent on reconnect. Kinora initially showed neither level. After the owner used Cyclist
+Maintenance and disconnected, Kinora showed both as good. The next Chrome connection received
+neither level. A later Chrome session after loading both levers in Cyclist received both levels
+before the first gear reading. Whether refreshing in Cyclist causes the report remains unknown.
+
+**Guess.** Battery positions and wireless switch slots correspond on other pairings too.
+The Mac check uses a complete, unique layout from the same connection only. Conflicting layouts
+or taps outside the detected pair stop the check. Without a layout it requests left then right.
+
+## Wireless switch reports
+
+**Source.** Swift Click's [decoder](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/swift_click/ble/etube.py#L247-L274)
+and [examples](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/tests/test_etube.py#L116-L166)
+describe ten-byte reports on Shimano `2AF9`. The [standalone Mac check](../tools/README.md)
+uses the C++ decoder through Python. The regular Bluetooth adapters never subscribe to this characteristic.
+
+| Bytes | Interpretation |
+|---|---|
+| 0–2 | Report prefix `33 41 18` (hex) |
+| 3 | Pairing slot. Do not infer left or right from it |
+| 4–7 | Four switch samples. `FF` means absent. Otherwise the low five bits hold the function code and the high three hold the state |
+| 8–9 | Uninterpreted |
+
+**Source.** In the examples, a press (`05`), release (`25`), hold (`45`) and idle (`E5`)
+all carry function code 5. The decoder preserves unknown codes. A present switch can have code zero.
+
+**Measured on 2027-01-01.** The RD-R7150 sent two distinct paddle presses per ST-R7170 lever.
+The first two function codes stayed constant on each lever. We used the instructed left-then-right
+sequence for side and the [Cyclist Switch screen](bike.md#settings-seen-on-the-bike) for the labels.
+The order of presses within each lever does not determine X and Y.
+
+| Lever | Byte 4 and Cyclist X | Byte 5 and Cyclist Y |
+|---|---|---|
+| Left | 2 · Front shift up | 3 · Front shift down |
+| Right | 5 · Rear shift down | 4 · Rear shift up |
+
+**Measured on 2027-01-01.** A second session received seven reports per lever. Each lever sent
+press, hold, hold, release for one paddle and press, hold, release for the other. The active
+state was 0, 2 or 1 respectively. The other paddle stayed idle (7). Both function codes were
+present in every report. The [Python replay](../di2/python/tests/test_session.py) uses these
+X/Y samples with synthetic slots and unrelated fields.
+
+**Source.** Cyclist 5.4.8 handles a separate version event with internal prefix `41 22`.
+**Measured.** The second session found no such event at offsets 1–2 on `2AF9` through 1.5 seconds
+after the first right press. Its Bluetooth framing and delivery conditions remain unknown.
+
+**Source.** Cyclist 5.4.8 for Android identifies these four functions in its wireless switch model.
+The correspondence above fits one configuration. A remapped lever is untested.
+Do not infer the side from a function code or use an event as a settings backup.
 
 ## Optional component information
 
 **Source.** The Bluetooth SIG [assigned numbers](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Assigned_Numbers/out/en/index-en.html)
 define the Device Information service `180A`, Model Number String `2A24` and Firmware Revision String `2A26`.
-**Guess.** The RD-R7150 may expose these standard characteristics. No observation on this bike yet.
-The [session API](../di2/include/di2/session.h) accepts 1–64 printable ASCII bytes as a conservative local
+**Measured.** The RD-R7150 reported `4.1.0.0` via `2A26` and no `2A24` in all three Bleak connections.
+This matches the Bluetooth LE version in Cyclist. Leave the component firmware unverified.
+
+**Source.** In Cyclist 5.4.8 for Android, the unit version reader splits the first parameter
+into major and minor nibbles and reads the next two parameters separately.
+
+**Measured.** During setup a ten-byte `2AF9` report contained `01 2E 44 00` at offset 1.
+**Guess.** If the parameters start at offset 3, the first three version numbers would be 4.4.0.
+The `44 00` pair occurred elsewhere too. Confirm the reply type, target component and a second
+version before interpreting this as derailleur firmware.
+
+**Source.** The [session API](../di2/include/di2/session.h) accepts 1–64 printable ASCII bytes as a conservative local
 limit. Missing values stay unknown. Neither value establishes a component inventory or permits changes.
 
 ## Simulator

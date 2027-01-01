@@ -26,7 +26,7 @@ handler. Call `link.connect()` directly inside a user gesture to open the browse
 and connect to the chosen bike. To separate selection and connection, call `await link.scan()`
 from the click and then `await link.connect()` only if the status is `selected`.
 
-Use only your own stationary bike after disconnecting E-TUBE. Real-device behavior is unverified.
+Use only your own stationary bike after disconnecting E-TUBE. Chrome on macOS connected twice to one RD-R7150.
 The browser handles permissions. Never collect passkeys in the page.
 
 - `bluetoothSupport()` reports `insecure`, `unsupported` or `available`. Availability only covers the API.
@@ -35,7 +35,7 @@ The browser handles permissions. Never collect passkeys in the page.
 - Cancellation returns to idle. After signal loss, `lost` clears the readings and `connect()` retries the
   same choice with fresh discovery. There is no background retry. `disconnect()` forgets the local choice.
   `close()` also releases observers. Close the old link before changing modes.
-- Render absent fields as unknown. Do not assign a chainring label to `unverifiedFront`.
+- Render absent fields as unknown. On the [tested 2×12](../../spec/bike.md#kinora), `unverifiedFront` reports 1 for small and 2 for large.
   Only populated simulated snapshots have a frozen `demoProfile`. Its `examples` are invented.
   It cannot be used for restore.
 - `api.session()` remains available for applications supplying their own transport. Feed it

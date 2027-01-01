@@ -27,11 +27,14 @@ export interface DemoProfile {
     readonly buttons: Readonly<Record<"leftX" | "leftY" | "rightX" | "rightY", string>>;
   };
 }
+export type Cell = "low" | "medium" | "high" | null;
 export interface Snapshot {
   readonly phase: "idle" | "connecting" | "connected" | "wrongDevice" | "connectionFailed";
   readonly problem: "none" | "outOfOrder" | "invalidLength" | "invalidValue";
   readonly simulated: boolean;
   readonly battery: number | null;
+  readonly leftCell: Cell;
+  readonly rightCell: Cell;
   readonly rear: Gear | null;
   readonly unverifiedFront: Gear | null;
   readonly model: string | null;

@@ -1,6 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
+import { compareObservations } from "./observations.js";
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -45,6 +46,7 @@ const issues = {
   connectionFailed: ["Couldn't connect", "Close other apps that use the bike, such as E-TUBE, and try again."],
 };
 
+const leverNote = "Missing ST-R7170 versions? Load both levers under Switch in Cyclist, then reopen Update. Lever updates require a wired connection.";
 const firmwareNote = `Offline list checked ${checked}. Confirm versions and update in E-TUBE PROJECT Cyclist.`;
 
 function firmwareCheck() {
@@ -54,7 +56,23 @@ function firmwareCheck() {
 <output></output></label>`);
   return `<details class="versions"><summary>Check firmware without connecting</summary>
 <p>Enter the component versions from E-TUBE. Leave Bluetooth LE firmware out. Nothing is saved.</p>
-${rows.join("")}<p>${firmwareNote}</p></details>`;
+${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
+}
+
+export function observationTable(records) {
+  const columns = records.map(r => `<th scope="col">${esc(r.source)}<br>${esc(r.date)}</th>`);
+  const checks = compareObservations(records);
+  const count = status => checks.filter(row => row.status === status).length;
+  const summary = records.length === 2
+    ? `${count("Same")} same · ${count("Different")} different · ${count("Unknown")} unknown`
+    : `${checks.length - count("Unknown")} of ${checks.length} readings available`;
+  const rows = checks.map(({ name, values, status }) =>
+    `<tr><th scope="row">${name}</th>${values.map(v => `<td>${esc(v ?? "–")}</td>`).join("")}<td>${status}</td></tr>`);
+  return `<p><b>${summary}</b></p>
+<table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
+<tbody>${rows.join("")}</tbody></table>
+<p>S1 and S2 show previews. The active mode and full settings are unknown.</p>
+<p>${records.length === 1 ? leverNote + " " + firmwareNote : "Check that both files belong to the same bike. Open one file to check firmware."}</p>`;
 }
 
 export function start(s) {
@@ -68,8 +86,12 @@ export function start(s) {
   }
   return `${notice ? `<p class="notice" role="status">${notice}</p>` : ""}
 <div class="acts">${available ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", available ? "" : "main")}</div>
-<p class="fine">Real connections are read-only and untested. Keep your bike stationary.</p>
-${firmwareCheck()}`;
+<p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
+${firmwareCheck()}
+<details class="versions observations"><summary>Open or compare Cyclist readings</summary>
+<p>Choose one or two local JSON files from Ritzel’s Cyclist tool. These partial readings can’t restore settings.</p>
+<input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
+<div role="status"></div></details>`;
 }
 
 function gearButtons(s, gear) {
@@ -113,15 +135,28 @@ function gearSummary(s) {
   return `<p class="fine" role="status">${show("mode", valueOf(s, "mode"))} · ${ring} × ${cog} teeth · Ratio ${ratio(s, large, number).toFixed(2)}</p>`;
 }
 
+function cellRow(side, level) {
+  const label = { low: "Low", medium: "Medium", high: "High" }[level] ?? "Unknown";
+  return `<li><span>${side} shifter battery</span><span>${esc(label)}</span></li>`;
+}
+
+function frontPosition(front, rear) {
+  if (!front) return "";
+  const ring = front.count === 2 && rear?.count === 12 ? ["", "small", "large"][front.number] : null;
+  return `<p class="fine" role="status">Reported front position · ${front.number} of ${front.count}${ring ? ` (${ring})` : ""}</p>`;
+}
+
 function bike(s) {
-  const { battery, model, firmware } = s.link.snapshot;
+  const { battery, model, firmware, leftCell, rightCell, unverifiedFront: front } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
   const problem = ["invalidLength", "invalidValue"].includes(s.link.snapshot.problem);
   return `<h2 tabindex="-1">${bikeTitle(battery, s.demo)}</h2>
 ${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
 ${profile(s) ? gearSummary(s) : ""}
-<ul class="card list">${parts.map(component).join("")}</ul>
-<p class="fine">${s.demo ? "Example versions only." : "Only the rear derailleur is supported so far."} ${firmwareNote}</p>
+${s.demo ? "" : frontPosition(front, s.link.snapshot.rear)}
+<ul class="card list">${parts.map(component).join("")}${s.demo ? "" : cellRow("Left", leftCell) + cellRow("Right", rightCell)}</ul>
+${!s.demo && (!leftCell || !rightCell) ? '<p class="fine">Missing a shifter level? Disconnect, refresh Status in E-TUBE Maintenance, then disconnect E-TUBE and reconnect here.</p>' : ""}
+<p class="fine">${s.demo ? "Example versions only." : "The reported version may be Bluetooth LE firmware."} ${firmwareNote}</p>
 <div class="acts">${act("disconnect", s.demo ? "Leave the demo" : "Disconnect")}</div>
 ${s.demo ? "" : "<p class=\"fine\">Disconnect when you're done, and check that the bike shifts before you ride.</p>"}`;
 }
@@ -252,7 +287,7 @@ ${act("open", "Check buttons", "", 'data-key="buttons"')}${act("open", "Fine adj
 
 const backup = s => `<h2 tabindex="-1">A copy before every change.</h2>
 <p class="text">Before any change, Ritzel will save all settings on your device. Backups will exclude passkeys and serial numbers.</p>
-<div class="card soon"><b>Not possible yet</b><p>${s.demo ? "Demo settings are examples and can't be backed up." : "Ritzel can't read the settings of your bike yet."}</p></div>`;
+<div class="card soon"><b>Not possible yet</b><p>${s.demo ? "Demo settings are examples and can't be backed up." : "Open partial Cyclist readings on the start screen after disconnecting."}</p></div>`;
 
 const change = s => {
   if (!s.pending || !profile(s)) return "";

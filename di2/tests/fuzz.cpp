@@ -2,9 +2,20 @@
 #include <cstdint>
 #include <cstdlib>
 #include <di2/session.h>
+#include <di2/telemetry.hpp>
 #include <initializer_list>
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    if (const auto report = di2::parse_switch_report({data, size})) {
+        for (std::size_t i = 0; i < report->switches.size(); ++i) {
+            const auto& sample = report->switches[i];
+            const int raw = sample ? (sample->state_code << 5) | sample->function_code : 0xff;
+            if (raw != data[4 + i]) {
+                std::abort();
+            }
+        }
+    }
+
     di2_state state{};
     di2_apply(&state, DI2_CONNECT, nullptr, 0);
     di2_apply(&state, DI2_READY, nullptr, 0);

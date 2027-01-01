@@ -66,7 +66,7 @@ figure{width:352px;max-width:100%;margin:0}figure{zoom:.74}figcaption{margin-top
 <nav><a href="#phone">Phone</a><a href="#settings">Settings</a><a href="#trouble">Trouble</a><a href="#web">Web app</a><a href="#website">Website</a><a href="#rules">Rules</a></nav></div></div></header>
 ${row("phone", "On the phone", "The gear is large enough to read from beside the bike. Cards below hold one thing each.",
   phone("Your bike", "Gear, battery and what is on the bike.", state())
-  + phone("Example live readings", "Only what the bike tells freely. Missing values say so.", state({}, { ...none, battery: 34, rear: { number: 3, count: 12 }, model: "RD-R7150" }))
+  + phone("Example live readings", "Reported positions and battery levels. Missing values stay unknown.", state({}, { ...none, battery: 50, rear: { number: 7, count: 12 }, unverifiedFront: { number: 1, count: 2 }, leftCell: "high", rightCell: "high" }))
   + phone("Battery low", "Red is only for this, and the text says it too.", state({}, { ...ride, battery: 12 }), "")
   + phone("Dark", "Marigold moves from the ground to the chain.", state(), "night"))}
 ${row("settings", "Settings", "Each one is a sentence in the list and a page of its own. So far they only work on the demo bike.",

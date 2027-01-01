@@ -30,11 +30,17 @@ public struct Gear: Equatable, Sendable {
     }
 }
 
+public enum CellLevel: Int32, Sendable {
+    case low = 1, medium, high
+}
+
 public struct Snapshot: Equatable, Sendable {
     public let phase: Phase
     public let problem: Problem
     public let simulated: Bool
     public let battery: Int?
+    public let leftCell: CellLevel?
+    public let rightCell: CellLevel?
     public let rear: Gear?
     public let unverifiedFront: Gear?
     public let model: String?
@@ -49,6 +55,8 @@ public struct Snapshot: Equatable, Sendable {
         problem = Problem(rawValue: value.error)!
         simulated = value.simulated != 0
         battery = value.has_battery == 0 ? nil : Int(value.battery)
+        leftCell = CellLevel(rawValue: value.left_cell)
+        rightCell = CellLevel(rawValue: value.right_cell)
         rear = Gear(value.rear, value.rear_count)
         unverifiedFront = Gear(value.unverified_front, value.front_count)
         model = withUnsafeBytes(of: value.model) { Self.identifier($0) }

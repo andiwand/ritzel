@@ -14,9 +14,14 @@ test("read characteristic values, reset and ignore late data", () => {
   bytes.set([8, 12], 5);
   assert.deepEqual(session.receive("gears", bytes).rear, { number: 8, count: 12 });
   assert.equal(session.snapshot.unverifiedFront, null);
+  const cells = session.receive("gears", Uint8Array.of(6, 0x12, 0x11, 0, 0, 7));
+  assert.equal(cells.leftCell, "low");
+  assert.equal(cells.rightCell, "high");
+  assert.equal(cells.rear.number, 8);
   assert.equal(session.receive("battery", Uint8Array.of(255)).problem, "invalidValue");
   assert.equal(session.receive("model", new Uint8Array(65)).problem, "invalidLength");
   assert.equal(session.disconnect().rear, null);
+  assert.equal(session.snapshot.leftCell, null);
   assert.equal(session.receive("gears", bytes).problem, "outOfOrder");
   assert.equal(di2.uuid("gears").characteristic, "00002ac1-5348-494d-414e-4f5f424c4500");
   assert.throws(() => session.receive("battery", [1]), TypeError);

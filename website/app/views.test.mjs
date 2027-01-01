@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { app, start } from "./views.js";
+import { observeReadings } from "./readings.js";
+import { compareObservations, parseObservation } from "./observations.js";
+import { app, observationTable, start } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
-import { holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
+import { cassettes, holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
 
 const empty = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
@@ -31,6 +33,38 @@ test("missing readings are not zero", () => {
   assert.match(html, /Battery level unknown/);
   assert.doesNotMatch(html, /\b0%<\/strong>/);
   assert.match(app(real({ battery: 0 })), /0%<\/strong>/);
+});
+
+test("the reported front position is independent of the rear gear", () => {
+  const rear = { number: 4, count: 12 };
+  assert.doesNotMatch(app(real({ rear })), /Reported front/);
+  const triple = app(real({ rear, unverifiedFront: { number: 2, count: 3 } }));
+  assert.doesNotMatch(triple, /\((small|large)\)/);
+  for (const number of [1, 2]) {
+    const html = app(real({ rear, unverifiedFront: { number, count: 2 } }));
+    assert.ok(html.includes(`Reported front position · ${number} of 2`));
+    assert.ok(html.includes(number === 1 ? "(small)" : "(large)"));
+    assert.match(html, /<strong>4<\/strong>/);
+  }
+});
+
+test("shifter cells use levels and missing reports stay unknown", () => {
+  const html = app(real({ battery: 60, leftCell: "high", firmware: "4.1.0.0" }));
+  assert.match(html, /Left shifter battery<\/span><span>High/);
+  assert.match(html, /Right shifter battery<\/span><span>Unknown/);
+  assert.match(html, /refresh Status in E-TUBE/);
+  assert.doesNotMatch(app(real({ leftCell: "high", rightCell: "low" })), /refresh Status/);
+  assert.match(html, /60%/);
+  assert.match(html, /Bluetooth LE firmware/);
+  assert.doesNotMatch(html, /Newer listed/);
+});
+
+test("rear gear 1 is the largest sprocket on each demo cassette", () => {
+  for (const [largest, teeth] of Object.entries(cassettes)) {
+    assert.equal(teeth[0], Number(largest));
+    assert.deepEqual(teeth, [...teeth].sort((a, b) => b - a));
+    assert.equal(teeth.at(-1), 11);
+  }
 });
 
 test("the chain lies on the gear in use, for any cassette", () => {
@@ -67,17 +101,17 @@ test("stale demo state cannot expose settings on a live bike", () => {
 });
 
 test("the demo scale covers every step and disables both limits", () => {
-  const changes = { rear: -16, front: 16 };
+  const changes = { rear: -18, front: 18 };
   const html = app(real({ demoProfile: {} }, { demo: true, tab: "settings", detail: "adjust", changes }));
   const scales = [...html.matchAll(/class="ticks"[^>]*>(.*?)<\/div>/g)];
   assert.equal(scales.length, 2);
   for (const [index, [, ticks]] of scales.entries()) {
     const marks = [...ticks.matchAll(/<i class="(.*?)">/g)];
-    assert.equal(marks.length, 33);
-    assert.equal(marks.findIndex(mark => mark[1] === "on"), index * 32);
+    assert.equal(marks.length, 37);
+    assert.equal(marks.findIndex(mark => mark[1] === "on"), index * 36);
   }
-  assert.match(html, /data-value="-17"[^>]*disabled/);
-  assert.match(html, /data-value="17"[^>]*disabled/);
+  assert.match(html, /data-value="-19"[^>]*disabled/);
+  assert.match(html, /data-value="19"[^>]*disabled/);
 });
 
 test("firmware comparisons are numeric, model-specific and conservative", () => {
@@ -121,9 +155,21 @@ test("S1 and S2 can share edits within a drivetrain and keep separate profiles",
   assert.deepEqual(preview(s, "frontNext"), { number: 6, count: 12, large: false });
 });
 
+test("the 50/34 and 11–34 demo can reproduce the observed S2 shift points", () => {
+  const s = demo("S2");
+  s.changes[storageKey(s, "up")] = "7-5";
+  s.changes[storageKey(s, "down")] = "2-4";
+  for (const [direction, from, to] of [["up", 7, 5], ["down", 2, 4]]) {
+    assert.ok(shiftPoints(s, direction).some(([v]) => v === valueOf(s, direction)));
+    s.gear = { number: from, count: 12, large: direction === "down" };
+    const next = preview(s, direction === "up" ? "rearUp" : "rearDown");
+    assert.deepEqual(next, { number: to, count: 12, large: direction === "up" });
+  }
+});
+
 test("every offered synchronized shift moves the ratio in the selected direction", () => {
   const s = demo("S2");
-  for (const rings of ["50-34", "52-36"]) {
+  for (const rings of ["50-34", "52-36", "46-36"]) {
     for (const cassette of ["34", "36"]) {
       s.changes = { rings, cassette };
       for (const key of ["up", "down"]) {
@@ -159,4 +205,69 @@ test("holds respect speed, limits, shift points and the end of the cassette", ()
   assert.deepEqual(holdSteps(s, "rearDown").at(-1).gear, { number: 1, count: 12, large: false });
   s.changes.multi = "off";
   assert.equal(holdSteps(s, "rearDown").length, 1);
+});
+
+const observation = (readings, date = "2027-01-01") => parseObservation(JSON.stringify({
+  format: "ritzel-observation-v1", source: "Cyclist 5.4.8", date, readings,
+}));
+
+test("local observations compare only known readings, independent of date", () => {
+  const first = observation({ "ST-R7170-L": null, "RD-R7150": "4.3.1", "Rear adjustment": "0" });
+  const second = observation({ "RD-R7150": "4.4.0", "Rear adjustment": "0" }, "2027-01-02");
+  const rows = compareObservations([first, second]);
+  assert.equal(rows.find(r => r.name === "ST-R7170-L").status, "Unknown");
+  assert.equal(rows.find(r => r.name === "Rear adjustment").status, "Same");
+  assert.equal(rows.find(r => r.name === "RD-R7150").status, "Different");
+  assert.match(observationTable([first]), /Newer listed · 4.4.0/);
+  assert.doesNotMatch(observationTable([first, second]), /data-act|Newer listed/);
+});
+
+test("observation files reject invalid, private and unrelated fields", () => {
+  for (const fields of [{}, { serial: null }, { "Rear adjustment": "19" }, { "RD-R7150": "4.1.0.0" },
+    { "Left X": "<script>" }, { "S2 down": ["34×17 → 50×21"] }]) {
+    assert.throws(() => observation(fields));
+  }
+  assert.throws(() => observation({ Limit: "No limit" }, "2027-02-29"));
+  assert.throws(() => parseObservation("invalid"));
+});
+
+test("the observation summary separates unknown fields and version guidance", () => {
+  const first = observation({ "ST-R7170-L": "4.3.0", "Left X": "Front up", Wireless: "ANT/Bluetooth LE" });
+  const second = observation({ "ST-R7170-L": "4.3.0", "Left X": "Front down" });
+  assert.match(observationTable([first]), /3 of 23 readings available/);
+  assert.match(observationTable([first]), /wired connection/);
+  assert.match(observationTable([first, second]), /1 same · 1 different · 21 unknown/);
+});
+
+test("a brief length warning never hides a gear change or survives disconnect", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const results = [];
+  let receive;
+  const link = { observe(fn) { receive = fn; return () => { receive = null; }; } };
+  const stop = observeReadings(link, next => results.push(next.snapshot.problem));
+  const send = (problem, number = 1) => receive({ status: "connected", snapshot: {
+    problem, rear: { number: 7, count: 12 }, unverifiedFront: { number, count: 2 },
+  } });
+  send("none");
+  send("invalidLength");
+  t.mock.timers.tick(250);
+  send("none");
+  t.mock.timers.tick(500);
+  assert.deepEqual(results, ["none"]);
+  send("invalidLength");
+  send("none", 2);
+  assert.deepEqual(results, ["none", "none"]);
+  send("invalidLength", 2);
+  t.mock.timers.tick(250);
+  send("invalidLength", 2);
+  t.mock.timers.tick(250);
+  assert.equal(results.at(-1), "invalidLength");
+  send("invalidValue", 2);
+  assert.equal(results.at(-1), "invalidValue");
+  send("none");
+  send("invalidLength");
+  stop();
+  t.mock.timers.tick(500);
+  assert.equal(receive, null);
+  assert.equal(results.at(-1), "none");
 });

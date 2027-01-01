@@ -4,6 +4,7 @@ export { bluetoothSupport } from "./link.js";
 
 const phases = ["idle", "connecting", "connected", "wrongDevice", "connectionFailed"];
 const problems = ["none", "outOfOrder", "invalidLength", "invalidValue"];
+const cells = [null, "low", "medium", "high"];
 const scenarios = ["ride", "lowBattery", "missing", "disconnected", "failure", "wrongDevice", "badPacket"];
 const readings = ["battery", "gears", "model", "firmware"];
 const empty = new Uint8Array();
@@ -38,6 +39,8 @@ export async function createDi2(options = {}) {
         const value = native.snapshot();
         value.phase = phases[value.phase];
         value.problem = problems[value.problem];
+        value.leftCell = cells[value.leftCell];
+        value.rightCell = cells[value.rightCell];
         value.demoProfile = value.demoProfile ? JSON.parse(value.demoProfile) : null;
         return immutable(value);
       }

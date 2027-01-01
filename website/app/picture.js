@@ -1,5 +1,5 @@
 // Rear drivetrain viewed from the right. Only the gear number and count come from the bike.
-// Tooth counts are examples. The front chainring is unknown, so the chain runs off screen.
+// Gear 1 is the largest sprocket. Tooth counts are illustrative on a live bike.
 const { PI, sin, cos, atan2, asin, hypot, round, max, min } = Math;
 const scale = 1.5;
 const pitch = 12.7 * scale;

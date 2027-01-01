@@ -37,6 +37,24 @@ int main() {
         di2_apply(&state, DI2_GEARS, gears.data(), length);
         check(state.error == DI2_OK && state.rear == 5, "Ignore non-gear notifications");
     }
+    // The RD-R7150 also sent a 15-byte report between valid readings.
+    const std::array<std::uint8_t, 15> unknown{};
+    di2_apply(&state, DI2_GEARS, unknown.data(), unknown.size());
+    check(state.error == DI2_INVALID_LENGTH && state.rear == 5, "Keep gear on unknown report");
+    di2_apply(&state, DI2_GEARS, gears.data(), gears.size());
+    check(state.error == DI2_OK && state.rear == 5, "Resume after unknown report");
+    const auto cells = [&](std::array<std::uint8_t, 6> report) {
+        di2_apply(&state, DI2_GEARS, report.data(), report.size());
+    };
+    cells({6, 0x12, 0x11, 0, 0, 15});
+    check(state.left_cell == 3 && state.right_cell == 3, "Both shifters high");
+    cells({6, 0, 0x21, 0x11, 0x12, 0x90});
+    check(state.left_cell == 1 && state.right_cell == 2, "Cells follow the slot order");
+    cells({4, 0, 0, 0, 0, 0});
+    check(state.left_cell == 1 && state.right_cell == 2, "Unrelated report");
+    cells({6, 0x11, 0x11, 0x22, 0, 0xff});
+    check(!state.left_cell && !state.right_cell, "Duplicate or missing shifter");
+    check(state.rear == 5 && state.has_battery && !state.battery, "Independent battery fields");
     const std::uint8_t bad = 255;
     di2_apply(&state, DI2_BATTERY, &bad, 1);
     check(state.error == DI2_INVALID_VALUE && state.has_battery && !state.battery,

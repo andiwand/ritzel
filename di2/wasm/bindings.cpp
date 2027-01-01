@@ -40,6 +40,8 @@ class Session {
         result.set("battery",
                    state.has_battery ? emscripten::val(state.battery) : emscripten::val::null());
         result.set("rear", position(state.rear, state.rear_count));
+        result.set("leftCell", state.left_cell);
+        result.set("rightCell", state.right_cell);
         result.set("unverifiedFront", position(state.unverified_front, state.front_count));
         result.set("model", state.model[0] ? emscripten::val(std::string(state.model))
                                            : emscripten::val::null());

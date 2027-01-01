@@ -1,5 +1,5 @@
 // Component firmware only. See spec/cyclist.md for the source and refresh procedure.
-export const checked = "31 Dec 2026";
+export const checked = "1 Jan 2027";
 export const releases = new Map([
   ["RD-R7150", "4.4.0"],
   ["FD-R7150", "4.2.0"],

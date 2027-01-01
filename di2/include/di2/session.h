@@ -48,6 +48,9 @@ typedef struct di2_state {
     int simulated;
     char model[DI2_MAX_VALUE_SIZE + 1];
     char firmware[DI2_MAX_VALUE_SIZE + 1];
+    // Road shifter cells, 0 unknown, 1 low, 2 medium, 3 high.
+    int left_cell;
+    int right_cell;
 } di2_state;
 
 // The input is borrowed for this call only. A bad packet preserves earlier valid readings.

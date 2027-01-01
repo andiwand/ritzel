@@ -6,8 +6,11 @@ from types import MappingProxyType
 from typing import Literal, Mapping
 
 from . import _native
+from ._native import PaddleReader
 
 Reading = Literal["battery", "gears", "model", "firmware"]
+Cell = Literal["low", "medium", "high"]
+_CELLS = (None, "low", "medium", "high")
 Scenario = Literal["ride", "lowBattery", "missing", "disconnected", "failure", "wrongDevice", "badPacket"]
 _READINGS = ("battery", "gears", "model", "firmware")
 _SCENARIOS = ("ride", "lowBattery", "missing", "disconnected", "failure", "wrongDevice", "badPacket")
@@ -30,6 +33,32 @@ def _freeze(value):
 
 
 @dataclass(frozen=True)
+class SwitchSample:
+    function_code: int
+    state_code: int
+
+
+@dataclass(frozen=True)
+class SwitchReport:
+    slot: int
+    switches: tuple[SwitchSample | None, ...]
+
+
+def shifter_slots(payload: bytes) -> tuple[int, int] | None:
+    """Return left and right battery report indices only when both sides are unique."""
+    return _native.shifter_slots(payload)
+
+
+def parse_switch_report(payload: bytes) -> SwitchReport | None:
+    """Decode a Shimano 2AF9 event. A slot identifies neither a side nor a saved setting."""
+    report = _native.switch_report(payload)
+    if report is None:
+        return None
+    slot, samples = report
+    return SwitchReport(slot, tuple(SwitchSample(*s) if s else None for s in samples))
+
+
+@dataclass(frozen=True)
 class Gear:
     number: int
     count: int
@@ -46,6 +75,8 @@ class Snapshot:
     model: str | None
     firmware: str | None
     demo_profile: Mapping[str, object] | None
+    left_cell: Cell | None = None
+    right_cell: Cell | None = None
 
 
 class Session:
@@ -64,6 +95,7 @@ class Session:
             Gear(s.front, s.front_count) if s.front else None,
             s.model or None, s.firmware or None,
             _freeze(json.loads(s.profile)) if s.profile else None,
+            _CELLS[s.left_cell], _CELLS[s.right_cell],
         )
 
     def _apply(self, event: int, value: bytes = b"") -> Snapshot:

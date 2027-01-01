@@ -55,9 +55,13 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
         state.phase = event == DI2_FAILED ? DI2_CONNECTION_FAILED : DI2_WRONG_DEVICE;
         return;
     }
-    // Non-gear notifications carry no reading and cannot clear a previous error.
+    // Short reports share the gear characteristic. Keep the last gear and any warning.
     if (state.phase == DI2_CONNECTED && event == DI2_GEARS &&
         (bytes.size() == 3 || bytes.size() == 6)) {
+        if (const auto cells = di2::parse_shifter_cells(bytes)) {
+            state.left_cell = cells->left ? cells->left->level : 0;
+            state.right_cell = cells->right ? cells->right->level : 0;
+        }
         return;
     }
     state.error = DI2_OK;

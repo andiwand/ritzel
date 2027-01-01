@@ -1,0 +1,72 @@
+# Local checks
+
+## Read Cyclist screens
+
+Use `python3 -m tools.cyclist` from the repository root with Python 3.11+ and Android platform tools
+on your path or under `ANDROID_HOME`.
+Connect one authorized Android device. The reader targets the English Cyclist 5.4.8 layout
+on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never taps or writes to the bike.
+
+1. With the bike stationary, connect in Cyclist. Shifting may pause until you disconnect.
+2. Open **Customize → Switch**. When Cyclist requests a lever, press one paddle on that side once.
+   Wait for both assignments to load. Press Enter on the computer to read each requested screen.
+   Skip unavailable screens with `s`. Skip any page with pending edits.
+3. Return to the **Update** tab to see all five versions. Never start an update or apply settings.
+4. Read multi-shift, the selected tooth counts and the profile preview without changing any selection.
+   Scroll down in **Customize** until Wireless settings is visible. Finish on **Maintenance**.
+5. Disconnect in Cyclist and check normal shifting before riding.
+6. Open one or two of the JSON files in `data/` from the Ritzel start screen.
+
+The tool reads the visible Android interface in memory. It saves only the date, source and recognized
+fields. A dash leaves firmware unknown. The Bluetooth LE version is separate. Profile values come
+from the S1/S2 preview. The tool recognizes front and rear shift assignments and the combined
+ANT/Bluetooth LE setting. It cannot determine the active mode.
+Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
+These files cannot restore settings.
+
+## Check Di2 login and paddles on macOS
+
+This optional tool tested [one RD-R7150 with ST-R7170 levers](../spec/access.md#live-buttons).
+The website and regular Bluetooth adapters never run it.
+
+### Prepare
+
+Use a Python 3.11+ virtual environment on the Mac. From the project root, install the BLE adapter
+and the Mac dialog bindings. Keep the separate [Swift Click checkout](https://github.com/benoitzelsmann/swift-click)
+at the tested revision. It uses [GPLv3](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/LICENSE)
+and is excluded from Ritzel's packages.
+
+```sh
+python -m pip install './di2[ble]' pyobjc-framework-Cocoa
+git clone --no-checkout https://github.com/benoitzelsmann/swift-click.git build/swift-click
+git -C build/swift-click checkout --detach d6c4da2bd07d02a42763b5bc860d784a047830ac
+```
+
+### Run one check
+
+1. Secure your stationary bike on a stand. Disconnect Cyclist and other clients. Verify normal shifting.
+2. Wake the bike and choose one command below. The scanner waits up to one minute.
+3. Check the displayed name. Cancel if unsure. Enter the bike's passkey only in the secure Mac field.
+   Approve an OS pairing prompt only for your bike.
+4. Wait for disconnection and verify normal shifting before riding. If unsure, check Bluetooth on the Mac
+   and follow [Shimano’s connection guidance](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html).
+
+**Login only** — `python -m tools.check_login` requires two positive replies in order, then disconnects.
+A refusal ends the attempt. Check the bike and passkey in Cyclist before any further check.
+
+**Live paddles** — `python -m tools.check_login --switches` logs in, listens for shifter batteries
+for five seconds and opens [button mode](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/docs/DI2.md).
+**Shifting stops temporarily.** Wait for “Ready”. Tap one paddle per lever, releasing each fully.
+If the bike shifts, stop pressing.
+
+- **Sides detected** — tap in either order. The [battery report](../spec/telemetry.md#shifter-batteries) identifies the levers.
+- **Sides unknown** — tap left first, then right. The tool labels the levers in that order.
+
+**Compare with Cyclist** — add `--compare data/your-file.json` to `--switches`. Use a file from
+the same bike. The tool checks all four labels before scanning. Without automatic lever identification
+it stops before button mode. After disconnecting it compares X and Y on each side.
+
+The tool waits up to one minute, requests exit and disconnects. Let cleanup finish even after Ctrl+C.
+The press and release must agree on both codes. [Cyclist’s layout](../spec/telemetry.md#wireless-switch-reports)
+defines X and Y. These live codes cannot serve as a settings backup. Neither command changes a setting,
+stores credentials or retries a login.

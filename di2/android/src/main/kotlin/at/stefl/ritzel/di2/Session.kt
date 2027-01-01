@@ -42,6 +42,12 @@ enum class Reading(internal val code: Int) {
 
 data class Gear(val number: Int, val count: Int)
 
+enum class CellLevel {
+    LOW,
+    MEDIUM,
+    HIGH,
+}
+
 data class Snapshot(
     val phase: Phase = Phase.IDLE,
     val problem: Problem = Problem.NONE,
@@ -52,6 +58,8 @@ data class Snapshot(
     val model: String? = null,
     val firmware: String? = null,
     val demoProfileJson: String? = null,
+    val leftCell: CellLevel? = null,
+    val rightCell: CellLevel? = null,
 )
 
 /** Use one session per connection attempt. Send callbacks in order on one thread. */
@@ -87,6 +95,8 @@ class Session {
                 raw.model.ifEmpty { null },
                 raw.firmware.ifEmpty { null },
                 raw.demoProfileJson.ifEmpty { null },
+                CellLevel.entries.getOrNull(raw.leftCell - 1),
+                CellLevel.entries.getOrNull(raw.rightCell - 1),
             )
         return snapshot
     }
@@ -101,6 +111,8 @@ private class Raw(
     val rearCount: Int,
     val front: Int,
     val frontCount: Int,
+    val leftCell: Int,
+    val rightCell: Int,
     val model: String,
     val firmware: String,
     val demoProfileJson: String,

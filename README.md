@@ -10,15 +10,24 @@ Try the **demo bike** to test button assignments, S1/S2 shift profiles, multi-sh
 Choose a drivetrain and preview gear changes. The [Cyclist checklist](spec/cyclist.md) tracks remaining gaps.
 Changes stay in memory until you leave the demo. Install the web app to use it offline.
 
-**Real bikes are read-only.** Ritzel requests rear gear, battery level, model and firmware over Web Bluetooth.
-So far we've tested with simulated devices only. The first [bike to check](spec/bike.md) is a Shimano 105 Di2
-2×12 with wireless shifters and an RD-R7150 rear derailleur. Other models are untested.
+**Real bikes are read-only.** Ritzel requests gear positions, battery level, model and firmware over Web Bluetooth.
+[Chrome and the Python adapter](spec/access.md) both read gear and battery data from an RD-R7150 on macOS.
+Shifter battery levels may be missing on some connections.
 
 ## Check firmware offline
 
 Choose **Check firmware without connecting** and enter the component versions shown in E-TUBE.
 Ritzel also compares versions reported over Bluetooth. The [dated list](spec/cyclist.md#offline-firmware-list)
-covers the rear and front derailleurs, both shifters and battery. Use E-TUBE to confirm and install updates.
+covers the rear and front derailleurs, both shifters and battery. If an ST-R7170 version is missing,
+load both levers in Cyclist’s Switch screen and return to Update. Shimano describes
+[wired updates for the levers](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html).
+
+## Compare Cyclist readings
+
+The optional [Android screen reader](tools/README.md#read-cyclist-screens) saves selected component versions
+and settings to a local JSON file. Choose **Open or compare Cyclist readings** on the start screen.
+One file checks firmware. Two files compare known values. Missing readings stay unknown.
+These observations cannot restore settings.
 
 ## Connect a bike
 
@@ -29,8 +38,10 @@ can run the demo. The Android app currently has only a start screen and no inter
 2. Select **Connect your bike** and choose your own bike in the browser. Readings stay on your device.
 3. Disconnect and check that the bike shifts normally before riding.
 
-Ritzel can't read, back up or change real settings yet. Any future changes will require the owner's passkey,
+Ritzel can't read or change saved settings directly over Bluetooth yet. Any future changes will require the owner's passkey,
 a verified backup and a readback after each change. Keep Shimano's app for firmware updates and recovery.
+The optional [Mac tool](tools/README.md) verified owner login and four live paddle codes on one RD-R7150.
+The website never asks for a passkey.
 
 ## Build and test the library
 

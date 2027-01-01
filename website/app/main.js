@@ -1,7 +1,9 @@
 // Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
+import { observeReadings } from "./readings.js";
 import { firmwareStatus } from "./firmware.js";
-import { app, start } from "./views.js";
+import { parseObservation } from "./observations.js";
+import { app, observationTable, start } from "./views.js";
 import { holdSteps, paired, preview, profile, settings, storageKey, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
@@ -14,22 +16,16 @@ const state = { ...fresh(), support: bluetoothSupport(), demo: false, link: idle
 // Initialize before the click so the Bluetooth chooser keeps its user gesture.
 let di2 = null;
 let bike = null;
-
-// Repeated notifications should not replace focused controls.
-function sameReadings(a, b) {
-  return a.battery === b.battery && a.model === b.model && a.firmware === b.firmware &&
-    a.rear?.number === b.rear?.number && a.rear?.count === b.rear?.count && a.problem === b.problem;
-}
+let stopObserving;
 
 function use(kind) {
+  stopObserving?.();
   bike?.close();
   state.demo = kind === "simulator";
   const link = di2[kind]();
   bike = link;
-  link.observe(next => {
+  stopObserving = observeReadings(link, next => {
     if (bike !== link) return;
-    if (next.status === "connected" && state.link.status === "connected" &&
-        sameReadings(state.link.snapshot, next.snapshot)) return;
     state.link = next;
     if (next.status !== "connected") Object.assign(state, fresh());
     draw();
@@ -38,6 +34,8 @@ function use(kind) {
 }
 
 function leave() {
+  stopObserving?.();
+  stopObserving = null;
   clearTimeout(timer);
   bike?.close();
   bike = null;
@@ -166,6 +164,20 @@ document.addEventListener("click", event => {
 landing.addEventListener("input", ({ target }) => {
   const { model } = target.dataset;
   if (model) target.nextElementSibling.textContent = target.value ? firmwareStatus(model, target.value) : "";
+});
+landing.addEventListener("change", async ({ target }) => {
+  if (!target.matches("[data-observations]")) return;
+  const output = target.nextElementSibling;
+  const files = target.files;
+  output.replaceChildren();
+  if (!files.length) return;
+  try {
+    if (files.length > 2 || [...files].some(file => file.size > 16384)) throw new Error();
+    const records = await Promise.all([...files].map(async file => parseObservation(await file.text())));
+    if (files === target.files) output.innerHTML = observationTable(records);
+  } catch {
+    if (files === target.files) output.textContent = "Choose one or two valid Ritzel observation files.";
+  }
 });
 document.addEventListener("change", event => {
   const { key } = event.target.dataset;

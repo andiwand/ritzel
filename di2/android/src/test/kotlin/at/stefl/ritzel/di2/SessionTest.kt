@@ -26,6 +26,9 @@ class SessionTest {
         val live = session.receive(Reading.GEARS, packet)
         assertEquals(Gear(8, 12), live.rear)
         assertNull(live.unverifiedFront)
+        val cells = session.receive(Reading.GEARS, byteArrayOf(6, 0x12, 0x11, 0, 0, 7))
+        assertEquals(CellLevel.LOW, cells.leftCell)
+        assertEquals(CellLevel.HIGH, cells.rightCell)
         assertEquals(
             Problem.INVALID_LENGTH,
             session.receive(Reading.MODEL, ByteArray(1024)).problem,

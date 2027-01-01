@@ -1,9 +1,46 @@
 import unittest
 
-from ritzel_di2 import Gear, Session, uuid
+from ritzel_di2 import Gear, PaddleReader, Session, SwitchReport, SwitchSample, parse_switch_report, shifter_slots, uuid
 
 
 class SessionTest(unittest.TestCase):
+    def test_battery_slots_require_two_unique_sides(self):
+        self.assertEqual(shifter_slots(bytes.fromhex("06121100000f")), (1, 0))
+        self.assertEqual(shifter_slots(bytes.fromhex("060011001200")), (1, 3))
+        for invalid in ("06121111000f", "06120000000f", "04121100000f", "061211"):
+            self.assertIsNone(shifter_slots(bytes.fromhex(invalid)))
+
+    def test_r7170_taps(self):
+        # Observed X/Y samples with synthetic slots, other switches and trailing bytes.
+        reader = PaddleReader()
+        taps = []
+        for slot, pairs in (
+            (7, "02e3 42e3 42e3 22e3 e203 e243 e223"),
+            (0, "05e4 45e4 45e4 25e4 e504 e544 e524"),
+        ):
+            for pair in pairs.split():
+                frame = bytes.fromhex(f"334118 {slot:02x} {pair} ffff 0000")
+                if tap := reader.receive(frame):
+                    taps.append(tap)
+        self.assertEqual(taps, [(7, 2, 3), (7, 2, 3), (0, 5, 4), (0, 5, 4)])
+
+    def test_taps_do_not_cross_sessions(self):
+        first = PaddleReader()
+        self.assertIsNone(first.receive(bytes.fromhex("3341180702e3ffff0000")))
+        release = bytes.fromhex("3341180722e3ffff0000")
+        self.assertIsNone(PaddleReader().receive(release))
+        with self.assertRaises(ValueError):
+            first.receive(bytes.fromhex("3341180722e4ffff0000"))
+        self.assertIsNone(first.receive(release))
+
+    def test_switch_report(self):
+        frame = bytes.fromhex("3341180700e4ff4501ff")
+        self.assertEqual(parse_switch_report(frame), SwitchReport(7, (
+            SwitchSample(0, 0), SwitchSample(4, 7), None, SwitchSample(5, 2),
+        )))
+        for invalid in (frame[:-1], frame + b"\x00", bytes(10)):
+            self.assertIsNone(parse_switch_report(invalid))
+
     def test_isolation_and_validation(self):
         session = Session()
         demo = session.simulate()
@@ -40,3 +77,6 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(result.rear, Gear(5, 12))
         self.assertIsNone(result.unverified_front)
         self.assertEqual(session.receive("gears", memoryview(packet)[:6]), result)
+        cells = session.receive("gears", bytes([6, 0x12, 0x11, 0, 0, 7]))
+        self.assertEqual((cells.left_cell, cells.right_cell), ("low", "high"))
+        self.assertIsNone(session.disconnect().right_cell)

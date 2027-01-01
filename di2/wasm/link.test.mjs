@@ -155,6 +155,59 @@ test("read only allowed values, handle offset DataViews, loss, reselect and clea
   assert.equal(device.gatt.connected, false);
 });
 
+test("leaving the page releases the bike and clears shifter levels", async t => {
+  const page = new EventTarget();
+  for (const name of ["addEventListener", "removeEventListener"]) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value: page[name].bind(page) });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    });
+  }
+  const { device, items } = bike();
+  let choices = 0;
+  const link = install(t, async () => { choices++; return device; });
+  await link.connect();
+  items.get("gears").send([6, 0x12, 0x11, 0, 0, 15]);
+  assert.equal(link.state.snapshot.leftCell, "high");
+  page.dispatchEvent(new Event("pagehide"));
+  assert.equal(device.gatt.connected, false);
+  assert.equal(link.state.status, "idle");
+  assert.equal(link.state.snapshot.leftCell, null);
+  await link.connect();
+  assert.equal(choices, 2);
+  assert.equal(link.state.snapshot.rightCell, null);
+  link.close();
+});
+
+test("replay RD-R7150 shifts through simulated notifications", async t => {
+  const { device, items } = bike();
+  items.delete("model");
+  items.get("firmware").readValue = async () => view([...new TextEncoder().encode("4.1.0.0")]);
+  const link = install(t, async () => device);
+  await link.connect();
+  items.get("battery").send([60]);
+  const gears = items.get("gears");
+  const sequence = [
+    [1, 4], [2, 4], [1, 4], [1, 3], [1, 2], [1, 3], [1, 4],
+    [2, 4], [2, 7], [1, 7], // Kinora check with physical chainring changes.
+  ];
+  for (const [front, rear] of sequence) {
+    const packet = new Uint8Array(17);
+    packet.set([front, 2, rear, 12], 3);
+    gears.send(packet);
+    const { snapshot } = link.state;
+    assert.deepEqual(snapshot.unverifiedFront, { number: front, count: 2 });
+    assert.deepEqual(snapshot.rear, { number: rear, count: 12 });
+    assert.equal(snapshot.problem, "none");
+  }
+  assert.equal(link.state.snapshot.battery, 60);
+  assert.equal(link.state.snapshot.model, null);
+  assert.equal(link.state.snapshot.firmware, "4.1.0.0");
+  link.close();
+});
+
 test("missing optional data is allowed, a different device is rejected", async t => {
   const { device, items } = bike();
   const link = install(t, async () => device);

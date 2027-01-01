@@ -1,0 +1,215 @@
+"""One owner-authorized Di2 login on macOS."""
+
+import asyncio
+import json
+import logging
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from bleak import BleakClient
+from bleak.exc import BleakError
+from ritzel_di2 import uuid
+from ritzel_di2.ble import scan
+
+from tools.switches import ButtonCheck, CheckError
+
+REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
+CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
+
+# Cyclist labels observed on the ST-R7170. Keep unfamiliar values visible.
+LABELS = {2: "Front shift up", 3: "Front shift down", 4: "Rear shift up", 5: "Rear shift down"}
+PADDLES = ("Left X", "Left Y", "Right X", "Right Y")
+
+
+def reference(path):
+    """Extract only the four supported assignments before opening Bluetooth."""
+    try:
+        with path.open("rb") as file:
+            data = file.read(16385)
+        if len(data) <= 16384:
+            record = json.loads(data)
+            if record["format"] == "ritzel-observation-v1" and record["source"] in ("Cyclist 5.4.8", "Cyclist notes"):
+                codes = {label.replace(" shift", ""): code for code, label in LABELS.items()}
+                return tuple(codes[record["readings"][key]] for key in PADDLES)
+    except (OSError, KeyError, TypeError, ValueError, RecursionError):
+        pass
+    raise CheckError("Choose a Cyclist observation with all four supported switch functions.")
+
+
+def compare_switches(expected, result):
+    left, right = result
+    for key, code, target in zip(PADDLES, (*left, *right), expected, strict=True):
+        if code not in LABELS:
+            raise CheckError("Unknown paddle function. Comparison incomplete.")
+        if code != target:
+            raise CheckError(f"{key} differs from Cyclist. Expected {LABELS[target]}, received {LABELS[code]}.")
+    print("All four live functions match the Cyclist observation. Saved settings remain unverified.")
+
+
+def load_provider():
+    git = ["git", "-C", str(CHECKOUT)]
+    try:
+        head = subprocess.check_output([*git, "rev-parse", "HEAD"], stderr=subprocess.DEVNULL)
+        changes = subprocess.check_output([*git, "status", "--porcelain", "--", "swift_click"])
+    except (OSError, subprocess.CalledProcessError):
+        raise CheckError("Install the pinned Swift Click checkout first.") from None
+    if head.decode().strip() != REVISION or changes:
+        raise CheckError("Use the unmodified Swift Click revision in the instructions.")
+    sys.path.insert(0, str(CHECKOUT))
+    from swift_click.ble import etube
+
+    return etube
+
+
+def ask_owner(name, *, switches=False):
+    from AppKit import (
+        NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
+        NSSecureTextField,
+    )
+
+    app = NSApplication.sharedApplication()
+    app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
+    alert = NSAlert.alloc().init()
+    action = "Read paddle functions" if switches else "Check Di2 login"
+    alert.setMessageText_(f"Ritzel · {action}")
+    notice = (
+        "Only continue with the RD-R7150 secured on a stand and shifting normally. "
+        "Button mode stops shifting temporarily. Wait for the cue before pressing the paddles."
+        if switches else "Shifting may pause."
+    )
+    alert.setInformativeText_(
+        f"Selected bike: {name}\n\nOnly continue with your own stationary bike. "
+        f"Disconnect E-TUBE first. {notice} Enter the bike's six-digit passkey "
+        "for one local login. Nothing will be saved."
+    )
+    field = NSSecureTextField.alloc().initWithFrame_(((0, 0), (300, 26)))
+    alert.setAccessoryView_(field)
+    alert.addButtonWithTitle_(action)
+    alert.addButtonWithTitle_("Cancel").setKeyEquivalent_("\x1b")
+    alert.window().setInitialFirstResponder_(field)
+    app.activateIgnoringOtherApps_(True)
+    try:
+        if alert.runModal() == NSAlertFirstButtonReturn:
+            return str(field.stringValue())
+    finally:
+        field.setStringValue_("")
+
+
+async def authenticate(client, provider, passkey):
+    """Accept only two ordered positive replies from this connection."""
+    control = provider.AUTH_CONTROL
+    for characteristic in (uuid("gears")[1], provider.AUTH_NONCE, control):
+        if client.services.get_characteristic(characteristic) is None:
+            raise CheckError("Required Di2 characteristics are missing.")
+
+    nonce = await client.read_gatt_char(provider.AUTH_NONCE)
+    if len(nonce) != 16:
+        raise CheckError("Unexpected login challenge. Stopped.")
+    frames = provider.login_frames(bytes(nonce), passkey)
+    if len(frames) != 2 or any(len(f) != 17 or f[0] != i for i, f in enumerate(frames, 1)):
+        raise CheckError("Unexpected login request. Stopped.")
+
+    replies = asyncio.Queue(maxsize=2)
+
+    def receive(_, value):
+        reply = provider.login_reply(bytes(value))
+        if reply is not None and not replies.full():
+            replies.put_nowait(reply)
+
+    await client.start_notify(control, receive)
+    for step, frame in enumerate(frames, 1):
+        if not client.is_connected or not replies.empty():
+            raise CheckError("Interrupted or unexpected login sequence.")
+        data = provider.guard_write(control, frame)
+        try:
+            await client.write_gatt_char(control, data, response=True)
+        except (BleakError, OSError):
+            # Some Di2 versions send a verdict even when the GATT write reports an error.
+            # Never resend. Only the matching positive indication can advance the login.
+            pass
+        received, accepted = await asyncio.wait_for(replies.get(), timeout=6)
+        if received != step or not replies.empty():
+            raise CheckError("Unexpected login reply. Stopped.")
+        if not accepted:
+            raise CheckError("The bike refused the login. No retry.")
+        if not client.is_connected:
+            raise CheckError("The bike disconnected during login.")
+
+
+async def check(choice, provider, passkey, *, switches=None):
+    if not re.fullmatch(r"[0-9]{6}", passkey):
+        raise CheckError("Enter exactly six digits.")
+    client = BleakClient(
+        choice._device, timeout=30, disconnected_callback=switches.disconnected if switches else None
+    )
+    try:
+        async with asyncio.timeout(75):
+            await client.connect()
+            if switches:
+                switches.preflight(client)
+            await authenticate(client, provider, passkey)
+        if switches:
+            return await switches.read(client)
+    finally:
+        try:
+            await asyncio.wait_for(client.disconnect(), timeout=10)
+        except Exception:
+            raise CheckError("Disconnection not confirmed. Check Bluetooth and shifting.") from None
+        if client.is_connected:
+            raise CheckError("Bluetooth still connected. Check the bike.")
+
+
+async def main(switches=False, compare=None):
+    expected = reference(compare) if compare else None
+    provider = load_provider()
+    reader = ButtonCheck(provider, require_slots=expected is not None) if switches else None
+    print("Looking for one Shimano bike. Keep it stationary.", flush=True)
+    for _ in range(12):
+        choices = await scan(5)
+        if choices:
+            break
+    if len(choices) != 1 or not choices[0].name:
+        raise CheckError("No unique named Shimano bike. No connection made.")
+    choice = choices[0]
+    if not choice.name.isprintable() or len(choice.name) > 64:
+        raise CheckError("Cannot display the bike name safely.")
+    passkey = ask_owner(choice.name, switches=switches)
+    if passkey is None:
+        raise CheckError("Cancelled before connecting.")
+    print("Checking login once. Accept any pairing request only for your bike.", flush=True)
+    result = await check(choice, provider, passkey, switches=reader)
+    if switches:
+        print("Bluetooth disconnected. Live paddle functions in Cyclist’s X/Y order")
+        for side, codes in zip(("Left", "Right"), result, strict=True):
+            for button, code in zip("XY", codes, strict=True):
+                print(f"{side} {button} · {LABELS.get(code, 'Unknown')} ({code})")
+        if expected:
+            compare_switches(expected, result)
+    else:
+        print("Both login steps accepted. Disconnected. No settings requested.")
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
+    parser.add_argument("--compare", type=Path, help="Compare detected levers with a local Cyclist JSON file")
+    args = parser.parse_args()
+    if args.compare and not args.switches:
+        parser.error("--compare requires --switches")
+    logging.disable(logging.CRITICAL)
+    try:
+        asyncio.run(main(args.switches, args.compare))
+    except CheckError as error:
+        sys.exit(str(error))
+    except TimeoutError:
+        sys.exit("Check timed out. No retry.")
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        sys.exit("Cancelled.")
+    except Exception:
+        sys.exit("Check failed. Verify Bluetooth and pairing on the Mac.")
+    finally:
+        print("Check normal shifting before riding.")

@@ -9,30 +9,31 @@ Use Shimano's app for firmware updates and recovery.
 ## Foundation
 
 - [Installable web app](website/) and [design](design/ritzel.html). Settings work only on the demo bike.
-- Offline firmware comparison and [Cyclist feature checklist](spec/cyclist.md).
-- [C++23 library](di2/) with [read-only decoders](spec/telemetry.md), a five-component simulator
+- Offline firmware and [Cyclist screen comparisons](tools/README.md#read-cyclist-screens).
+  See the [feature checklist](spec/cyclist.md).
+- [C++23 library](di2/) with [read-only decoders](spec/telemetry.md) including offline switch reports, a five-component simulator
   and packages for JavaScript, Kotlin, Swift and Python.
-- [Web Bluetooth and Bleak adapters](spec/access.md) tested with simulated devices.
+- [Bleak on macOS](spec/access.md) received gear and battery data and reconnected after a drop.
+  Chrome on macOS read both shifter levels after Cyclist. Kinora confirmed the rear gear and battery.
+- The standalone Mac check verified [owner login and four live paddle codes](spec/access.md#live-buttons).
+  Reading saved settings remains open.
 - Android scaffold. Native apps may follow if browser access is limited.
 
 ## Steps
 
 Each step ends with something that works on the real bike. The next one begins only then.
 
-### 0. Look at the bike (current, by hand)
+### 0. Look at the bike (done)
 
-- [Recorded from E-TUBE](spec/bike.md) – five components, the Customize overview and both adjustment values
-- Confirm the RD-R7150 firmware after the update. Recheck the overview and privately save each setting's detail page
-- Disconnect E-TUBE, then [check the gears in Kinora](spec/bike.md#check-the-bike)
+[Cyclist and Kinora reference](spec/bike.md) recorded. Private notes and screenshots cover the five components,
+firmware, adjustments, switch assignments, both shift profiles, multi-shift and gear usage.
 
-**Done when** the model and firmware are recorded, screenshots are saved privately and the Kinora result is known,
-even if it failed to connect. Check that the bike shifts normally again.
+### 1. Connect and show what is there (current)
 
-### 1. Connect and show what is there
-
-- Check [browser access](spec/access.md) on the bike, including discovery, pairing and reconnecting
+- Check [browser access](spec/access.md#browser-test) during rear shifts, sleep and connection loss
 - Explain connection failures and how to recover, including when another app holds the connection
-- Verify gear, system and shifter batteries, component inventory and version comparisons
+- Check when shifter battery levels arrive. [Kinora confirmed both chainrings](spec/bike.md#kinora)
+- Verify component inventory and version comparisons
 - Check access to the bike's error log separately from packet errors
 - Test each screen with the simulator, including disconnects and missing data
 
@@ -40,7 +41,8 @@ even if it failed to connect. Check that the bike shifts normally again.
 
 ### 2a. Can we read one setting?
 
-- With the bike stationary and the owner's passkey, read one button assignment and compare it with step 0
+- Battery and paddle slots matched on one bike. Verify another pairing and a complete assignment read
+- Normal shifting returned after a clean exit. Verify recovery after a Bluetooth drop and app exit
 - Keep setup separate from listening for gears. Never reconnect to setup automatically
 
 **Done when** the assignment matches and normal shifting returns after disconnect, loss of Bluetooth and app exit.
@@ -48,7 +50,8 @@ If this fails, keep Ritzel read-only or stop development. Kinora stays independe
 
 ### 2b. Read all settings and back them up
 
-- Compare every setting with step 0. Mark missing or unknown values and block changes
+- [Cyclist readings and notes](spec/bike.md#local-comparison) agreed on 23 values. Read settings independently
+  over Bluetooth. Compare every setting with step 0 and block changes when any are missing
 - Save one readable local file with model, firmware and date. Leave out passkeys and serial numbers
 
 **Done when** two independent reads, saved and reopened, match the screenshots and each other for every setting.
@@ -88,7 +91,7 @@ Compare model and firmware too. Ignore timestamps and live readings. No code to 
 
 ## Platforms
 
-- Web first, including a local backup viewer. Bundle assets locally and offer Bluetooth only in a secure context after the owner chooses a bike.
+- Web first. Bundle assets locally and offer Bluetooth only in a secure context after the owner chooses a bike.
 - Keep protocol logic in C++. Each platform handles permissions, selection, pairing and connections.
 - Follow [Almucantar](https://github.com/andiwand/almucantar#repository-layout) for packaging.
   Test each binding with the same samples. Verify readings on the RD-R7150 before reusing them in Kinora.

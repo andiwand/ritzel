@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["di2/**", "spec/**", "Package.swift", ".github/workflows/di2.yml"]
+    paths: ["di2/**", "spec/**", "tools/**", "Package.swift", ".github/workflows/di2.yml"]
   pull_request:
-    paths: ["di2/**", "spec/**", "Package.swift", ".github/workflows/di2.yml"]
+    paths: ["di2/**", "spec/**", "tools/**", "Package.swift", ".github/workflows/di2.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

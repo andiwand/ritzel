@@ -45,7 +45,7 @@ Give each connection attempt a separate instance. Call from one serial queue and
    Supply gear notifications and any readable battery, model and firmware values with `receive`.
    Pass only the characteristic value bytes. Keep pairing and device identifiers within the platform.
 3. Render the snapshot. Missing readings are null or nil. Zero is a valid battery percentage.
-   Keep the front chainring unknown in the UI until the `unverifiedFront` interpretation is measured.
+   On the [tested 2×12](../spec/bike.md#kinora), `unverifiedFront` reports 1 for small and 2 for large.
    A bad packet retains the last valid value and reports a problem until the next successful event.
 4. Release the platform connection and signal `disconnect()` to clear readings. A new `connect()`
    also clears state. A simulator and a real connection should never share an active session.

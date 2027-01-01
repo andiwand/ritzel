@@ -1,0 +1,48 @@
+// Only these fields can appear in a local observation. No device or account identifiers.
+import { firmwareStatus, releases } from "./firmware.js";
+
+const version = /^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/;
+const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
+const compensation = /^Rear (up|down) [0-4]$/;
+const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
+const shift = /^(Front|Rear) (up|down)$/;
+const interval = /^(Normal|Slow|Very slow)$/;
+const fields = new Map([
+  ...[...releases.keys()].map(model => [model, version]),
+  ["Chainrings", /^(50 - 34|52 - 36|46 - 36)T$/],
+  ["Cassette", /^11 - 3[46]T$/],
+  ["S1 interval", interval], ["S1 front up", compensation], ["S1 front down", compensation],
+  ["S2 interval", interval], ["S2 up", point], ["S2 down", point],
+  ["Multi-shift", /^(On|Off)$/], ["Interval", /^(Very slow|Slow|Normal|Fast|Very fast)$/],
+  ["Limit", /^(No limit|[23] gears)$/],
+  ["Front adjustment", offset], ["Rear adjustment", offset],
+  ["Left X", shift], ["Left Y", shift], ["Right X", shift], ["Right Y", shift],
+  ["Wireless", /^ANT\/Bluetooth LE$/],
+]);
+
+export function parseObservation(json) {
+  const record = JSON.parse(json);
+  const { format, date, source, readings } = record;
+  if (format !== "ritzel-observation-v1" || Object.keys(record).length !== 4 ||
+      !["Cyclist 5.4.8", "Cyclist notes"].includes(source) ||
+      typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      new Date(date).toISOString().slice(0, 10) !== date ||
+      !readings || typeof readings !== "object" || !Object.keys(readings).length) throw new Error();
+  for (const [name, value] of Object.entries(readings)) {
+    if (!fields.has(name) || (value !== null && (typeof value !== "string" || !fields.get(name).test(value)))) {
+      throw new Error();
+    }
+  }
+  return record;
+}
+
+export function compareObservations(records) {
+  return [...fields.keys()].map(name => {
+    const values = records.map(record => record.readings[name] ?? null);
+    let status = "";
+    if (values.includes(null)) status = "Unknown";
+    else if (values.length === 2) status = values[0] === values[1] ? "Same" : "Different";
+    else if (releases.has(name)) status = firmwareStatus(name, values[0]);
+    return { name, values, status };
+  });
+}

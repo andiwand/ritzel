@@ -18,6 +18,17 @@ assert session.receive("battery", bytes([85])).battery == 85
 session.disconnect()
 ```
 
+Use `parse_switch_report(payload)` for a [Shimano 2AF9 event](../../spec/telemetry.md#wireless-switch-reports).
+It returns the pairing slot and four optional samples, or `None` for an unrecognized packet.
+Each sample keeps the function and state codes. The Bluetooth adapter never requests button mode.
+
+For ST-R7170, create a fresh `PaddleReader()` per session. Feed each notification to
+`reader.receive(payload)`. It returns `(slot, x_code, y_code)` after a matching press and release,
+or `None` if no tap completed. Discard the readings on `ValueError`. A slot alone gives no side.
+
+For a six-byte shifter battery report, `shifter_slots(payload)` returns the zero-based left and
+right positions, or `None` if either side is missing or ambiguous. Use only within one connection.
+
 ## Optional Bluetooth
 
 Install `python -m pip install './di2[ble]'` instead to add Bleak. Run in one asyncio loop.
@@ -40,4 +51,5 @@ async def read_battery(choose):
 For notifications, register `unsubscribe = bike.observe(callback)` and keep the context open.
 The callback receives a snapshot immediately and on each change. Call `unsubscribe()` when done.
 Cancel the connection task to interrupt discovery. Leaving the context disconnects the client.
-All real-bike behavior is unverified.
+On an RD-R7150, Bleak on macOS received gear notifications and battery level. The reported firmware
+matched the Bluetooth LE version in E-TUBE. The model was unavailable.
