@@ -110,8 +110,9 @@ change on this pairing. The Mac did not request a shifter version or write setti
 
 **Measured on 2027-01-01.** A Mac check failed before the paddle prompt. A fresh owner login
 reached the prompt without a usable lever layout. We cancelled with Ctrl+C while waiting for
-a tap. The exit command completed and Bleak confirmed disconnection. No settings changed.
-This tests cancellation while connected. Abrupt link loss and process termination remain untested.
+a tap. The exit command completed and Bleak confirmed disconnection. The owner confirmed
+normal shifting afterward. No settings changed. Abrupt link loss and process termination
+remain untested.
 
 ### Stored assignments
 
