@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -10,7 +11,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from tools import check_login as login
-from tools.native_left_x import NativeLeftX, main
+from tools.native_buttons import NativeButtons, main
 from tools.switches import LEVER_COMMAND, CheckError, LeverCheck
 
 CHANGE = "0013412001011121ff4000"
@@ -28,6 +29,12 @@ SET = exchange(CHANGE + " 33411801e203e0e001ff 33412201031121ff40ff 33411801ef23
 UNDO = exchange(RESTORE + " 33411801ef03e0e001ff 33412201031101ff00ff 33411801e223e0e001ff")
 
 
+# Synthetic right Y change to RD function. The rider holds X through the echo.
+RIGHT_SET = exchange("0013412000011130ff1000 3341180005e4e0e001ff 33412200031130ff10ff 3341180025e9e0e001ff")
+RIGHT_UNDO = exchange("0013412000011132ff0000 3341180005e9e0e001ff 33412200031132ff00ff 3341180025e4e0e001ff")
+RIGHT_RD = [RIGHT[0], RIGHT_UNDO[1], RIGHT[2], RIGHT_SET[3]]
+
+
 class NativeTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.provider = SimpleNamespace(
@@ -37,10 +44,11 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(LeverCheck, "make_link", return_value=self.link))
         self.enterContext(patch("tools.switches.SLOT_WAIT", 0))
         folder = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch("tools.native_left_x.Path", return_value=Path(folder)))
+        self.recording = Path(folder) / "switches.json"
+        self.enterContext(patch("tools.native_buttons.Path", return_value=Path(folder)))
         self.client = SimpleNamespace(is_connected=True, start_notify=AsyncMock(side_effect=self.battery),
                                       stop_notify=AsyncMock(), write_gatt_char=AsyncMock(side_effect=self.send))
-        self.reader = NativeLeftX(self.provider, "change")
+        self.reader = NativeButtons(self.provider, "change")
         self.records = [UP, RIGHT, SET, NEXT]
         self.layout = bytes.fromhex("06121100000f")
         self.version = bytes.fromhex("33012e44000000000000")
@@ -66,6 +74,50 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
                 return
             self.reader.receive(None, bytearray(frame))
 
+    def record(self, events):
+        kinds = ["request", "paddles", "version", "paddles"]
+        rows = [{"us": i, "kind": kinds[i % 4], "value": frame.hex()} for i, frame in enumerate(events)]
+        self.recording.write_text(json.dumps(rows))
+
+    async def test_right_y_change_and_restore_use_right_slot_and_readback(self):
+        self.record(UP + RIGHT + RIGHT_SET + RIGHT_UNDO)
+        for action, old, write, new, result in (
+            ("change", RIGHT, RIGHT_SET, RIGHT_RD, (5, 9)),
+            ("restore", RIGHT_RD, RIGHT_UNDO, RIGHT, (5, 4)),
+        ):
+            self.reader = NativeButtons(self.provider, action, "Right Y", "RD function", self.recording)
+            self.records = [UP, old, write, new]
+            self.sent.clear()
+            self.assertEqual(await self.reader.read(self.client), result)
+            self.assertEqual(self.sent, [UP[0], RIGHT[0], write[0], RIGHT[0]])
+            self.assertIn("Right Y", self.reader.description)
+            self.assertFalse(self.records)
+
+    async def test_offline_verification_never_loads_provider(self):
+        self.record(UP + RIGHT + RIGHT + SET + UNDO)
+        with patch("tools.native_buttons.check_backup"), patch.object(login, "load_provider") as load:
+            await main("verify", None, recording=self.recording)
+            load.assert_not_called()
+
+    def test_new_assignment_requires_both_reads_and_both_directions(self):
+        with self.assertRaises(CheckError):
+            NativeButtons(self.provider, "change", "Right Y", "RD function")
+        for events in [UP + RIGHT + SET + UNDO, UP + UP + RIGHT_SET + RIGHT_UNDO,
+                       UP + RIGHT + RIGHT_SET, UP + RIGHT + RIGHT_UNDO + RIGHT_SET,
+                       UP + RIGHT + RIGHT_SET + RIGHT_SET, UP + RIGHT + RIGHT_SET + RIGHT_UNDO[:-1]]:
+            self.record(events)
+            with self.assertRaises(CheckError):
+                NativeButtons(self.provider, "change", "Right Y", "RD function", self.recording)
+        self.assertFalse(self.sent)
+
+    def test_each_recorded_frame_is_checked(self):
+        frames = UP + RIGHT + RIGHT_SET + RIGHT_UNDO
+        for i, frame in enumerate(frames):
+            self.record(frames[:i] + [frame[:-1]] + frames[i+1:])
+            with self.assertRaises(CheckError):
+                NativeButtons(self.provider, "restore", "Right Y", "RD function", self.recording)
+        self.assertFalse(self.sent)
+
     async def test_apply_once_and_read_back(self):
         self.assertEqual(await self.reader.read(self.client), (15, 3))
         self.assertEqual(self.sent, [UP[0], RIGHT[0], SET[0], NEXT[0]])
@@ -73,7 +125,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.records)
 
     async def test_explicit_restore_and_y_read(self):
-        self.reader = NativeLeftX(self.provider, "restore")
+        self.reader = NativeButtons(self.provider, "restore")
         self.records = [NEXT, RIGHT, UNDO, [UP[0], SET[1], UP[2], UNDO[3]]]
         self.assertEqual(await self.reader.read(self.client), (2, 3))
         self.assertEqual(self.sent, [NEXT[0], RIGHT[0], UNDO[0], UP[0]])
@@ -132,7 +184,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             return await switches.read(self.client)
 
         with (
-            patch("tools.native_left_x.check_backup"),
+            patch("tools.native_buttons.check_backup"),
             patch.object(login, "load_provider", return_value=self.provider),
             patch.object(login, "select_bike", return_value=SimpleNamespace(name="test")),
             patch.object(login, "ask_owner", return_value=object()),
@@ -153,7 +205,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.sent)
         self.layout = bytes.fromhex("06111200000f")
         self.version = bytes.fromhex("33012e44000000000000")
-        self.reader = NativeLeftX(self.provider, "change")
+        self.reader = NativeButtons(self.provider, "change")
         with self.assertRaises(CheckError):
             await self.reader.read(self.client)
         self.assertFalse(self.sent)
@@ -181,7 +233,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         for loss in range(3):
             self.loss = loss
             self.client.is_connected = True
-            self.reader = NativeLeftX(self.provider, "change")
+            self.reader = NativeButtons(self.provider, "change")
             self.records = [UP, RIGHT, SET, NEXT]
             self.sent.clear()
             with self.assertRaises(CheckError):

@@ -26,8 +26,36 @@ second afterwards. It omits unrecognized or conflicting fields and starts fresh 
 
 **Measured offline.** The pinned provider with simulated Bluetooth delivered a sample cassette value
 using the existing setup and exit sequence. Chromium and WebKit compared synthetic settings with the
-[real Cyclist backup](backup.md). Only chainrings and cassette overlap. A settings file cannot
+[real Cyclist backup](backup.md). At the time only gearing overlapped. A settings file cannot
 create a backup, verify a button change or authorize a write.
+
+## Cyclist command model
+
+**Source.** Local inspection of Cyclist 5.4.8 on Android identified the following unit command
+pairs. These are internal tags. Transport, destination, model support and reply framing must
+be checked separately. No new request is sent by the settings reader.
+
+| Field | Read | Write | Evidence in Cyclist |
+|---|---|---|---|
+| Front and rear adjustment | `0A 14`, `0B 14` | Unverified | `MUUnitDataLink.getAdjustLevel` returns current and maximum as signed bytes. Both derailleur readers use the first byte |
+| Multi-shift speed | `0B 54` | `0B 50` | `getLumpShiftPattern` supplies the first byte to `SynchroShiftIntervalType` |
+| Multi-shift limits | `0B 64` | `0B 60` | `LumpShiftLimit` takes up then down. Its writer sends both together |
+| Multi-shift switches | `0B 6C` | `0B 68` | `getLumpShiftSwOnOff` supplies a bit mask. Interpretation depends on the connected switches |
+| Wireless mode | `40 54` | `40 50` | `EtubeDataLinksDccCommand.getWirelessMode` supplies one byte for `WirelessMode` |
+| Synchro and secondary map | `32 AC`, `32 EC` | `32 A8`, `32 E8` | `MUUnitDataLink` has separate Synchro and SubSynchroMap operations. Their relationship to S1 and S2 is unverified |
+
+**Guess.** A setup notification with the same tag may carry the same parameters as a command
+reply. The decoder accepts the following provisional readings for comparison only.
+
+- Adjustment requires maximum 18 and an offset within ±18. A leading `FF` could mean −1 or a missing value, so omit it.
+- Speeds 1–5 run from Very slow to Very fast. Omit Off, Super fast and unknown codes.
+- Keep switch masks 0–15 as numbers. Do not equate them with the visible on/off switch.
+- Show a limit pair only when both values are 2 or 3. Cyclist uses `FF` for no limit, also a possible missing value.
+- Wireless values 0–3 correspond to Off, ANT, Bluetooth LE and both.
+
+**Unknown.** Verify these interpretations against fresh Cyclist readings. A single visible limit
+cannot back up two directions. See [multi-shift](backup.md#multi-shift). The web app cannot use
+these provisional readings to authorize changes.
 
 ## Bike check
 

@@ -46,6 +46,13 @@ export async function createDi2(options = {}) {
       if (!Number.isInteger(slot) || slot < 0 || slot > 3) throw new RangeError("Invalid pairing position");
       return validEvents(events) ? wasm.readLever(slot, events) : null;
     },
+    checkSwitch({ slot, liveX, liveY }, { liveX: x, liveY: y, slot: nextSlot }, events) {
+      if (![slot, nextSlot, liveX, liveY, x, y].every(v => Number.isInteger(v) && v >= 0 && v <= 255)) {
+        throw new RangeError("Invalid switch trial");
+      }
+      if (slot !== nextSlot || !validEvents(events)) return "conflict";
+      return wasm.checkSwitch(slot, liveX, liveY, x, y, events);
+    },
     checkLeftX({ slot, liveX, liveY, target }, events) {
       if (![slot, liveX, liveY].every(v => Number.isInteger(v) && v >= 0 && v <= 255) ||
           !["Front next", "Front up"].includes(target)) throw new RangeError("Invalid left X trial");

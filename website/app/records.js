@@ -48,14 +48,12 @@ function openBackup(output, backup, after) {
   const trial = output.querySelector("[data-trial]");
   const undo = output.querySelector("[data-restore]");
   const result = output.querySelector("[data-result]");
-  const recovery = output.querySelector("[data-recovery]");
   function report(reading) {
     const check = checkChange(before, selected(), reading);
     result.textContent = `${check.result}. Original · ${check.original}. ${after ? "Reading" : "Copy"} · ${check.observed}.`;
   }
   function preview() {
     const { field, value } = selected();
-    if (recovery) recovery.hidden = field !== "Left X";
     result.textContent = `${field} · ${before.readings[field]} → ${value}`;
   }
   select.onchange = preview;

@@ -14,8 +14,8 @@ Ritzel checks that each S2 transition changes the gear ratio in the indicated di
 The reader rejects notes and duplicate timestamps for backups. Older files may have only a date. Different timestamps
 alone cannot prove independence or bike identity. Device identifiers and passkeys are excluded.
 
-**Source.** The [direct settings file](settings.md) carries a separate set of up to ten readings.
-Only the chainring and cassette labels can be compared with the Cyclist backup.
+**Source.** The [direct settings file](settings.md) carries a separate set of up to 16 readings.
+Gearing, multi-shift interval, adjustments and wireless mode can be compared with the Cyclist backup.
 
 **Measured.** Chromium and WebKit exported and reopened the same two records. Changing left X
 or the hold limit on an in-memory copy and undoing it left the file unchanged. Tests checked
@@ -78,6 +78,31 @@ directions, D-FLY Ch. 1–4, RD function and FRONT SHIFT NEXT. “Assign opposit
 was disabled for Front Shift Next and available for Front shift up. It stayed unchecked.
 Only the picker labels were checked for D-FLY and RD function.
 
+**Measured on 2027-01-01.** With both levers loaded on a new Pixel connection, each picker
+offered the same ten functions. We cancelled each picker. Apply stayed disabled, all four
+functions matched their starting values and Cyclist disconnected. This check made no writes.
+
+### Button codes
+
+**Source.** Cyclist 5.4.8 uses separate stored and wireless values in `SwitchCondition`.
+Values below are decimal. The last column indicates live event codes seen on this bike.
+
+| Tool name | Setting | Live | Measured live |
+|---|---|---|---|
+| Front up | 0 | 2 | Yes |
+| Front down | 1 | 3 | Yes |
+| Rear up | 2 | 4 | Yes |
+| Rear down | 3 | 5 | Yes |
+| RD function | 16 | 9 | No |
+| Front next | 18 | 15 | Yes |
+| D-FLY 1–4 | 10–13 | 20–23 | No |
+
+**Source.** Both ST-R7170 models inherit from `DcasWSwitchUnit`. We found calls to
+`isDuplicatedInvalidType` on other switch families. **Unknown.** Which duplicate assignments
+Cyclist will accept on the ST-R7170. An available picker entry alone cannot establish that.
+
+### Cyclist trials
+
 **Measured in Cyclist 5.4.8.** Both levers initially matched the backup. Changing left X from
 Front shift up to Front Shift Next prompted a hold on the left lever. After disconnecting and
 reconnecting, Cyclist requested both levers and showed Front Shift Next on left X with Apply
@@ -93,9 +118,9 @@ Cyclist reading while left X was remapped. All four functions matched. Only left
 the backup. After restoration in Cyclist, a new connection confirmed all 23 original fields.
 Ritzel saved and reopened the two matching Cyclist readings from before and after the trial.
 
-**Source.** The [left X check](../website/app/backup.js) compares a timestamped backup with a
-later Cyclist reading. It shows the original picker choice only for the tested firmware and
-button layout when left X alone changed between Front shift up and Front Shift Next.
+**Source.** The [button check](../website/app/backup.js) compares a timestamped backup with a
+later Cyclist reading. It shows the original picker choice when the firmware matches the tested versions
+and exactly one assignment changed.
 All 23 fields must be present. If supplied, the intervening live reading must agree with all
 four assignments on recheck. The files cannot confirm bike identity, setup exit or normal shifting.
 
@@ -179,10 +204,11 @@ and tapped Apply once per operation. Cyclist handled the wireless destination an
 **Measured.** The final reading matched all 23 visible fields. Cyclist returned to the bike list.
 The screen showed the side and model of each lever. It did not expose a numeric wireless destination.
 
-**Source.** The [reusable command](../tools/left_x.py) checks the selected phone, original backup,
+**Source.** The [reusable command](../tools/buttons.py) checks the selected phone, original backup,
 current assignments, firmware and staged change. The owner selects the bike and confirms the tap.
 The tool asks for a fresh connection for readback. It cannot verify bike identity or a reconnect
-from the screen alone. The packaged command was tested with simulated screens.
+from the screen alone. It rechecks all four pending assignments and the Apply position after confirmation.
+Simulations cover the 36 single changes from the original layout and their 36 restores.
 
 ## Native left X trial
 
@@ -212,3 +238,16 @@ The setup reply cannot establish model identity. The owner confirms the bike and
 
 **Source.** The [partial backup](../website/app/backup.js) lacks the active mode, position control,
 directional limits and pairing data. Evaluate those gaps separately for each later operation.
+
+**Source.** The optional [offline filter](../tools/switch_log.py) reads Android btsnoop UART
+records and selects complete ATT requests and notifications with the switch prefixes. It checks
+link and characteristic handles for consistency. The verifier checks the entire exchange before
+saving the filtered file. The importer was tested with synthetic log records.
+
+**Source.** The [general checker](../di2/src/switch_trial.cpp) takes two live X/Y pairs at
+the same position. It rejects unknown functions and zero or two edits. It preserves the other
+paddle and packs C and S as NONE. The [Mac tool](../tools/native_buttons.py) requires a matching
+[round trip](../tools/README.md#verify-a-recording) for any new transition, regenerates the request
+from the verified live values and compares it byte for byte before sending. Only the original
+pairing and four starting assignments are supported. A simulated right Y change and restore
+exercise the second high-bit field. No additional write has been measured on the bike.

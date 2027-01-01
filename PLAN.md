@@ -48,12 +48,18 @@ with a matching release and echo. It has passed replay and simulation.
 - Verify the revised checker and separate readback on the bike. Confirm normal shifting after exit.
 - Before expanding support, verify wireless destinations, model identification and recovery after
   link loss. Review short writes and Shimano’s terms and warranty.
-- Check other pickers, duplicate restrictions, function codes and physical paddle mapping.
+- All four [pickers](spec/backup.md#wireless-buttons) offered the same ten functions. Test duplicate
+  restrictions and button search. Verify the remaining codes and physical mapping on the bike.
+- Check each new change and its undo through Cyclist. Compare the [recorded exchanges](tools/README.md#verify-a-recording)
+  before a direct trial.
 
 Change one setting on a stationary bike. Show the original and the readback. Reconnect in
 Cyclist to verify persistence. Restore and recheck all affected values. Never retry automatically.
 
 ## 4–6. Remaining settings
+
+Compare the [provisional setup fields](spec/settings.md#cyclist-command-model) against Cyclist.
+A missing tag or an ambiguous value stays unknown.
 
 | Area | Verify before a trial |
 |---|---|

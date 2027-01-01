@@ -55,10 +55,13 @@ export interface Session {
   simulate(scenario: Scenario): Snapshot;
   close(): void;
 }
+export type Lever = { slot: number; liveX: number; liveY: number };
 export interface Di2 {
   parseSetting(frame: Uint8Array): { name: string; value: string } | null;
   readLever(slot: number, events: readonly Uint8Array[]):
     { slot: number; liveX: number; liveY: number; version: "4.3.0" } | null;
+  checkSwitch(before: Lever, after: Lever, events: readonly Uint8Array[]):
+    "incomplete" | "conflict" | "responseMatches";
   checkLeftX(
     before: { slot: number; liveX: number; liveY: number; target: "Front next" | "Front up" },
     events: readonly Uint8Array[]

@@ -1,5 +1,5 @@
 // Offline only. A matching pair covers the visible Cyclist fields, never a full bike restore.
-import { compareObservations, cyclist, isLive, paddles, validateObservation } from "./observations.js";
+import { compareObservations, cyclist, cyclistLabels, isLive, paddles, validateObservation } from "./observations.js";
 import { cassettes } from "./demo.js";
 
 const format = "ritzel-backup-v1";
@@ -86,7 +86,7 @@ export function reviewTrial(files) {
   const checks = compareObservations([before, after]);
   const differences = checks.filter(row => row.status === "Different");
   const missing = checks.filter(row => row.status === "Unknown").map(row => row.name);
-  const recovery = recheck ? leftXRecovery(backup, after, live) : null;
+  const recovery = recheck ? buttonRecovery(backup, after, live) : null;
   return { before, live, after, rows, changed, differences, missing, recovery, total: checks.length };
 }
 
@@ -94,34 +94,32 @@ export function reviewTrial(files) {
 const trialProfile = {
   "RD-R7150": "4.4.0", "FD-R7150": "4.2.0", "BT-DN300": "4.2.0",
   "ST-R7170-L": "4.3.0", "ST-R7170-R": "4.3.0",
-  "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up",
 };
 
-export function leftXRecovery(backup, after, live) {
+export function buttonRecovery(backup, after, live) {
   const before = baseline(backup);
-  const original = before.readings["Left X"];
-  const target = proposals(before).find(p => p.field === "Left X")?.value;
-  if (!target || !after || after.source !== cyclist ||
+  if (!after || after.source !== cyclist ||
       Object.entries(trialProfile).some(([field, value]) => before.readings[field] !== value)) return null;
   if (!after.capturedAt || backup.observations.some(r => !r.capturedAt || r.capturedAt >= after.capturedAt)) {
-    return "Use a timestamped backup and a later Cyclist reading to check left X.";
+    return "Use a timestamped backup and a later Cyclist reading to check the buttons.";
   }
   const checks = compareObservations([before, after]);
   const changed = checks.filter(c => c.status === "Different");
   if (checks.every(c => c.status === "Same")) return `All ${checks.length} visible fields match the backup.`;
-  if (changed.some(c => c.name !== "Left X" || c.values[1] !== target)) {
-    return "Changes go beyond the left X trial. Review every difference in Cyclist before changing anything.";
+  if (changed.length > 1 || changed.some(c => !paddles.includes(c.name))) {
+    return "Review every difference in Cyclist before changing anything.";
   }
   if (checks.some(c => c.status === "Unknown")) {
     if (paddles.some(name => !after.readings[name])) return "Read all four buttons again in Cyclist.";
-    const buttons = changed.length ? "Left X differs. The other three buttons match." : "All four buttons match.";
+    const buttons = changed.length ? `${changed[0].name} differs. The other three buttons match.` : "All four buttons match.";
     return buttons + " Read the missing fields in Cyclist before changing anything.";
   }
   if (live && paddles.some(name => live.readings[name] !== after.readings[name])) {
     return "The live buttons and recheck disagree. Reconnect in Cyclist and read both levers again.";
   }
-  const label = original === "Front up" ? "Front shift up" : "Front Shift Next";
-  return `Only left X differs. To restore it on the same stationary bike, select ${label} in Cyclist. Keep left Y on Front shift down. Reconnect and check all fields again.`;
+  const [{ name, values }] = changed;
+  const label = cyclistLabels[values[0]];
+  return `Only ${name} differs. To restore it on the same stationary bike, select ${label} in Cyclist. Leave the other three buttons unchanged. Reconnect and check all fields again.`;
 }
 
 export function proposals(before) {
@@ -132,10 +130,7 @@ export function proposals(before) {
       if (value !== values[field]) changes.push({ field, value });
     }
   }
-  const front = ["Front up", "Front next"];
-  if (front.includes(values["Left X"]) && values["Left Y"] === "Front down") {
-    offer("Left X", front);
-  }
+  for (const field of paddles) offer(field, Object.keys(cyclistLabels));
   if (values["Multi-shift"] === "On") {
     offer("Limit", ["No limit", "2 gears", "3 gears"]);
     offer("Interval", [...intervals, "Fast", "Very fast"]);

@@ -55,10 +55,11 @@ Unknowns are `null`. For a separate 2AFD setup notification, `api.parseSetting(f
 matching release must refer to the same pairing position. The result is `{ slot, liveX, liveY, version }`
 or `null` for a missing or conflicting frame. The position alone cannot identify left or right.
 
-`api.checkLeftX({ slot, liveX, liveY, target }, events)` compares one isolated Cyclist exchange
-with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check).
-Use the left lever's current pairing position for `slot`. The wireless unit's destination is separate.
-Provide the live codes and the intended `"Front next"` or `"Front up"`.
+`api.checkSwitch(before, after, events)` checks one isolated X or Y change on either lever.
+Pass two objects with `slot`, `liveX` and `liveY`. Use the same pairing position and change exactly
+one [live code](../../spec/backup.md#button-codes). The destination is separate.
+`api.checkLeftX({ slot, liveX, liveY, target }, events)` still checks the original
+`"Front next"` or `"Front up"` trial with left Y on Front down.
 Supply four characteristic values as `Uint8Array` objects, including their prefixes.
 The 11-byte request precedes three 10-byte replies. An X or Y press shows the old assignment.
 The echo repeats the settings and release of the same paddle shows the new assignment.

@@ -13,12 +13,12 @@ PYBIND11_MODULE(_native, module) {
     module.def("service", &di2_service);
     module.def("characteristic", &di2_characteristic);
     module.def("advertisement", &di2_advertisement_service);
-    py::class_<di2::SwitchTrial>(module, "LeftXTrial")
-        .def(py::init([](std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool restore) {
-            const auto target = restore ? di2::FrontAction::up : di2::FrontAction::next;
-            auto trial = di2::SwitchTrial::start(slot, x, y, target);
-            if (!trial || slot != 1) {
-                throw py::value_error("Unsupported left lever configuration");
+    py::class_<di2::SwitchTrial>(module, "SwitchTrial")
+        .def(py::init([](std::uint8_t slot, std::uint8_t x, std::uint8_t y, std::uint8_t new_x,
+                         std::uint8_t new_y) {
+            auto trial = di2::SwitchTrial::plan({slot, x, y}, {slot, new_x, new_y});
+            if (!trial) {
+                throw py::value_error("Expected one supported paddle change");
             }
             return *trial;
         }))

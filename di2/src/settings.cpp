@@ -1,5 +1,7 @@
 #include <di2/settings.hpp>
 
+#include <array>
+
 namespace di2 {
 
 std::string_view shift_mode(std::uint8_t code) {
@@ -76,6 +78,34 @@ std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame) {
         }
         break;
     }
+    case 0x0a14:
+    case 0x0b14: {
+        // FF also means missing in setup. Do not infer an offset of -1.
+        const int offset = static_cast<std::int8_t>(a);
+        if (b == 18 && offset >= -18 && offset <= 18) {
+            return Setting{tag == 0x0a14 ? "Front adjustment" : "Rear adjustment",
+                           std::to_string(offset)};
+        }
+        break;
+    }
+    case 0x0b54: {
+        constexpr std::array speeds{"Very slow", "Slow", "Normal", "Fast", "Very fast"};
+        if (a >= 1 && a <= speeds.size()) {
+            return Setting{"Interval", speeds[a - 1]};
+        }
+        break;
+    }
+    case 0x0b64:
+        // Never collapse two limits into Cyclist's single visible value.
+        if ((a == 2 || a == 3) && (b == 2 || b == 3)) {
+            return Setting{"Multi-shift limits", std::to_string(a) + " / " + std::to_string(b)};
+        }
+        break;
+    case 0x0b6c:
+        if (a <= 15) {
+            return Setting{"Multi-shift mask", std::to_string(a)};
+        }
+        break;
     case 0x0b20: {
         const int low = static_cast<std::int8_t>(a);
         if (low >= -18 && low < 0 && b > 0 && b <= 18) {
@@ -94,6 +124,13 @@ std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame) {
             return Setting{"Cassette", std::string(label)};
         }
         break;
+    case 0x4054: {
+        constexpr std::array modes{"Off", "ANT", "Bluetooth LE", "ANT/Bluetooth LE"};
+        if (a < modes.size()) {
+            return Setting{"Wireless", modes[a]};
+        }
+        break;
+    }
     case 0x2610:
     case 0x2640:
         if (a <= 100) {

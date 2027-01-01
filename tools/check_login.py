@@ -14,20 +14,20 @@ from bleak.exc import BleakError
 from ritzel_di2 import uuid
 from ritzel_di2.ble import LinkError, scan
 
-from tools.cyclist import SWITCH_FUNCTIONS, save
+from tools.cyclist import SWITCH_LABELS, save
 from tools.switches import ButtonCheck, CheckError, LeverCheck, SettingsCheck
 
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
 CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
 
 # Wireless values from Cyclist's SwitchCondition model. See spec/telemetry.md for measurements.
-LABELS = {
-    2: "Front shift up", 3: "Front shift down", 4: "Rear shift up", 5: "Rear shift down",
-    9: "RD function", 15: "Front shift next",
-    **{19 + channel: f"D-FLY Ch. {channel}" for channel in range(1, 5)},
+FUNCTIONS = {
+    2: "Front up", 3: "Front down", 4: "Rear up", 5: "Rear down",
+    9: "RD function", 15: "Front next",
+    **{19 + channel: f"D-FLY {channel}" for channel in range(1, 5)},
 }
+LABELS = {code: SWITCH_LABELS[name] for code, name in FUNCTIONS.items()}
 PADDLES = ("Left X", "Left Y", "Right X", "Right Y")
-FUNCTIONS = {code: SWITCH_FUNCTIONS[label.casefold()] for code, label in LABELS.items()}
 
 
 def save_paddles(directory, result):
@@ -83,7 +83,7 @@ def load_provider():
     return etube
 
 
-def ask_owner(name, *, switches=False, save_switches=False, settings=False, left_x=None):
+def ask_owner(name, *, switches=False, save_switches=False, settings=False, assignment=None):
     from AppKit import (
         NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
         NSSecureTextField,
@@ -103,10 +103,11 @@ def ask_owner(name, *, switches=False, save_switches=False, settings=False, left
         action = "Read Di2 settings"
         notice = "Secure the RD-R7150 bike on a stand. Shifting pauses briefly. Leave the paddles alone."
         storage = "Only the time and recognized settings will be saved locally."
-    if left_x:
-        action = f"Set left X to {left_x}"
+    if assignment:
+        action = assignment
         notice = (
-            "Experimental direct write. Confirm this is the backed-up RD-R7150 with ST-R7170 levers. "
+            "Experimental write. Confirm you verified the change and undo in Cyclist on this "
+            "backed-up RD-R7150 with ST-R7170 levers. This replaces the previous paddle function. "
             "Proceed only if shifting is normal and the bike is on a stand. Shifting pauses. Follow the paddle prompts. "
             "An interruption may require recovery in Cyclist."
         )

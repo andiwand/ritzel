@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Paddle assignments
+
+- Rehearse all ten functions on any paddle and compare a single change with a backup.
+- Check one edit or restore in Cyclist on a Pixel. Direct Mac writes require matching change and
+  undo recordings. Only left X to Front Shift Next and back has been tested on the bike.
+- Filter a private Android log offline and save only verified paddle exchanges.
+- Decode provisional adjustment, multi-shift and wireless readings. Keep both shift limits separate.
+
 ### Native left X trial
 
 - Verify both ST-R7170 lever versions and paddle functions on macOS.

@@ -12,12 +12,12 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = "com.shimano.etubeprojectmobile.droid.phone"
 MODELS = {"RD-R7150", "FD-R7150", "ST-R7170-L", "ST-R7170-R", "BT-DN300"}
-SWITCH_FUNCTIONS = {
-    "front shift up": "Front up", "front shift down": "Front down",
-    "rear shift up": "Rear up", "rear shift down": "Rear down",
-    "front shift next": "Front next", "rd function": "RD function",
-    **{f"d-fly ch. {i}": f"D-FLY {i}" for i in range(1, 5)},
+SWITCH_LABELS = {
+    "Front up": "Front shift up", "Front down": "Front shift down", "Front next": "Front Shift Next",
+    "Rear up": "Rear shift up", "Rear down": "Rear shift down", "RD function": "RD function",
+    **{f"D-FLY {i}": f"D-FLY Ch. {i}" for i in range(1, 5)},
 }
+SWITCH_FUNCTIONS = {label.casefold(): name for name, label in SWITCH_LABELS.items()}
 
 
 def require(condition):

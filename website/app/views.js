@@ -1,7 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
-import { backupIssue, leftXRecovery } from "./backup.js";
+import { backupIssue, buttonRecovery } from "./backup.js";
 import { compareObservations, isLive, isSettings, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
@@ -61,7 +61,7 @@ ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 }
 
 export function backupPanel(backup, readback, choices) {
-  const recovery = leftXRecovery(backup, readback);
+  const recovery = buttonRecovery(backup, readback);
   const options = choices.map(({ field, value }, i) =>
     `<option value="${i}">${field === "Interval" ? "Multi-shift interval" : field} · ${value}</option>`).join("");
   const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
@@ -124,7 +124,7 @@ export function observationTable(records, labels = []) {
 <tbody>${rows.join("")}</tbody></table>`;
   if (direct) {
     const battery = checks.some(row => row.name.startsWith("Battery ") && row.values.some(v => v !== null));
-    return table + "<p>Provisional Di2 readings. Only chainrings and cassette overlap with Cyclist. Missing or conflicting values stay unknown.</p>" +
+    return table + "<p>Provisional Di2 readings. Compare gearing, interval, adjustments and wireless mode with Cyclist. The mask shows raw switch bits. Paired limits are up / down.</p>" +
       (battery ? "<p>Battery tags show raw values. Use the bike’s standard Bluetooth reading for charge.</p>" : "");
   }
   if (live) return table + "<p>Live functions only. Compare readings from the same bike. This cannot verify saved settings.</p>";

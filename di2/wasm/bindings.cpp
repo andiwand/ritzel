@@ -4,6 +4,7 @@
 #include <di2/settings.hpp>
 #include <di2/switch_trial.hpp>
 #include <emscripten/bind.h>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -56,10 +57,7 @@ emscripten::val read_lever(std::uint8_t slot, const emscripten::val& events) {
     return result;
 }
 
-std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool next,
-                         const emscripten::val& events) {
-    const auto target = next ? di2::FrontAction::next : di2::FrontAction::up;
-    auto trial = di2::SwitchTrial::start(slot, x, y, target);
+std::string check_events(std::optional<di2::SwitchTrial> trial, const emscripten::val& events) {
     const auto count = events["length"].as<unsigned int>();
     if (!trial || count > 4) {
         return "conflict";
@@ -80,6 +78,17 @@ std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool
     default:
         return "conflict";
     }
+}
+
+std::string check_left_x(std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool next,
+                         const emscripten::val& events) {
+    const auto target = next ? di2::FrontAction::next : di2::FrontAction::up;
+    return check_events(di2::SwitchTrial::start(slot, x, y, target), events);
+}
+
+std::string check_switch(std::uint8_t slot, std::uint8_t x, std::uint8_t y, std::uint8_t new_x,
+                         std::uint8_t new_y, const emscripten::val& events) {
+    return check_events(di2::SwitchTrial::plan({slot, x, y}, {slot, new_x, new_y}), events);
 }
 
 emscripten::val position(int number, int count) {
@@ -141,6 +150,7 @@ class Session {
 EMSCRIPTEN_BINDINGS(ritzel) {
     emscripten::function("parseSetting", &parse_setting);
     emscripten::function("readLever", &read_lever);
+    emscripten::function("checkSwitch", &check_switch);
     emscripten::function("checkLeftX", &check_left_x);
     emscripten::class_<Session>("Session")
         .constructor<>()

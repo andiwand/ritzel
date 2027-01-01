@@ -10,7 +10,9 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from tools import cyclist as c
-from tools import left_x as trial
+from tools import buttons as trial
+
+CHANGED = trial.ORIGINAL | {"Left X": "Front next"}
 
 
 def form(values):
@@ -40,10 +42,10 @@ class TrialTest(unittest.TestCase):
         self.enterContext(patch.dict(os.environ))
         self.output = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
         self.adb = self.enterContext(patch.object(c, "adb", side_effect=self.phone))
-        self.enterContext(patch.object(trial, "check_backup"))
+        self.backup = self.enterContext(patch.object(trial, "button_backup", return_value=trial.ORIGINAL))
         self.answers = self.enterContext(patch("builtins.input", side_effect=["", "APPLY"]))
-        self.read = self.enterContext(patch.object(trial, "read_current", side_effect=[trial.ORIGINAL, trial.CHANGED]))
-        self.screen = self.enterContext(patch.object(c, "screen", return_value=form(trial.CHANGED)))
+        self.read = self.enterContext(patch.object(trial, "read_current", side_effect=[trial.ORIGINAL, CHANGED]))
+        self.screen = self.enterContext(patch.object(c, "screen", return_value=form(CHANGED)))
         self.focus = f"mCurrentFocus= Window {c.PACKAGE}/activity".encode()
 
     def phone(self, *args):
@@ -59,48 +61,87 @@ class TrialTest(unittest.TestCase):
         return sum(call.args[:3] == ("shell", "input", "tap") for call in self.adb.call_args_list)
 
     def test_change_and_explicit_restore(self):
-        trial.run(None, "change")
+        trial.run(None, "change", "Left X", "Front next")
         self.assertIn("Left X · Front up → Front next", self.output.getvalue())
         self.assertEqual(self.taps(), 1)
         self.screen.return_value = form(trial.ORIGINAL)
-        self.read.side_effect = [trial.CHANGED, trial.ORIGINAL]
+        self.read.side_effect = [CHANGED, trial.ORIGINAL]
         self.answers.side_effect = ["", "APPLY"]
-        trial.run(None, "restore")
+        trial.run(None, "restore", "Left X", "Front next")
         self.assertEqual(self.taps(), 2)
         self.assertIn("Left X · Front next → Front up", self.output.getvalue())
         self.assertNotIn("private", self.output.getvalue())
 
-    def test_confirmation_does_not_cover_a_later_edit(self):
-        self.screen.side_effect = [form(trial.CHANGED), form(trial.CHANGED | {"Left Y": "Front up"})]
+    def test_all_paddles_and_labels_round_trip_through_cyclist(self):
+        self.assertEqual(set(trial.LABELS), set(c.SWITCH_FUNCTIONS.values()))
+        count = 0
+        for button, original in trial.ORIGINAL.items():
+            for function, label in trial.LABELS.items():
+                self.assertEqual(c.SWITCH_FUNCTIONS[label.casefold()], function)
+                if original == function:
+                    continue
+                changed = trial.ORIGINAL | {button: function}
+                for action, start, end in (("change", trial.ORIGINAL, changed), ("restore", changed, trial.ORIGINAL)):
+                    self.screen.return_value = form(end)
+                    self.read.side_effect = [start, end]
+                    self.answers.side_effect = ["", "APPLY"]
+                    trial.run(None, action, button, function)
+                    count += 1
+                    self.assertEqual(self.taps(), count)
+        self.assertEqual(count, 72)
+
+    def test_undo_uses_backed_up_assignment_and_checks_other_buttons(self):
+        start = trial.ORIGINAL | {"Left Y": "D-FLY 1"}
+        self.backup.return_value = start
+        self.screen.return_value = form(start)
+        self.read.side_effect = [start | {"Left Y": "RD function"}, start]
+        trial.run(None, "restore", "Left Y", "RD function")
+        self.assertEqual(self.taps(), 1)
+        self.read.side_effect = [trial.ORIGINAL]
+        with self.assertRaises(SystemExit):
+            trial.run(None, "restore", "Left Y", "RD function")
+        self.assertEqual(self.taps(), 1)
+
+    def test_no_op_unknown_button_and_unsupported_function_stop_before_adb(self):
+        for args in [("Right X", "Rear down"), ("Other", "Rear down"), ("Right Y", "Nothing")]:
+            with self.assertRaises(ValueError):
+                trial.run(None, "change", *args)
+        self.backup.return_value = trial.ORIGINAL | {"Right X": "D-FLY 4"}
         with self.assertRaises(ValueError):
-            trial.run(None, "change")
+            trial.run(None, "change", "Left X", "Front next", original_only=True)
+        self.adb.assert_not_called()
+
+    def test_confirmation_does_not_cover_a_later_edit(self):
+        self.screen.side_effect = [form(CHANGED), form(CHANGED | {"Left Y": "Front up"})]
+        with self.assertRaises(ValueError):
+            trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 0)
 
     def test_different_foreground_app(self):
         self.focus = b"mCurrentFocus= other"
         with self.assertRaises(ValueError):
-            trial.run(None, "change")
+            trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 0)
 
     def test_cancel_or_unexpected_start_never_taps(self):
         self.answers.side_effect = ["", ""]
         with self.assertRaises(SystemExit):
-            trial.run(None, "change")
-        self.read.side_effect = [trial.CHANGED]
+            trial.run(None, "change", "Left X", "Front next")
+        self.read.side_effect = [CHANGED]
         with self.assertRaises(SystemExit):
-            trial.run(None, "change")
+            trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 0)
 
     def test_interrupted_readback_never_retries(self):
         self.read.side_effect = [trial.ORIGINAL, KeyboardInterrupt()]
         with self.assertRaises(KeyboardInterrupt):
-            trial.run(None, "change")
+            trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 1)
 
     def test_mismatch_never_retries(self):
         self.read.side_effect = [trial.ORIGINAL, trial.ORIGINAL]
         with self.assertRaisesRegex(SystemExit, "Readback differs"):
-            trial.run(None, "change")
+            trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 1)
         self.assertIn("Front up → Front up", self.output.getvalue())
 
@@ -109,7 +150,7 @@ class BackupTest(unittest.TestCase):
     def test_incomplete_firmware_stops_before_an_edit(self):
         with (
             patch("builtins.input", return_value=""),
-            patch.object(c, "screen"),
+            patch.object(c, "screen", return_value=form(trial.ORIGINAL)),
             patch.object(c, "switches", return_value=trial.ORIGINAL),
             patch.object(c, "firmware", return_value=trial.VERSIONS | {"ST-R7170-L": None}),
             patch.object(c, "save") as save,
@@ -122,7 +163,7 @@ class BackupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "backup.json"
             path.write_text("{}")
-            for fields in (trial.ORIGINAL, trial.VERSIONS | trial.CHANGED,
+            for fields in (trial.ORIGINAL, trial.VERSIONS | CHANGED,
                            trial.ORIGINAL | trial.VERSIONS | {"ST-R7170-L": "4.4.0"}):
                 with patch("subprocess.run") as validator, self.assertRaises(ValueError):
                     validator.return_value.stdout = json.dumps(fields)

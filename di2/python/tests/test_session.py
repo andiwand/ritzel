@@ -27,6 +27,18 @@ class SessionTest(unittest.TestCase):
         self.assertIsNone(parse_setting(frame[:-1]))
         self.assertIsNone(parse_setting(bytes(10)))
 
+    def test_provisional_multi_shift_and_adjustments(self):
+        def read(params):
+            return parse_setting(bytes.fromhex(params).ljust(10, b"\xff"))
+
+        self.assertEqual(read("000b5403"), ("Interval", "Normal"))
+        self.assertEqual(read("000b6c09"), ("Multi-shift mask", "9"))
+        self.assertEqual(read("000b640302"), ("Multi-shift limits", "3 / 2"))
+        self.assertEqual(read("000b14fe12"), ("Rear adjustment", "-2"))
+        self.assertEqual(read("00405403"), ("Wireless", "ANT/Bluetooth LE"))
+        self.assertIsNone(read("000b14ff12"))
+        self.assertIsNone(read("000b6402ff"))
+
     def test_battery_slots_require_two_unique_sides(self):
         self.assertEqual(shifter_slots(bytes.fromhex("06121100000f")), (1, 0))
         self.assertEqual(shifter_slots(bytes.fromhex("060011001200")), (1, 3))

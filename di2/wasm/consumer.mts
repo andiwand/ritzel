@@ -1,6 +1,10 @@
 import { createDi2, type BikeLink, type Snapshot } from "@ritzel/di2";
 
 const api = await createDi2();
+const lever = { slot: 0, liveX: 5, liveY: 4 };
+if (api.checkSwitch(lever, { ...lever, liveY: 9 }, []) !== "incomplete") {
+  throw new Error("Missing switch trial support");
+}
 const link: BikeLink = api.simulator();
 const unsubscribe = link.observe(() => {});
 if ((await link.connect()).snapshot.demoProfile?.components.length !== 5) {

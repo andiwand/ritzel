@@ -5,7 +5,12 @@ export const cyclist = "Cyclist 5.4.8";
 const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
 const compensation = /^Rear (up|down) [0-4]$/;
 const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
-const assignment = /^((Front|Rear) (up|down)|Front next|RD function|D-FLY [1-4])$/;
+export const cyclistLabels = {
+  "Front next": "Front Shift Next", "Front up": "Front shift up", "Front down": "Front shift down",
+  "Rear up": "Rear shift up", "Rear down": "Rear shift down", "RD function": "RD function",
+  ...Object.fromEntries([1, 2, 3, 4].map(ch => ["D-FLY " + ch, "D-FLY Ch. " + ch])),
+};
+const assignment = { test: value => Object.hasOwn(cyclistLabels, value) };
 export const paddles = ["Left X", "Left Y", "Right X", "Right Y"];
 export const isLive = record => record?.source === "Live paddles";
 export const isSettings = record => record?.source === "Di2 settings";
@@ -26,6 +31,9 @@ const fields = new Map([
 const batteryValue = /^(100|[1-9]?\d)$/;
 const settings = new Map([
   ["Chainrings", fields.get("Chainrings")], ["Cassette", fields.get("Cassette")],
+  ["Interval", fields.get("Interval")], ["Wireless", fields.get("Wireless")],
+  ["Multi-shift mask", /^([0-9]|1[0-5])$/], ["Multi-shift limits", /^[23] \/ [23]$/],
+  ["Front adjustment", offset], ["Rear adjustment", offset],
   ["Active shift mode", /^(Manual|S1|S2)$/],
   ["Front position", /^[12]$/], ["Rear position", /^([1-9]|1[0-2])$/],
   ["Front positions", /^1 to 2$/], ["Rear positions", /^1 to 12$/],

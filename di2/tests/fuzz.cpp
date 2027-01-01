@@ -14,6 +14,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         std::abort();
     }
 
+    if (size >= 5) {
+        const di2::LeverReading before{data[0], data[1], data[2]};
+        const di2::LeverReading after{data[0], data[3], data[4]};
+        if (const auto plan = di2::SwitchTrial::plan(before, after)) {
+            const auto request = plan->expected_request();
+            if ((before.live_x == after.live_x) == (before.live_y == after.live_y) ||
+                request[4] != before.slot || request[8] != 0xff ||
+                !di2::SwitchTrial::plan(after, before)) {
+                std::abort();
+            }
+        }
+    }
+
     if (size >= 30) {
         const std::array<std::span<const std::uint8_t>, 4> frames{
             {{data, 10}, {data + 10, 10}, {data + 20, 10}, {data + 30, size - 30}}};

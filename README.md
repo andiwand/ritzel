@@ -15,10 +15,10 @@
 Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
 The Android app is a preview with no Bluetooth or internet access.
 
-Two experimental tools can change and restore left X on the tested bike. The
-[Mac tool](tools/README.md#change-left-x-directly-on-macos) uses Bluetooth directly.
-The [Pixel tool](tools/README.md#change-left-x-through-cyclist) taps Apply in Cyclist.
-Both require a backup and a stationary bike on a stand.
+[Button tools](tools/README.md#change-a-button-through-cyclist) can check and apply one paddle assignment
+through Cyclist on a Pixel. The [Mac tool](tools/README.md#change-a-button-directly-on-macos) requires
+a verified exchange in each direction. **Only the left X change to Front Shift Next and back has been
+tested on the bike.** Both tools require a backup and a stationary bike on a stand.
 
 ## Connect a bike
 
@@ -47,19 +47,19 @@ Use Shimano’s app for updates and recovery.
    sessions on the same bike. Disconnect between sessions.
 2. Choose **Back up or compare Cyclist readings** on the start screen. Open both JSON files.
    If all 23 fields match, **Save partial backup** downloads both readings in one file.
-3. Reopen the backup to try left X, a shift interval, a multi-shift limit or one adjustment step
+3. Reopen the backup to try any paddle assignment, a shift interval, a multi-shift limit or one adjustment step
    on a copy. Open it with a fresh Cyclist file to check a later reading.
 
-After an interrupted left X change, reconnect in Cyclist and capture all 23 fields before
+After an interrupted paddle change, reconnect in Cyclist and capture all 23 fields before
 making another change. Open that reading with the original backup. On the [tested setup](spec/backup.md#wireless-buttons),
-Ritzel shows the original Cyclist choice when only left X differs. Both files need capture times.
+Ritzel shows the original Cyclist choice when a single paddle differs. Both files need capture times.
 
 To review a paddle change, add a [Mac live reading](tools/README.md#run-one-check) captured
 between the two Cyclist readings. If the backup already contains both, open it with just the live file.
 The review needs UTC capture times.
 
 The optional [Mac settings check](tools/README.md#run-one-check) saves a separate reading.
-Open it alongside a backup to compare chainrings and cassette.
+Open it alongside a backup to compare gearing, multi-shift interval, adjustments and wireless mode when available.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify

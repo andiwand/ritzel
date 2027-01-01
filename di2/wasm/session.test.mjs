@@ -131,3 +131,29 @@ test("demos are isolated from real sessions", () => {
   session.close();
   other.close();
 });
+
+test("one right Y assignment preserves X and requires an exact exchange", () => {
+  const before = { slot: 0, liveX: 5, liveY: 4 };
+  const after = { ...before, liveY: 9 };
+  const frames = [
+    Uint8Array.of(0, 0x13, 0x41, 0x20, 0, 1, 0x11, 0x30, 0xff, 0x10, 0),
+    Uint8Array.of(0x33, 0x41, 0x18, 0, 5, 0xe4, 0xe0, 0xe0, 1, 0xff),
+    Uint8Array.of(0x33, 0x41, 0x22, 0, 3, 0x11, 0x30, 0xff, 0x10, 0xff),
+    Uint8Array.of(0x33, 0x41, 0x18, 0, 0x25, 0xe9, 0xe0, 0xe0, 1, 0xff),
+  ];
+  assert.equal(di2.checkSwitch(before, after, frames), "responseMatches");
+  assert.equal(di2.checkSwitch(before, after, frames.slice(0, 3)), "incomplete");
+  for (const fields of [{ slot: 1 }, { liveY: 4 }, { liveY: 10 }, { liveX: 2 }]) {
+    assert.equal(di2.checkSwitch(before, { ...after, ...fields }, frames), "conflict");
+  }
+  assert.throws(() => di2.checkSwitch(before, { ...after, liveY: 265 }, frames), RangeError);
+});
+
+test("provisional settings keep multi-shift limits separate", () => {
+  const setting = (...bytes) => di2.parseSetting(Uint8Array.from([...bytes, ...Array(10 - bytes.length).fill(0xff)]));
+  assert.deepEqual(setting(0, 11, 0x54, 3), { name: "Interval", value: "Normal" });
+  assert.deepEqual(setting(0, 11, 0x64, 2, 3), { name: "Multi-shift limits", value: "2 / 3" });
+  assert.deepEqual(setting(0, 11, 0x14, 254, 18), { name: "Rear adjustment", value: "-2" });
+  assert.deepEqual(setting(0, 0x40, 0x54, 3), { name: "Wireless", value: "ANT/Bluetooth LE" });
+  assert.equal(setting(0, 11, 0x14, 255, 18), null);
+});
