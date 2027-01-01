@@ -49,6 +49,16 @@ def parse_setting(payload: bytes) -> tuple[str, str] | None:
     return _native.parse_setting(payload)
 
 
+def parse_unit_reply(reply: bytes) -> tuple[str, str] | None:
+    """Decode a Cyclist read tag and its normalized parameters offline."""
+    return _native.parse_unit_reply(reply)
+
+
+def parse_unit_write(command: bytes) -> tuple[str, str] | None:
+    """Decode a recorded Cyclist write tag and parameters offline."""
+    return _native.parse_unit_write(command)
+
+
 def shifter_slots(payload: bytes) -> tuple[int, int] | None:
     """Return left and right battery report indices only when both sides are unique."""
     return _native.shifter_slots(payload)

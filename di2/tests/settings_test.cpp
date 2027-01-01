@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <iostream>
 
 namespace {
@@ -16,10 +17,50 @@ void verify(Frame frame, const std::optional<di2::Setting>& expected) {
         std::exit(EXIT_FAILURE);
     }
 }
+
+void reply(std::initializer_list<std::uint8_t> bytes, const std::optional<di2::Setting>& expected) {
+    if (di2::parse_unit_reply(bytes) != expected) {
+        std::cerr << "Unexpected unit reply\n";
+        std::exit(EXIT_FAILURE);
+    }
+}
 } // namespace
 
 int main() {
     using di2::Setting;
+    const auto write = [](std::initializer_list<std::uint8_t> bytes) {
+        return di2::parse_unit_write(bytes);
+    };
+    if (write({0x40, 0x50, 2}) != Setting{"Wireless", "Bluetooth LE"} ||
+        write({11, 0x50, 4, 0, 0, 0}) != Setting{"Interval", "Fast"} ||
+        write({11, 0x60, 2, 255, 0, 0}) != Setting{"Multi-shift limits", "2 / No limit"} ||
+        write({11, 0x68, 3, 0, 0, 0}) != Setting{"Multi-shift mask", "3"} ||
+        write({11, 0x50, 4, 1, 0, 0}) || write({11, 0x60, 2, 3, 0, 1}) ||
+        write({11, 0x54, 4, 0, 0, 0}) || write({11, 0x68, 16, 0, 0, 0}) || write({0x40, 0x50, 4}) ||
+        write({11, 0x60, 2, 3})) {
+        return EXIT_FAILURE;
+    }
+    reply({0x0a, 0xb4, 6, 0}, Setting{"Chainrings", "50 - 34T"});
+    reply({0x0b, 0xb4, 2, 1}, Setting{"Cassette", "11 - 34T"});
+    reply({0x0b, 0xb4, 4, 1}, Setting{"Cassette", "11 - 36T"});
+    reply({0x0b, 0xb4, 18, 0}, std::nullopt);
+    reply({0x0b, 0xb4, 2, 17}, std::nullopt);
+    reply({0x0b, 0xb0, 2, 1}, std::nullopt);
+    reply({0x0b, 0x54, 3}, Setting{"Interval", "Normal"});
+    reply({0x0b, 0x6c, 7}, Setting{"Multi-shift mask", "7"});
+    reply({0x0b, 0x64, 0xff, 2}, Setting{"Multi-shift limits", "No limit / 2"});
+    reply({0x0b, 0x64, 3, 0xff}, Setting{"Multi-shift limits", "3 / No limit"});
+    reply({0x0a, 0x14, 0xff, 18}, Setting{"Front adjustment", "-1"});
+    reply({0x0b, 0x14, 0xff, 18}, Setting{"Rear adjustment", "-1"});
+    reply({0x40, 0x54, 3}, Setting{"Wireless", "ANT/Bluetooth LE"});
+    reply({0x0b, 0x64, 0xff}, std::nullopt);
+    reply({0x0b, 0x64, 1, 2}, std::nullopt);
+    reply({0x0b, 0x54, 1, 0}, std::nullopt);
+    reply({0x0b, 0x14, 0xff, 0xff}, std::nullopt);
+    reply({0x40, 0x50, 3}, std::nullopt);
+    reply({0x0b, 0x54}, std::nullopt);
+    reply({0, 0x0b, 0x64, 2, 3}, std::nullopt);
+
     verify({0, 0x0b, 0, 0, 0xff}, Setting{"Active shift mode", "Manual"});
     verify({0, 0x0b, 0, 5}, Setting{"Active shift mode", "S1"});
     verify({0, 0x0b, 0, 6}, Setting{"Active shift mode", "S2"});

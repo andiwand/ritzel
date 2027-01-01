@@ -22,6 +22,10 @@ The current 2×12 gear report can include provisional `shift_mode`, `chainrings`
 labels. Missing or unrecognized values are `None`. For a separate [setup notification](../../spec/settings.md),
 `parse_setting(payload)` returns a name and value pair or `None`. Neither API opens setup.
 
+For the offline [Cyclist model](../../spec/settings.md#cyclist-command-model), use
+`parse_unit_reply(bytes)` for a read tag and its reply parameters, or `parse_unit_write(bytes)`
+for a recorded write tag and parameters. Both return a name and value pair or `None`.
+
 Use `parse_switch_report(payload)` for a [Shimano 2AF9 event](../../spec/telemetry.md#wireless-switch-reports).
 It returns the pairing slot and four optional samples, or `None` for an unrecognized packet.
 Each sample keeps the function and state codes. The Bluetooth adapter never requests button mode.

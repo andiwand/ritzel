@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Offline settings
+
+- Rehearse all 18 non-firmware fields in the reference backup, including S1/S2 and gearing.
+- Compare a backup with two later Cyclist readings or two Di2 setup sessions.
+- Require capture times on both readings for new same-day backups.
+- Review recorded multi-shift and wireless parameters offline, including both directional limits.
+
 ### Paddle assignments
 
 - Rehearse all ten functions on any paddle and compare a single change with a backup.

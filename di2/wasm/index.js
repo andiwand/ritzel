@@ -42,6 +42,14 @@ export async function createDi2(options = {}) {
       if (!(frame instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
       return wasm.parseSetting(frame);
     },
+    parseUnitReply(reply) {
+      if (!(reply instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+      return wasm.parseUnitReply(reply);
+    },
+    parseUnitWrite(command) {
+      if (!(command instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+      return wasm.parseUnitWrite(command);
+    },
     readLever(slot, events) {
       if (!Number.isInteger(slot) || slot < 0 || slot > 3) throw new RangeError("Invalid pairing position");
       return validEvents(events) ? wasm.readLever(slot, events) : null;

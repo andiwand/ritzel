@@ -2,7 +2,7 @@ import unittest
 
 from ritzel_di2 import (
     Gear, PaddleReader, Session, SwitchReport, SwitchSample,
-    parse_setting, parse_switch_report, shifter_slots, uuid,
+    parse_setting, parse_switch_report, parse_unit_reply, shifter_slots, uuid,
 )
 
 
@@ -38,6 +38,17 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(read("00405403"), ("Wireless", "ANT/Bluetooth LE"))
         self.assertIsNone(read("000b14ff12"))
         self.assertIsNone(read("000b6402ff"))
+
+    def test_explicit_replies_use_the_cyclist_parameter_layout(self):
+        for sample, expected in [
+            ("0bb40201", ("Cassette", "11 - 34T")),
+            ("0b14ff12", ("Rear adjustment", "-1")),
+            ("0b6402ff", ("Multi-shift limits", "2 / No limit")),
+            ("0b5403", ("Interval", "Normal")),
+            ("405403", ("Wireless", "ANT/Bluetooth LE")),
+            ("0b540300", None), ("0b6402", None), ("0b5003", None),
+        ]:
+            self.assertEqual(parse_unit_reply(bytes.fromhex(sample)), expected)
 
     def test_battery_slots_require_two_unique_sides(self):
         self.assertEqual(shifter_slots(bytes.fromhex("06121100000f")), (1, 0))

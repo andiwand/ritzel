@@ -44,11 +44,15 @@ The browser handles permissions. Never collect passkeys in the page.
 
 Nothing in this package configures the bike, contacts a backend or logs peripheral identifiers.
 
-## Offline switch check
+## Offline settings and switch checks
 
 Live 2×12 gear reports can supply provisional `shiftMode`, `chainrings` and `cassette` labels.
 Unknowns are `null`. For a separate 2AFD setup notification, `api.parseSetting(frame)` takes a
 `Uint8Array` and returns `{ name, value }` or `null`. The browser never opens setup.
+
+For the offline [Cyclist model](../../spec/settings.md#cyclist-command-model), pass a read tag and
+its reply parameters to `api.parseUnitReply(bytes)` or a recorded write tag and its parameters to
+`api.parseUnitWrite(bytes)`. Both take a `Uint8Array` and return the same shape as `parseSetting`.
 
 `api.readLever(slot, events)` checks an isolated Cyclist read from the recorded ST-R7170
 4.3.0 profile. Supply four 10-byte values in order. The request, paddle press, version reply and

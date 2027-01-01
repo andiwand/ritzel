@@ -22,4 +22,10 @@ struct Setting {
 
 [[nodiscard]] std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame);
 
+// Offline Cyclist model. Read tag followed by exactly the meaningful reply parameters.
+[[nodiscard]] std::optional<Setting> parse_unit_reply(std::span<const std::uint8_t> reply);
+
+// Decode a recorded tag and parameters only. No transport header or destination.
+[[nodiscard]] std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command);
+
 } // namespace di2

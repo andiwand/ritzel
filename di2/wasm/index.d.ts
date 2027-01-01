@@ -58,6 +58,8 @@ export interface Session {
 export type Lever = { slot: number; liveX: number; liveY: number };
 export interface Di2 {
   parseSetting(frame: Uint8Array): { name: string; value: string } | null;
+  parseUnitReply(reply: Uint8Array): { name: string; value: string } | null;
+  parseUnitWrite(command: Uint8Array): { name: string; value: string } | null;
   readLever(slot: number, events: readonly Uint8Array[]):
     { slot: number; liveX: number; liveY: number; version: "4.3.0" } | null;
   checkSwitch(before: Lever, after: Lever, events: readonly Uint8Array[]):

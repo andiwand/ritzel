@@ -15,7 +15,7 @@ The [bike check](#bike-check) covers the fields received on one RD-R7150.
 | Rear adjustment range | — | `0B 20` | Signed limits within ±18. Current offset unknown |
 | Battery tags | — | `26 10`, `26 40` | Raw values 0–100, meaning unknown |
 
-**Source.** Offsets start at zero. Pattern IDs are little-endian. The [gear report](telemetry.md#gear-notification)
+**Source.** Offsets start at zero. The gear and setup decoders treat pattern IDs as little-endian. The [gear report](telemetry.md#gear-notification)
 has 17 bytes and type zero. Only valid 2×12 positions enable the three extra labels.
 A new valid report replaces all three, even when some become unknown. The browser never opens setup.
 
@@ -37,12 +37,29 @@ be checked separately. No new request is sent by the settings reader.
 
 | Field | Read | Write | Evidence in Cyclist |
 |---|---|---|---|
+| Chainrings and cassette | `0A B4`, `0B B4` | `0A B0`, `0B B0` | `getFcTeethPtn` and `getCsTeethPtn` combine two parameters as `first OR (second << 4)` |
+| Shift mode | Unverified | `0A 00` or `0B 00` | `setShiftMode` selects the unit family and supplies one byte |
 | Front and rear adjustment | `0A 14`, `0B 14` | Unverified | `MUUnitDataLink.getAdjustLevel` returns current and maximum as signed bytes. Both derailleur readers use the first byte |
 | Multi-shift speed | `0B 54` | `0B 50` | `getLumpShiftPattern` supplies the first byte to `SynchroShiftIntervalType` |
 | Multi-shift limits | `0B 64` | `0B 60` | `LumpShiftLimit` takes up then down. Its writer sends both together |
 | Multi-shift switches | `0B 6C` | `0B 68` | `getLumpShiftSwOnOff` supplies a bit mask. Interpretation depends on the connected switches |
 | Wireless mode | `40 54` | `40 50` | `EtubeDataLinksDccCommand.getWirelessMode` supplies one byte for `WirelessMode` |
 | Synchro and secondary map | `32 AC`, `32 EC` | `32 A8`, `32 E8` | `MUUnitDataLink` has separate Synchro and SubSynchroMap operations. Their relationship to S1 and S2 is unverified |
+
+**Source.** The [offline decoder](../di2/src/settings.cpp) takes a two-byte read tag followed
+by the parameters Cyclist consumes. Gearing, offsets and limits take two bytes each. Speed,
+switch mask and wireless mode take one. For explicit replies only, `FF` means −1 for an offset
+with maximum 18 and no limit for one shift direction. The gearing decoder accepts two nibbles.
+For example, `02 01` gives pattern 18. The mapping to tooth counts still needs a bike check.
+
+**Source.** Cyclist's multi-shift writers use four parameters, with zeros after the speed,
+up/down pair or switch mask. The wireless writer uses one byte. The [trial checker](../tools/README.md#review-a-settings-trial-offline)
+accepts only these recorded write layouts. Gearing is separate. The chainring writer splits
+the pattern into nibbles while the cassette writer supplies one byte followed by zero.
+
+**Unknown.** A unit read tag, a write tag and a setup notification can have different meanings
+even when they share bytes. No framing or destination for these operations has been verified
+on this bike. Neither decoder can establish that a recorded setting persisted.
 
 **Guess.** A setup notification with the same tag may carry the same parameters as a command
 reply. The decoder accepts the following provisional readings for comparison only.

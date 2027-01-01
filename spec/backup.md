@@ -11,7 +11,7 @@ model and firmware pairs, chainrings and cassette, six S1/S2 preview values, thr
 fields, two adjustments, four button assignments and wireless mode. The [backup](../website/app/backup.js)
 requires two matching Cyclist captures. S2 points must use the selected rings and sprockets.
 Ritzel checks that each S2 transition changes the gear ratio in the indicated direction.
-The reader rejects notes and duplicate timestamps for backups. Older files may have only a date. Different timestamps
+The reader rejects notes and duplicate timestamps for backups. New same-day backups require both times. Older files may have only a date. Different timestamps
 alone cannot prove independence or bike identity. Device identifiers and passkeys are excluded.
 
 **Source.** The [direct settings file](settings.md) carries a separate set of up to 16 readings.
@@ -20,6 +20,18 @@ Gearing, multi-shift interval, adjustments and wireless mode can be compared wit
 **Measured.** Chromium and WebKit exported and reopened the same two records. Changing left X
 or the hold limit on an in-memory copy and undoing it left the file unchanged. Tests checked
 unchanged, unexpected, missing and additional changes. No command was sent to the bike.
+
+**Source.** Open a backup and two later Cyclist readings to compare all 23 fields at each step.
+The reader orders the files by UTC capture time. With two setup readings instead, it checks
+repeatability separately from the six fields Cyclist can also show. Setup readings can predate the backup.
+
+**Guess.** Rehearsals use [demo rules](cyclist.md#feature-checklist) for S1 compensation and
+S2 shift points. Changing gearing keeps rear positions fixed and recalculates both S2 previews.
+The bike may reset other settings or reject a combination.
+
+**Measured offline.** Chromium and WebKit replayed the saved native trial. Only left X differed
+in the intermediate reading. All 23 visible fields matched after restoration. The two
+[setup files](settings.md#bike-check) agreed on seven readings. Neither supplied any of the six shared fields.
 
 ## Cyclist presets
 
@@ -51,8 +63,8 @@ of limit values. Supported branches depend on the connected hardware.
 apply would leave on this bike. A later screen comparison covers only the visible fields.
 
 **Source.** The screen reader records only the off state if the multi-shift switch is unchecked
-and the interval label is visible. The web app can rehearse a limit, multi-shift interval,
-S1 or S2 interval, or one adjustment step on a copy. Each check compares all 23 visible fields.
+and the interval label is visible. The offline copy keeps both the interval and the limit.
+Missing fields in a real readback make the check incomplete.
 
 ## Wireless mode
 

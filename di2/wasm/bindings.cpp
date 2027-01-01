@@ -18,12 +18,7 @@ bool copy_event(const emscripten::val& event, std::span<std::uint8_t> bytes) {
     return true;
 }
 
-emscripten::val parse_setting(const emscripten::val& frame) {
-    std::array<std::uint8_t, 10> bytes{};
-    if (!copy_event(frame, bytes)) {
-        return emscripten::val::null();
-    }
-    const auto setting = di2::parse_setting(bytes);
+emscripten::val setting_object(const std::optional<di2::Setting>& setting) {
     if (!setting) {
         return emscripten::val::null();
     }
@@ -31,6 +26,23 @@ emscripten::val parse_setting(const emscripten::val& frame) {
     result.set("name", std::string(setting->name));
     result.set("value", setting->value);
     return result;
+}
+
+emscripten::val parse_setting(const emscripten::val& frame) {
+    std::array<std::uint8_t, 10> bytes{};
+    if (!copy_event(frame, bytes)) {
+        return emscripten::val::null();
+    }
+    return setting_object(di2::parse_setting(bytes));
+}
+
+template <auto parse> emscripten::val parse_unit(const emscripten::val& reply) {
+    std::array<std::uint8_t, 6> bytes{};
+    const auto size = reply["length"].as<unsigned int>();
+    if (size > bytes.size() || size < 3 || !copy_event(reply, std::span(bytes).first(size))) {
+        return emscripten::val::null();
+    }
+    return setting_object(parse(std::span(bytes).first(size)));
 }
 
 emscripten::val read_lever(std::uint8_t slot, const emscripten::val& events) {
@@ -149,6 +161,8 @@ class Session {
 
 EMSCRIPTEN_BINDINGS(ritzel) {
     emscripten::function("parseSetting", &parse_setting);
+    emscripten::function("parseUnitReply", &parse_unit<di2::parse_unit_reply>);
+    emscripten::function("parseUnitWrite", &parse_unit<di2::parse_unit_write>);
     emscripten::function("readLever", &read_lever);
     emscripten::function("checkSwitch", &check_switch);
     emscripten::function("checkLeftX", &check_left_x);

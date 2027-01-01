@@ -62,15 +62,18 @@ ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 
 export function backupPanel(backup, readback, choices) {
   const recovery = buttonRecovery(backup, readback);
-  const options = choices.map(({ field, value }, i) =>
-    `<option value="${i}">${field === "Interval" ? "Multi-shift interval" : field} · ${value}</option>`).join("");
+  const fields = [...new Set(choices.map(change => change.field))];
+  const options = fields.map(field =>
+    `<option value="${esc(field)}">${field === "Interval" ? "Multi-shift interval" : esc(field)}</option>`).join("");
   const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
   return `<p><b>Backup of 23 visible fields</b></p>
 <p>${sources.join("<br>")}</p>
 <p>The backup excludes active mode, gear position control, separate up and down limits, and pairing data. Automatic restore is unavailable.</p>
 ${options ? `<div class="trial">
 <b>${readback ? "Check a new reading" : "Rehearse a change offline"}</b>
-<label>Proposed change<select data-proposal>${options}</select></label>
+<label>Setting<select data-field>${options}</select></label>
+<label>Proposed value<select data-proposal></select></label>
+<small data-note></small>
 ${recovery ? `<p data-recovery>${esc(recovery)}</p>` : ""}
 <button type="button" class="main" data-trial>${readback ? "Check readback" : "Change a copy"}</button>
 <button type="button" data-restore hidden>Undo on copy</button>
@@ -107,8 +110,41 @@ ${matches ? "" : `<p>${esc(recovery ?? "Reconnect in Cyclist and read the settin
 <p>Use files from the same bike. Live taps show only the four paddle functions. These files cannot identify which app changed a setting.</p>`;
 }
 
+function headings(records, labels) {
+  return records.map((r, i) => `<th scope="col">${esc(labels[i] ?? r.source)}<br>${esc(r.date)}${r.capturedAt ? `<br>${esc(r.capturedAt.slice(11))}` : ""}</th>`).join("");
+}
+
+export function pairReview([before, first, second]) {
+  const direct = isSettings(first);
+  const labels = direct ? ["Backup", "Setup 1", "Setup 2"] : ["Backup", "Reading", "Recheck"];
+  const rows = compareObservations([first, second]);
+  const shared = rows.filter(row => before.readings[row.name] != null);
+  const summary = index => {
+    const changed = shared.filter(row => row.values[index] != null && row.values[index] !== before.readings[row.name]);
+    const missing = shared.filter(row => row.values[index] == null).length;
+    const matches = shared.length - missing - changed.length;
+    const names = changed.map(row => row.name).join(", ");
+    return `<p><b>${labels[index + 1]} · ${matches} of ${shared.length} match the backup.</b>` +
+      (names ? ` Different · ${esc(names)}.` : "") + (missing ? ` Missing · ${missing}.` : "") + "</p>";
+  };
+  const body = rows.map(({ name, values, status }) => {
+    const original = before.readings[name];
+    const different = status === "Different" || (original != null && values.some(v => v != null && v !== original));
+    const cells = [original, ...values].map(v => `<td>${esc(v ?? "–")}</td>`).join("");
+    return `<tr${different ? ' class="different"' : ""}><th scope="row">${name}</th>${cells}</tr>`;
+  });
+  const repeated = rows.filter(row => row.status === "Same").length;
+  const note = direct
+    ? `${repeated} of ${rows.length} Di2 fields agree across both setup reads. Only ${shared.length} fields overlap with Cyclist. Masks and battery tags are raw. Limits are up / down. These readings are provisional.`
+    : "Only visible Cyclist fields are checked. Hidden settings and the active mode remain unknown.";
+  return `<h3>${direct ? "Setup readings" : "Change and restore"}</h3>
+${summary(0)}${summary(1)}
+<table><thead><tr><th scope="col">Setting</th>${headings([before, first, second], labels)}</tr></thead>
+<tbody>${body.join("")}</tbody></table>
+<p>${note} A dash means no reading. Use files from the same bike.</p>`;
+}
+
 export function observationTable(records, labels = []) {
-  const columns = records.map((r, i) => `<th scope="col">${esc(labels[i] ?? r.source)}<br>${esc(r.date)}${r.capturedAt ? `<br>${esc(r.capturedAt.slice(11))}` : ""}</th>`);
   const live = records.some(isLive);
   const checks = compareObservations(records).filter(row => !live || paddles.includes(row.name));
   const count = status => checks.filter(row => row.status === status).length;
@@ -120,7 +156,7 @@ export function observationTable(records, labels = []) {
   const rows = checks.map(({ name, values, status }) =>
     `<tr${status === "Different" ? ' class="different"' : ""}><th scope="row">${name}</th>${values.map(v => `<td>${esc(v ?? "–")}</td>`).join("")}<td>${status}</td></tr>`);
   const table = `<p><b>${summary}</b></p>
-<table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
+<table><thead><tr><th scope="col">Reading</th>${headings(records, labels)}<th scope="col">Check</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>`;
   if (direct) {
     const battery = checks.some(row => row.name.startsWith("Battery ") && row.values.some(v => v !== null));
@@ -150,6 +186,7 @@ export function start(s) {
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
 <p>Open two matching Cyclist readings to save a partial backup. Compare it with Di2 settings, live paddles or another Cyclist reading from the same bike. Files stay on this device.</p>
+<p>To check a restore, open the backup with two later Cyclist readings. To compare setup sessions, add two Di2 settings files to the backup instead.</p>
 <input type="file" aria-label="Bike readings and backups" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details>`;
 }

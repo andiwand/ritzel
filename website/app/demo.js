@@ -78,13 +78,17 @@ const pair = value => value.split("-").map(Number);
 
 // Keep the preview monotonic and leave room for a return shift.
 export function shiftPoints(s, key) {
+  const reverse = pair(valueOf(s, key === "up" ? "down" : "up"));
+  return availablePoints(key, reverse, pair(valueOf(s, "rings")), cassettes[valueOf(s, "cassette")]);
+}
+
+export function availablePoints(key, [reverseFrom, reverseTo], [big, small], cogs) {
   const up = key === "up";
-  const [reverseFrom, reverseTo] = pair(valueOf(s, up ? "down" : "up"));
   return Object.entries(transitions).filter(([value]) => {
     const [from, to] = pair(value);
     if ((up ? from : to) > 10) return false;
-    const before = ratio(s, !up, from);
-    const after = ratio(s, up, to);
+    const before = (up ? small : big) / cogs[from - 1];
+    const after = (up ? big : small) / cogs[to - 1];
     return up ? from > reverseTo && to > reverseFrom && to <= from && after > before
       : from < reverseTo && to < reverseFrom && to >= from && after < before;
   });

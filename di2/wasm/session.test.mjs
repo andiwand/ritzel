@@ -157,3 +157,21 @@ test("provisional settings keep multi-shift limits separate", () => {
   assert.deepEqual(setting(0, 0x40, 0x54, 3), { name: "Wireless", value: "ANT/Bluetooth LE" });
   assert.equal(setting(0, 11, 0x14, 255, 18), null);
 });
+
+test("normalized unit replies distinguish explicit FF values from missing setup data", () => {
+  const reply = (...bytes) => di2.parseUnitReply(Uint8Array.from(bytes));
+  assert.deepEqual(reply(11, 0xb4, 2, 1), { name: "Cassette", value: "11 - 34T" });
+  assert.deepEqual(reply(11, 0x14, 255, 18), { name: "Rear adjustment", value: "-1" });
+  assert.deepEqual(reply(11, 0x64, 2, 255), { name: "Multi-shift limits", value: "2 / No limit" });
+  assert.deepEqual(reply(11, 0x54, 3), { name: "Interval", value: "Normal" });
+  assert.deepEqual(reply(0x40, 0x54, 3), { name: "Wireless", value: "ANT/Bluetooth LE" });
+  for (const bad of [[], [11, 0x64, 2], [11, 0x50, 3], [11, 0x54, 3, 0], [0, 11, 0x64, 2, 3]]) {
+    assert.equal(reply(...bad), null);
+  }
+  const write = (...bytes) => di2.parseUnitWrite(Uint8Array.from(bytes));
+  assert.deepEqual(write(11, 0x60, 2, 255, 0, 0), reply(11, 0x64, 2, 255));
+  assert.deepEqual(write(0x40, 0x50, 3), reply(0x40, 0x54, 3));
+  assert.equal(write(11, 0x60, 2, 255, 0, 1), null);
+  assert.equal(write(11, 0x64, 2, 255), null);
+  assert.throws(() => di2.parseUnitReply([11, 0x54, 3]), TypeError);
+});

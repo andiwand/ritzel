@@ -60,15 +60,20 @@ PYBIND11_MODULE(_native, module) {
         }
         return py::make_tuple(read->live_x, read->live_y);
     });
-    module.def("parse_setting", [](const py::bytes& payload) -> py::object {
-        const std::string_view bytes = payload;
-        const auto setting =
-            di2::parse_setting({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-        if (!setting) {
-            return py::none();
-        }
-        return py::make_tuple(setting->name, setting->value);
-    });
+    const auto bind_setting = [&module](const char* name, auto parse) {
+        module.def(name, [parse](const py::bytes& payload) -> py::object {
+            const std::string_view bytes = payload;
+            const auto setting =
+                parse({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            if (!setting) {
+                return py::none();
+            }
+            return py::make_tuple(setting->name, setting->value);
+        });
+    };
+    bind_setting("parse_setting", di2::parse_setting);
+    bind_setting("parse_unit_reply", di2::parse_unit_reply);
+    bind_setting("parse_unit_write", di2::parse_unit_write);
     module.def("shifter_slots", [](const py::bytes& payload) -> py::object {
         const std::string_view bytes = payload;
         const auto cells = di2::parse_shifter_cells(

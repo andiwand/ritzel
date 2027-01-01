@@ -47,8 +47,10 @@ Use Shimano’s app for updates and recovery.
    sessions on the same bike. Disconnect between sessions.
 2. Choose **Back up or compare Cyclist readings** on the start screen. Open both JSON files.
    If all 23 fields match, **Save partial backup** downloads both readings in one file.
-3. Reopen the backup to try any paddle assignment, a shift interval, a multi-shift limit or one adjustment step
-   on a copy. Open it with a fresh Cyclist file to check a later reading.
+3. Reopen the backup to rehearse a change on a copy. The reference backup has 18 settings,
+   including gearing, S1/S2, paddles, multi-shift, wireless mode and single-step adjustments.
+4. To check a change, open the backup with a newer Cyclist reading. Add a second, later
+   reading to check a restore. Ritzel orders the files by capture time and compares all 23 fields.
 
 After an interrupted paddle change, reconnect in Cyclist and capture all 23 fields before
 making another change. Open that reading with the original backup. On the [tested setup](spec/backup.md#wireless-buttons),
@@ -59,7 +61,8 @@ between the two Cyclist readings. If the backup already contains both, open it w
 The review needs UTC capture times.
 
 The optional [Mac settings check](tools/README.md#run-one-check) saves a separate reading.
-Open it alongside a backup to compare gearing, multi-shift interval, adjustments and wireless mode when available.
+Open one or two with a backup to compare gearing, multi-shift interval, adjustments and wireless
+mode. Two files also show which setup readings agree across sessions.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify

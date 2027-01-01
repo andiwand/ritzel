@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { baseline, checkChange, buttonRecovery, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
+import { baseline, checkChange, buttonRecovery, makeBackup, parseFile, proposals, rehearse, reviewPair, reviewTrial } from "./backup.js";
 import { observeReadings } from "./readings.js";
 import { openFiles } from "./records.js";
 import { compareObservations, parseObservation } from "./observations.js";
-import { app, backupActions, backupPanel, observationTable, start, trialReview } from "./views.js";
+import { app, backupActions, backupPanel, observationTable, pairReview, start, trialReview } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
 import { cassettes, holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
@@ -476,7 +476,7 @@ test("button recovery requires a later, complete Cyclist reading with just one c
   assert.match(trialReview(reviewTrial([saved, unexpected, after])), /buttons and recheck disagree/);
   const legacy = pair();
   delete legacy[0].capturedAt;
-  assert.match(buttonRecovery(makeBackup(legacy), after), /timestamped backup/);
+  assert.match(buttonRecovery({ observations: legacy }, after), /timestamped backup/);
 });
 
 test("recovery takes the original from the backup and checks the tested firmware", () => {
@@ -529,9 +529,11 @@ test("a late file read cannot replace a newer selection", async () => {
 
 test("a legacy backup still opens but cannot establish a same-day order", () => {
   const [a, b] = pair();
+  const original = makeBackup([a, b]);
   delete a.capturedAt;
+  assert.throws(() => makeBackup([a, b]), /capture times/);
   for (const records of [[a, b], [b, a]]) {
-    const saved = parseFile(JSON.stringify(makeBackup(records)));
+    const saved = parseFile(JSON.stringify({ ...original, observations: records }));
     const before = baseline(saved);
     const later = { ...b, capturedAt: "2027-01-01T13:00:00Z" };
     assert.match(checkChange(before, proposals(before)[0], later).result, /not newer/);
@@ -546,8 +548,12 @@ test("rehearsals stay within the visible settings and adjust one step at a time"
   assert.deepEqual(choices("Interval"), ["Very slow", "Slow", "Fast", "Very fast"]);
   for (const slot of ["S1", "S2"]) assert.deepEqual(choices(slot + " interval"), ["Very slow", "Slow"]);
   for (const proposal of proposals(before)) {
-    const after = observation({ ...before.readings, [proposal.field]: proposal.value }, "2027-01-02");
-    assert.equal(checkChange(before, proposal, after).result, "Only the proposed value changed");
+    const copy = rehearse(before, proposal);
+    const after = observation(copy.readings, "2027-01-02");
+    assert.equal(after.readings[proposal.field], proposal.value);
+    const drivetrain = ["Chainrings", "Cassette"].includes(proposal.field);
+    assert.equal(checkChange(before, proposal, after).result,
+      drivetrain ? "Drivetrain and S2 previews match the proposal" : "Only the proposed value changed");
   }
   Object.assign(before.readings, { "Multi-shift": "Off", "Front adjustment": "18",
     "Rear adjustment": "-18", "Left X": "Front next" });
@@ -579,7 +585,7 @@ test("all four paddles can rehearse any other picker function on a copy", () => 
   const different = observation({ ...before.readings, "Right Y": "D-FLY 2" }, "2027-01-02");
   assert.equal(checkChange(before, { field: "Right Y", value: "D-FLY 2" }, different).result,
     "Only the proposed value changed");
-  assert.match(backupPanel(saved, null, changes), /Right Y · D-FLY 2/);
+  assert.match(backupPanel(saved, null, changes), /value="Right Y"/);
 });
 
 test("rehearsal and readback check the target and every other field", () => {
@@ -598,6 +604,74 @@ test("rehearsal and readback check the target and every other field", () => {
   assert.equal(checkChange(before, change, after({ "Left X": "Front next", "Left Y": null })).result, "Incomplete reading");
   const limit = { field: "Limit", value: "2 gears" };
   assert.equal(checkChange(before, limit, after({ Limit: "2 gears", Interval: "Fast" })).result, "Other values changed");
-  assert.throws(() => checkChange(before, { field: "Wireless", value: "Off" }, reading));
+  assert.throws(() => checkChange(before, { field: "Wireless", value: "Invalid" }, reading));
   assert.equal(before.readings["Left X"], "Front up");
+});
+
+test("all 18 settings have offline previews and drivetrain changes preserve rear positions", () => {
+  const saved = makeBackup(pair());
+  const before = baseline(saved);
+  const choices = proposals(before);
+  assert.equal(new Set(choices.map(c => c.field)).size, 18);
+  const options = field => choices.filter(c => c.field === field).map(c => c.value);
+  assert.deepEqual(options("S1 front up"), ["Rear down 0", "Rear down 1", "Rear down 3", "Rear down 4"]);
+  assert.deepEqual(options("S1 front down"), ["Rear up 0", "Rear up 1", "Rear up 3", "Rear up 4"]);
+  assert.deepEqual(options("Wireless"), ["ANT", "Bluetooth LE", "Off"]);
+  assert.deepEqual(options("Multi-shift"), ["Off"]);
+  const change = { field: "Cassette", value: "11 - 36T" };
+  const copy = rehearse(before, change);
+  assert.equal(copy.readings["S2 up"], "34×17 → 50×21");
+  assert.equal(copy.readings["S2 down"], "50×32 → 34×24");
+  copy.readings["S2 down"] = before.readings["S2 down"];
+  assert.doesNotMatch(checkChange(before, change, copy).result, /match the proposal/);
+  const rings = rehearse(before, { field: "Chainrings", value: "52 - 36T" });
+  assert.equal(rings.readings["S2 up"], "36×17 → 52×21");
+  assert.equal(rings.readings["S2 down"], "52×30 → 36×24");
+  for (const value of ["34×11 → 50×34", "34×15 → 50×30", "34×17 → 50×27"]) {
+    assert.throws(() => rehearse(before, { field: "S2 up", value }));
+  }
+  const off = { field: "Multi-shift", value: "Off" };
+  const partial = rehearse(before, off);
+  delete partial.readings.Limit;
+  delete partial.readings.Interval;
+  assert.equal(checkChange(before, off, partial).result, "Incomplete reading");
+  assert.deepEqual(saved, makeBackup(pair()));
+});
+
+test("restore review checks both later readings and exposes missing or unrelated changes", () => {
+  const saved = makeBackup(pair().reverse());
+  const before = baseline(saved);
+  const first = { ...before, capturedAt: "2027-01-01T13:00:00Z",
+    readings: { ...before.readings, "Left X": "Front next" } };
+  const final = { ...before, capturedAt: "2027-01-01T14:00:00Z" };
+  const records = reviewPair([final, saved, first]);
+  assert.deepEqual(records, [before, first, final]);
+  const html = pairReview(records);
+  assert.match(html, /22 of 23 match the backup.*Different · Left X/);
+  assert.match(html, /Recheck · 23 of 23 match/);
+  assert.doesNotMatch(html, /data-trial|data-save-backup/);
+  first.readings.Wireless = "Off";
+  final.readings = { ...before.readings, "Left Y": null, "RD-R7150": "4.5.0" };
+  const drift = pairReview(reviewPair([first, final, saved]));
+  assert.match(drift, /Different · Left X, Wireless/);
+  assert.match(drift, /Recheck · 21 of 23 match.*Different · RD-R7150.*Missing · 1/);
+  for (const bad of [before, first, { ...final, capturedAt: undefined }, { ...final, source: "Cyclist notes" },
+    { ...final, source: "Di2 settings" }, saved]) {
+    assert.throws(() => reviewPair([first, bad, saved]));
+  }
+  assert.throws(() => reviewPair([first, final, before]));
+  assert.throws(() => compareObservations(records));
+});
+
+test("setup review counts repeatability separately from matching the Cyclist backup", () => {
+  const saved = makeBackup(pair());
+  const first = { ...pair()[0], source: "Di2 settings", readings: { "Active shift mode": "Manual" } };
+  const later = { ...first, capturedAt: "2027-01-01T11:00:00Z" };
+  const report = () => pairReview(reviewPair([later, first, saved]));
+  assert.match(report(), /1 of 16 Di2 fields agree/);
+  assert.match(report(), /0 of 6 match the backup.*Missing · 6/);
+  later.readings = { ...first.readings, Wireless: "Off", Interval: "Normal" };
+  assert.match(report(), /Setup 2 · 1 of 6 match.*Different · Wireless.*Missing · 4/);
+  assert.doesNotMatch(report(), /data-trial|data-save-backup/);
+  assert.throws(() => reviewPair([first, first, saved]));
 });

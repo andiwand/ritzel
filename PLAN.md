@@ -58,8 +58,10 @@ Cyclist to verify persistence. Restore and recheck all affected values. Never re
 
 ## 4–6. Remaining settings
 
-Compare the [provisional setup fields](spec/settings.md#cyclist-command-model) against Cyclist.
-A missing tag or an ambiguous value stays unknown.
+The web app rehearses the 18 visible settings and compares changes and restores offline.
+The [trial checker](tools/README.md#review-a-settings-trial-offline) covers synthetic multi-shift
+and wireless trials. Verify the [unit replies](spec/settings.md#cyclist-command-model) and
+the scope of each operation on the bike. Missing or ambiguous values stay unknown.
 
 | Area | Verify before a trial |
 |---|---|

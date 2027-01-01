@@ -179,3 +179,27 @@ left X shortcut. Follow the indicated side for other buttons.
 **If interrupted or uncertain**, never repeat the write based on a timeout or a missing reply.
 Read both levers in Cyclist first. If only left X differs, the original choice is Front shift up.
 Check the other fields, disconnect and confirm normal shifting before riding.
+
+## Review a settings trial offline
+
+Run `python -m tools.setting_trial data/trial.json` with the local Python binding.
+Use six lists of [Cyclist model samples](../spec/settings.md#cyclist-command-model) in order.
+Each hex string contains a two-byte tag and just its parameters. The example is synthetic.
+
+```json
+[
+  ["0b5403", "0b6402ff", "0b6c03"],
+  ["0b5403", "0b6402ff", "0b6c03"],
+  ["0b5004000000"],
+  ["0b5404", "0b6402ff", "0b6c03"],
+  ["0b5003000000"],
+  ["0b5403", "0b6402ff", "0b6c03"]
+]
+```
+
+The two original reads must agree. Each read includes speed, both limits and the switch mask,
+or just wireless mode. The checker compares the recorded change with readback, then checks
+the undo and final reading against the original. It rejects changes to both directions,
+multiple bits or multiple settings. It cannot verify independent sessions or bike identity.
+
+Keep raw logs private. This tool neither accepts Bluetooth frames nor sends commands.

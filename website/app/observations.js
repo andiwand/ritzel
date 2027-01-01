@@ -85,6 +85,7 @@ export function validateObservation(record) {
 }
 
 export function compareObservations(records) {
+  if (records.length !== 1 && records.length !== 2) throw new Error();
   const direct = records.some(isSettings);
   if (direct && records.some(isLive)) throw new Error();
   const names = direct ? settings.keys() : fields.keys();
