@@ -20,10 +20,10 @@ for (let from = 1; from <= 12; from++) {
 }
 
 export const settings = {
-  leftX: { name: "Left, ribbed button", choices: functions, at: p => p.examples.buttons.leftX },
-  leftY: { name: "Left, smooth button", choices: functions, at: p => p.examples.buttons.leftY },
-  rightX: { name: "Right, ribbed button", choices: functions, at: p => p.examples.buttons.rightX },
-  rightY: { name: "Right, smooth button", choices: functions, at: p => p.examples.buttons.rightY },
+  leftX: { name: "Left X", choices: functions, at: p => p.examples.buttons.leftX },
+  leftY: { name: "Left Y", choices: functions, at: p => p.examples.buttons.leftY },
+  rightX: { name: "Right X", choices: functions, at: p => p.examples.buttons.rightX },
+  rightY: { name: "Right Y", choices: functions, at: p => p.examples.buttons.rightY },
   rings: { name: "Chainrings", choices: { "50-34": "50 / 34", "52-36": "52 / 36", "46-36": "46 / 36" }, at: p => p.settings.chainrings.join("-") },
   cassette: { name: "Cassette", choices: { 34: "11–34", 36: "11–36" }, at: () => "34" },
   mode: { name: "Shift mode", choices: { manual: "Manual", S1: "S1", S2: "S2" }, at: p => p.examples.activeMode },

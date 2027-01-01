@@ -9,13 +9,9 @@ const font = read("../website/style.css").match(/@font-face\{.*\}/)[0].replace("
 const css = read("../website/app/app.css");
 const site = read("../website/style.css").replace(/@font-face\{.*\}/, "");
 
-// The demo profile of di2/src/session.cpp
-const demoProfile = {
-  components: [["rearDerailleur", "RD-R7150", "4.3.1"], ["frontDerailleur", "FD-R7150", "4.2.0"], ["leftShifter", "ST-R7170-L", "4.3.0"],
-    ["rightShifter", "ST-R7170-R", "4.3.0"], ["battery", "BT-DN300", "4.2.0"]].map(([role, model, firmware]) => ({ role, model, firmware })),
-  settings: { chainrings: [50, 34], modes: { S1: "semiSynchronized", S2: "synchronized" }, multiShift: true, adjustment: { front: 0, rear: -2 } },
-  examples: { activeMode: "manual", shiftSpeed: "normal", shiftLimit: 2, buttons: { leftX: "frontUp", leftY: "frontDown", rightX: "rearUp", rightY: "rearDown" } },
-};
+// Use the simulator's JSON so the design always shows the same bike.
+const profile = read("../di2/src/session.cpp").match(/R"json\(([\s\S]+?)\)json"/);
+const demoProfile = JSON.parse(profile[1]);
 const ride = { battery: 86, rear: { number: 7, count: 12 }, model: "RD-R7150", firmware: "4.3.1", demoProfile };
 const none = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
 let ids = 0;
@@ -61,20 +57,20 @@ figure{width:352px;max-width:100%;margin:0}figure{zoom:.74}figcaption{margin-top
 .rules div{padding:22px;border-radius:22px;background:#f5f5f3}.rules b{display:block;font-weight:600}.rules p{margin:6px 0 0;font-size:16px;color:#5d6368}.rules svg{display:block;width:100%;height:120px;margin-bottom:14px}
 .logos{display:flex;flex-wrap:wrap;align-items:end;gap:26px;margin-top:28px}.logos img{display:block}
 </style></head><body>
-<header><div class="in"><img src="${icon}" alt="The logo: a white cog on graphite, one slice of it marigold"><div><h1>The bike above, the settings below</h1>
-<p>One app for the phone and the browser. You always see the bike first: the chain lies on the gear you're in, and the derailleur follows. The values are those of the demo bike.</p>
+<header><div class="in"><img src="${icon}" alt="Ritzel cog"><div><h1>The bike above, the settings below</h1>
+<p>The web app shows the current gear above the controls on a phone and beside them on a wide screen. These examples use the demo bike.</p>
 <nav><a href="#phone">Phone</a><a href="#settings">Settings</a><a href="#trouble">Trouble</a><a href="#web">Web app</a><a href="#website">Website</a><a href="#rules">Rules</a></nav></div></div></header>
 ${row("phone", "On the phone", "The gear is large enough to read from beside the bike. Cards below hold one thing each.",
   phone("Your bike", "Gear, battery and what is on the bike.", state())
   + phone("Example live readings", "Reported positions and battery levels. Missing values stay unknown.", state({}, { ...none, battery: 50, rear: { number: 7, count: 12 }, unverifiedFront: { number: 1, count: 2 }, leftCell: "high", rightCell: "high" }))
   + phone("Battery low", "Red is only for this, and the text says it too.", state({}, { ...ride, battery: 12 }), "")
   + phone("Dark", "Marigold moves from the ground to the chain.", state(), "night"))}
-${row("settings", "Settings", "Each one is a sentence in the list and a page of its own. So far they only work on the demo bike.",
+${row("settings", "Settings", "The settings list shows each current value. Only the demo bike accepts changes.",
   phone("All settings", "The value is there before you tap.", state({ tab: "settings" }))
-  + phone("Buttons", "The two buttons behind each brake lever, in the colours of their labels.", detail("buttons"))
-  + phone("A change", "Now and then, side by side. Nothing happens before you say so.", detail("buttons", { pending: { key: "rightX", from: "rearUp", to: "rearDown" } }))
-  + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearDown" }, pending: { key: "rightX", from: "rearUp", to: "rearDown", done: true } }))
-  + phone("Shift mode", "Said in words, with the bike's own S1 and S2.", detail("modes"))
+  + phone("Buttons", "X and Y follow Cyclist’s labels for each lever.", detail("buttons"))
+  + phone("A change", "Review the current and proposed assignments before confirming.", detail("buttons", { pending: { key: "rightX", from: "rearDown", to: "rearUp" } }))
+  + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearUp" }, pending: { key: "rightX", from: "rearDown", to: "rearUp", done: true } }))
+  + phone("Shift mode", "Choose Manual, S1 or S2.", detail("modes"))
   + phone("Shift points", "Example rear gears for each front shift.", detail("modes", { changes: { mode: "S2" } }))
   + phone("Drivetrain", "Choose chainring and cassette sizes.", detail("drivetrain"))
   + phone("Wireless", "Example transmission choices.", detail("wireless"))
@@ -83,19 +79,19 @@ ${row("settings", "Settings", "Each one is a sentence in the list and a page of 
   + phone("Fine adjustment", "One step at a time.", detail("adjust"))
   + phone("Backup", "Save and compare visible settings locally. Bike restore is unavailable.", state({ tab: "backup" }))
   + phone("Dark", "", detail("adjust"), "night"))}
-${row("trouble", "When something is wrong", "The colour goes when the bike does. The text says what to do next.",
+${row("trouble", "When something is wrong", "A lost connection clears the readings and offers a manual reconnect.",
   phone("Choosing", "The browser shows its own list on top.", state({}, none, "choosing"))
   + phone("Connecting", "It can always be stopped.", state({}, none, "connecting"))
   + phone("No answer", "", state({}, none, "failed", "timeout"))
   + phone("Connection lost", "", state({}, none, "lost"))
-  + phone("Settings of a real bike", "Not readable yet, and it says so.", state({ tab: "settings" }, { ...none, battery: 71, rear: { number: 9, count: 12 } })))}
+  + phone("Settings of a real bike", "Saved settings are unavailable over Bluetooth.", state({ tab: "settings" }, { ...none, battery: 71, rear: { number: 9, count: 12 } })))}
 ${row("web", "The web app in a wide window", "The bike stays on the left while you go through the settings on the right.", browser(state()) + browser(detail("buttons")) + browser(detail("adjust", { pending: { key: "rear", from: -2, to: -1 } })) + browser(state({ tab: "settings" }), "night"))}
 ${row("website", "The website", "Its first screen is the app's first screen. Connect or try the demo, and the page becomes the app. Installed, it opens there directly.", `<div class="window"><div class="chrome"><i></i><i></i><i></i><span>andiwand.github.io/ritzel</span></div><div class="web">${page}</div></div><figure><div class="phone" style="height:1180px">${page}</div></figure>`)}
 <section id="rules"><div class="in"><h2>What holds it together</h2>
 <div class="rules">
 <div><b>Marigold</b><p>The bike, when it is there. In the dark and in the logo, the one part in use.</p></div>
-<div><b>Graphite</b><p>What is in use or chosen: the gear, the chain, the main button.</p></div>
-<div><b>The chain leaves the picture</b><p>Which chainring it runs to isn't known for sure yet, so the drawing stays at the rear.</p></div>
+<div><b>Graphite</b><p>The active gear, chain and primary button.</p></div>
+<div><b>The chain leaves the picture</b><p>The drawing shows the rear gear. A separate label shows the reported front position when available.</p></div>
 <div><b>Plain sentences</b><p>Archivo, in one or two weights. Every page opens with what matters.</p></div>
 </div>
 <div class="logos">${[160, 96, 48, 32, 16].map(n => `<img src="${icon}" width="${n}" height="${n}" alt="">`).join("")}</div>

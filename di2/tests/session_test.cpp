@@ -54,6 +54,12 @@ int main() {
     check(state.left_cell == 1 && state.right_cell == 2, "Unrelated report");
     cells({6, 0x11, 0x11, 0x22, 0, 0xff});
     check(!state.left_cell && !state.right_cell, "Duplicate or missing shifter");
+    const std::array<std::uint8_t, 6> initial{6, 0x12, 0x11, 0, 0, 15};
+    di2_apply_initial(&state, DI2_GEARS, initial.data(), initial.size());
+    check(!state.left_cell && !state.right_cell, "A stale read cannot restore unknown levels");
+    gears[5] = 8;
+    di2_apply_initial(&state, DI2_GEARS, gears.data(), gears.size());
+    check(state.rear == 5, "Gear notification wins over initial read");
     check(state.rear == 5 && state.has_battery && !state.battery, "Independent battery fields");
     const std::uint8_t bad = 255;
     di2_apply(&state, DI2_BATTERY, &bad, 1);
@@ -75,6 +81,7 @@ int main() {
     di2_apply(&state, DI2_MODEL, model.data(), 65);
     check(state.error == DI2_INVALID_LENGTH, "Bad length");
     signal(DI2_DISCONNECT);
+    check(!state.has_cell_report, "Do not carry shifter reports into the next connection");
     di2_apply(&state, DI2_BATTERY, &zero, 1);
     check(!state.has_battery && !state.model[0] && state.phase == DI2_IDLE, "Late callback");
     check(std::string_view{di2_characteristic(DI2_GEARS)} == "00002ac1-5348-494d-414e-4f5f424c4500",

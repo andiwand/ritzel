@@ -39,6 +39,7 @@ class Bike:
     def __init__(self):
         self._session = Session()
         self._client = None
+        self._pending_release = None
         self._observers = set()
         self._lock = asyncio.Lock()
 
@@ -56,6 +57,8 @@ class Bike:
             callback(state)
 
     def _lost(self, client):
+        if client is self._pending_release:
+            self._pending_release = None
         if client is self._client:
             self._client = None
             self._emit(self._session.disconnect())
@@ -64,7 +67,7 @@ class Bike:
         if not isinstance(choice, Choice):
             raise TypeError("Select a result from scan()")
         async with self._lock:
-            if self._client is not None:
+            if self._client is not None or self._pending_release is not None:
                 raise LinkError("Disconnect before selecting another bike")
             self._session = Session()
             self._emit(self._session.connect())
@@ -109,9 +112,9 @@ class Bike:
                     raise LinkError("Unsupported device")
                 self._emit(self._session.ready())
 
-            def receive(_, value, reading=key):
+            def receive(_, value, reading=key, *, initial=False):
                 if client is self._client:
-                    self._emit(self._session.receive(reading, value))
+                    self._emit(self._session.receive(reading, value, initial=initial))
 
             if notify:
                 try:
@@ -127,16 +130,19 @@ class Bike:
                     if key == "gears" and not notify:
                         raise
                 else:
-                    # An earlier notification takes precedence over a delayed read.
-                    field = "rear" if key == "gears" else key
-                    if getattr(self.snapshot, field) is None:
-                        receive(item, value)
+                    receive(item, value, initial=True)
 
     async def _release(self, client, state):
+        # Ignore late readings, but retain the handle if disconnect fails or is cancelled.
         self._client = None
+        self._pending_release = client
         try:
             if client is not None:
-                await client.disconnect()
+                async with asyncio.timeout(10):
+                    await client.disconnect()
+                if client.is_connected:
+                    raise LinkError("Bluetooth still connected")
+                self._pending_release = None
         except Exception:
             raise LinkError("Check Bluetooth disconnection") from None
         finally:
@@ -144,7 +150,7 @@ class Bike:
 
     async def disconnect(self):
         async with self._lock:
-            await self._release(self._client, self._session.disconnect())
+            await self._release(self._client or self._pending_release, self._session.disconnect())
 
     async def __aenter__(self):
         return self

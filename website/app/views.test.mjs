@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
 import { observeReadings } from "./readings.js";
+import { openFiles } from "./records.js";
 import { compareObservations, parseObservation } from "./observations.js";
 import { app, backupActions, observationTable, start, trialReview } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
@@ -141,6 +142,20 @@ function demo(mode = "manual") {
   };
   return real({ demoProfile, rear: { number: 7, count: 12 } }, { demo: true });
 }
+
+test("the button preview uses Cyclist labels without guessing the paddle texture", () => {
+  const s = demo();
+  s.tab = "settings";
+  s.detail = "buttons";
+  s.link.snapshot.demoProfile.examples.buttons = {
+    leftX: "frontUp", leftY: "frontDown", rightX: "rearDown", rightY: "rearUp",
+  };
+  const html = app(s);
+  for (const label of ["Left X", "Left Y", "Right X", "Right Y"]) {
+    assert.ok(html.includes(`aria-label="Try ${label}"`));
+  }
+  assert.doesNotMatch(html, />Ribbed<|>Smooth</);
+});
 
 test("S1 and S2 can share edits within a drivetrain and keep separate profiles", () => {
   const s = demo("S1");
@@ -373,6 +388,24 @@ test("a partial backup reopens only with two distinct, matching screen records",
   assert.throws(() => parseFile(JSON.stringify(saved)));
 });
 
+test("a valid tooth count cannot hide a reversed S2 ratio", () => {
+  for (const [field, point] of [["S2 up", "34×11 → 50×34"], ["S2 down", "50×34 → 34×11"]]) {
+    const records = pair();
+    for (const record of records) record.readings[field] = point;
+    assert.throws(() => makeBackup(records), /shift points/);
+  }
+});
+
+test("a late file read cannot replace a newer selection", async () => {
+  const output = { replaceChildren() {}, innerHTML: "current" };
+  const target = { matches: () => true, isConnected: true, nextElementSibling: output,
+    files: [{ size: 12, text: async () => JSON.stringify(pair()[0]) }] };
+  const pending = openFiles({ target });
+  target.files = [];
+  await pending;
+  assert.equal(output.innerHTML, "current");
+});
+
 test("a legacy backup still opens but cannot establish a same-day order", () => {
   const [a, b] = pair();
   delete a.capturedAt;
@@ -417,6 +450,7 @@ test("rehearsal and readback check the target and every other field", () => {
   assert.equal(checkChange(before, change, after({})).result, "Original values");
   assert.match(checkChange(before, change, old).result, /not newer/);
   const reading = after({ "Left X": "Front next" });
+  assert.throws(() => checkChange(before, change, { ...reading, source: "Cyclist notes" }));
   assert.deepEqual(checkChange(before, change, reading), {
     original: "Front up", observed: "Front next", result: "Only the proposed value changed",
   });

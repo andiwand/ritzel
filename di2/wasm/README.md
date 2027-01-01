@@ -39,7 +39,8 @@ The browser handles permissions. Never collect passkeys in the page.
   Only populated simulated snapshots have a frozen `demoProfile`. Its `examples` are invented.
   It cannot be used for restore.
 - `api.session()` remains available for applications supplying their own transport. Feed it
-  characteristic values as `Uint8Array`, then call `close()` at the end of the session.
+  characteristic values as `Uint8Array`. Use `receive(key, bytes, true)` for discovery reads
+  and `receive(key, bytes)` for notifications. Call `close()` at the end of the session.
 
 Nothing in this package configures the bike, contacts a backend or logs peripheral identifiers.
 

@@ -4,6 +4,9 @@
 
 namespace di2 {
 namespace {
+constexpr bool switch_prefix(std::span<const std::uint8_t> value) noexcept {
+    return value.size() >= 3 && value[0] == 0x33 && value[1] == 0x41 && value[2] == 0x18;
+}
 
 constexpr bool plausible(GearPosition gear, std::uint8_t max_count) noexcept {
     return gear.number >= 1 && gear.number <= gear.count && gear.count <= max_count;
@@ -71,7 +74,7 @@ parse_switch_report(std::span<const std::uint8_t> value) noexcept {
     if (value.size() != 10) {
         return std::unexpected(ParseError::invalid_length);
     }
-    if (value[0] != 0x33 || value[1] != 0x41 || value[2] != 0x18) {
+    if (!switch_prefix(value)) {
         return std::unexpected(ParseError::invalid_value);
     }
 
@@ -90,6 +93,11 @@ std::expected<std::optional<PaddleTap>, ParseError>
 PaddleReader::receive(std::span<const std::uint8_t> value) noexcept {
     const auto report = parse_switch_report(value);
     if (!report) {
+        // A malformed switch report breaks the tap. Other notification types can interleave.
+        if (pending_ && switch_prefix(value)) {
+            pending_.reset();
+            return std::unexpected(report.error());
+        }
         return std::nullopt;
     }
 

@@ -173,10 +173,10 @@ export function bluetooth(api, advertisedService) {
       return services.get(id.service).getCharacteristic(id.characteristic);
     }
 
-    function receive(key, view) {
+    function receive(key, view, initial = false) {
       if (active !== attempt || !view) return;
       const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
-      feed.publish(linkState("connected", session.receive(key, bytes)));
+      feed.publish(linkState("connected", session.receive(key, bytes, initial)));
     }
 
     const gears = await characteristic("gears");
@@ -208,11 +208,7 @@ export function bluetooth(api, advertisedService) {
         if (active !== attempt) return;
         if (item.properties.read) {
           try {
-            const value = await item.readValue();
-            if (active !== attempt) return;
-            // A notification may already have supplied a newer reading.
-            const field = key === "gears" ? "rear" : key;
-            if (session.snapshot[field] === null) receive(key, value);
+            receive(key, await item.readValue(), true);
           } catch (error) {
             if (!stream) throw error;
           }

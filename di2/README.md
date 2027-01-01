@@ -43,7 +43,9 @@ Give each connection attempt a separate instance. Call from one serial queue and
    Signal `ready()` when present, `unsupported()` when absent or `failed()` on connection failure.
 2. Use the UUIDs exposed by Kotlin and Swift `Reading` or JavaScript `di2.uuid(reading)`.
    Supply gear notifications and any readable battery, model and firmware values with `receive`.
-   Pass only the characteristic value bytes. Keep pairing and device identifiers within the platform.
+   Pass only the characteristic value bytes. Mark initial reads with `initial=True` in Python
+   or the third argument `true` in JavaScript so late reads cannot replace newer notifications.
+   Keep pairing and device identifiers within the platform.
 3. Render the snapshot. Missing readings are null or nil. Zero is a valid battery percentage.
    On the [tested 2×12](../spec/bike.md#kinora), `unverifiedFront` reports 1 for small and 2 for large.
    A bad packet retains the last valid value and reports a problem until the next successful event.

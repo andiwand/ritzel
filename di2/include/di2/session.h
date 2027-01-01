@@ -51,10 +51,14 @@ typedef struct di2_state {
     // Road shifter cells, 0 unknown, 1 low, 2 medium, 3 high.
     int left_cell;
     int right_cell;
+    int has_cell_report;
 } di2_state;
 
 // The input is borrowed for this call only. A bad packet preserves earlier valid readings.
 void di2_apply(di2_state* state, int event, const unsigned char* data, unsigned int size);
+
+// Use for discovery reads that may finish after a notification for the same reading.
+void di2_apply_initial(di2_state* state, int event, const unsigned char* data, unsigned int size);
 
 enum di2_scenario {
     DI2_DEMO_RIDE = 1,

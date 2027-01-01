@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ritzel</string>
-    <string name="no_bike">No bike yet</string>
-    <string name="no_bike_hint">Ritzel can\'t connect to a bike yet. That comes with the next step of the plan.</string>
+    <string name="no_bike">Ritzel for Android</string>
+    <string name="no_bike_hint">This preview can’t connect to a bike yet. Use the Ritzel web app to try the demo or read bike data.</string>
 </resources>

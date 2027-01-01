@@ -51,5 +51,7 @@ async def read_battery(choose):
 For notifications, register `unsubscribe = bike.observe(callback)` and keep the context open.
 The callback receives a snapshot immediately and on each change. Call `unsubscribe()` when done.
 Cancel the connection task to interrupt discovery. Leaving the context disconnects the client.
+If disconnection fails, call `await bike.disconnect()` again before connecting another bike.
+Late notifications from the old session are ignored.
 On an RD-R7150, Bleak on macOS received gear notifications and battery level. The reported firmware
 matched the Bluetooth LE version in E-TUBE. The model was unavailable.

@@ -66,6 +66,11 @@ before the first gear reading. Whether refreshing in Cyclist causes the report r
 The Mac check uses a complete, unique layout from the same connection only. Conflicting layouts
 or taps outside the detected pair stop the check. Without a layout it requests left then right.
 
+**Source.** Web Bluetooth and Bleak use `di2_apply_initial` for discovery reads. A gear notification
+supersedes a late gear read, but leaves room for a shifter battery report and vice versa.
+The [test bike](access.md) offered notifications only on this characteristic. Tests with a
+readable characteristic use simulated peripherals.
+
 ## Wireless switch reports
 
 **Source.** Swift Click's [decoder](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/swift_click/ble/etube.py#L247-L274)
@@ -82,6 +87,8 @@ uses the C++ decoder through Python. The regular Bluetooth adapters never subscr
 
 **Source.** In the examples, a press (`05`), release (`25`), hold (`45`) and idle (`E5`)
 all carry function code 5. The decoder preserves unknown codes. A present switch can have code zero.
+The [tap reader](../di2/src/telemetry.cpp) discards a pending press if a malformed switch report
+interrupts it. Other notification types can arrive between press and release.
 
 **Measured on 2027-01-01.** The RD-R7150 sent two distinct paddle presses per ST-R7170 lever.
 The first two function codes stayed constant on each lever. We used the instructed left-then-right
@@ -137,5 +144,8 @@ limit. Missing values stay unknown. Neither value establishes a component invent
 the pre-update RD version 4.3.1, the Customize overview and the two Maintenance offsets.
 These observations were made at different times. They are combined only for the demo.
 
-**Guess.** Battery percentages, gear readings, failures and the entire `examples` section (button assignments,
-mode, speed and shift limit) are synthetic. No live session has a demo profile.
+**Source.** The demo uses the four assignments observed in Cyclist, including right X for rear
+down and right Y for rear up. The diagram does not identify a physical paddle by texture.
+
+**Guess.** Battery percentages, gear readings, failures, active mode, speed and shift limit
+are examples. No live session has a demo profile.

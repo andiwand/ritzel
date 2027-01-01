@@ -290,6 +290,32 @@ test("a delayed initial read cannot overwrite a notification", async t => {
   assert.equal((await link.connect()).snapshot.battery, 0);
 });
 
+test("the initial gear read only yields to a notification of the same kind", async t => {
+  const cells = [6, 0x11, 0x12, 0, 0, 7];
+  const gears = new Uint8Array(17);
+  gears.set([5, 12], 5);
+  const { device, items } = bike();
+  const link = install(t, async () => device);
+  const gear = items.get("gears");
+  gear.properties.read = true;
+  for (const [notification, read, rear, left] of [
+    [gears, cells, 5, "high"],
+    [cells, gears, 5, "high"],
+    [cells, [6, 0x11, 0x12, 0, 0, 0], undefined, "high"],
+    [new Uint8Array(17), gears, 5, null],
+    [[0, 0, 0, 0, 0, 0], cells, undefined, "high"],
+  ]) {
+    gear.readValue = async () => {
+      gear.send(notification);
+      return view(read);
+    };
+    const { snapshot } = await link.connect();
+    assert.equal(snapshot.rear?.number, rear);
+    assert.equal(snapshot.leftCell, left);
+    link.disconnect();
+  }
+});
+
 test("disconnect during discovery stops subsequent reads", async t => {
   const { device, items, calls } = bike();
   const link = install(t, async () => device);

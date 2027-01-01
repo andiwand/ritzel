@@ -59,6 +59,7 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
     if (state.phase == DI2_CONNECTED && event == DI2_GEARS &&
         (bytes.size() == 3 || bytes.size() == 6)) {
         if (const auto cells = di2::parse_shifter_cells(bytes)) {
+            state.has_cell_report = 1;
             state.left_cell = cells->left ? cells->left->level : 0;
             state.right_cell = cells->right ? cells->right->level : 0;
         }
@@ -140,6 +141,21 @@ void di2_apply(di2_state* state, int event, const unsigned char* data, unsigned 
     update(*state, event, {data, size});
 }
 
+void di2_apply_initial(di2_state* state, int event, const unsigned char* data, unsigned int size) {
+    if (state && state->phase == DI2_CONNECTED && !state->simulated) {
+        // 2AC1 carries both gear positions and shifter battery levels.
+        if (event == DI2_GEARS && (size == 6 ? state->has_cell_report : state->rear)) {
+            return;
+        }
+        if ((event == DI2_BATTERY && state->has_battery) ||
+            (event == DI2_MODEL && state->model[0]) ||
+            (event == DI2_FIRMWARE && state->firmware[0])) {
+            return;
+        }
+    }
+    di2_apply(state, event, data, size);
+}
+
 void di2_simulate(di2_state* state, int scenario) {
     if (!state) {
         return;
@@ -175,8 +191,7 @@ const char* di2_demo_profile(const di2_state* state) {
     if (!state || !state->simulated || state->phase != DI2_CONNECTED || !state->has_battery) {
         return "";
     }
-    // See spec/bike.md for the source of each field. The rear version is the
-    // pre-update example. Group invented details separately from observed values.
+    // The demo combines the earlier rear firmware with later observations and examples.
     return R"json({
         "simulated": true,
         "components": [
@@ -197,7 +212,7 @@ const char* di2_demo_profile(const di2_state* state) {
             "activeMode":"manual",
             "shiftSpeed":"normal",
             "shiftLimit":2,
-            "buttons":{"leftX":"frontUp","leftY":"frontDown","rightX":"rearUp","rightY":"rearDown"}
+            "buttons":{"leftX":"frontUp","leftY":"frontDown","rightX":"rearDown","rightY":"rearUp"}
         }
     })json";
 }

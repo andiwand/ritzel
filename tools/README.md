@@ -4,7 +4,8 @@
 
 Use `python3 -m tools.cyclist` from the repository root with Python 3.11+ and Android platform tools
 on your path or under `ANDROID_HOME`.
-Connect one authorized Android device. The reader targets the English Cyclist 5.4.8 layout
+Connect one authorized Android device. If a watch or emulator also appears in ADB, select the
+phone locally with `ANDROID_SERIAL`. The reader targets the English Cyclist 5.4.8 layout
 on a Pixel 9 Pro and the five [tested components](../spec/bike.md). It never taps or writes to the bike.
 
 1. With the bike stationary, connect in Cyclist. Shifting may pause until you disconnect.
@@ -75,7 +76,8 @@ This also requires automatic side detection. After disconnecting, the tool saves
 recognized functions in `data/paddles-*.json`. Open it alongside a Cyclist file or backup on the start
 screen. A difference is saved even if an optional `--compare` check fails. Unknown functions prevent export.
 
-The tool waits up to one minute, requests exit and disconnects. Let cleanup finish even after Ctrl+C.
+The tool waits up to one minute, requests exit and disconnects. If the connection drops during
+exit, the tool discards both readings. Let cleanup finish even after Ctrl+C.
 The press and release must agree on both codes. [Cyclist’s layout](../spec/telemetry.md#wireless-switch-reports)
 defines X and Y. Live readings cannot serve as a settings backup. The tool never changes settings,
 stores credentials or retries a login.

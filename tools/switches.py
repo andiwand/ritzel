@@ -24,6 +24,7 @@ class ButtonCheck:
         self.finished = asyncio.Event()
         self.error = None
         self.listening = False
+        self.lost = False
 
     def make_link(self, provider):
         from swift_click.ble.di2 import Di2Link
@@ -94,6 +95,7 @@ class ButtonCheck:
             self.finished.set()
 
     def disconnected(self, _):
+        self.lost = True
         self.fail("Lost connection. Discarding the readings.")
 
     async def collect(self):
@@ -114,12 +116,14 @@ class ButtonCheck:
         return tuple(self.codes[slot] for slot in self.slots or self.codes)
 
     async def close(self, client):
-        if not client.is_connected:
+        if self.lost or not client.is_connected:
             raise CheckError("Button session interrupted. Check Bluetooth and shifting.")
         # Swift Click's close helper absorbs errors. Require each exit write to succeed.
         try:
             for characteristic, data in self.provider.SESSION_CLOSER:
                 await asyncio.wait_for(self.link.write(client, characteristic, data), timeout=3)
+                if self.lost or not client.is_connected:
+                    raise CheckError("Connection lost during exit.")
         except Exception:
             raise CheckError("Button mode exit unconfirmed. Check Bluetooth and shifting.") from None
         print("Button mode exit sent.", flush=True)

@@ -9,8 +9,9 @@ remain unverified.
 **Source.** The [file reader](../website/app/observations.js) accepts 23 fields. They cover five
 model and firmware pairs, chainrings and cassette, six S1/S2 preview values, three multi-shift
 fields, two adjustments, four button assignments and wireless mode. The [backup](../website/app/backup.js)
-requires two Cyclist captures with matching known values and compatible tooth counts. It excludes
-notes and rejects duplicate timestamps. Older files may have only a date. Different timestamps
+requires two matching Cyclist captures. S2 points must use the selected rings and sprockets.
+Ritzel checks that each S2 transition changes the gear ratio in the indicated direction.
+The reader rejects notes and duplicate timestamps for backups. Older files may have only a date. Different timestamps
 alone cannot prove independence or bike identity. Device identifiers and passkeys are excluded.
 
 **Measured.** Chromium and WebKit exported and reopened the same two records. Changing left X
@@ -50,6 +51,8 @@ apply would leave on this bike. A later screen comparison covers only the visibl
 and the interval label is visible. The web app can rehearse a limit, multi-shift interval,
 S1 or S2 interval, or one adjustment step on a copy. Each check compares all 23 visible fields.
 
+## Wireless mode
+
 **Source.** Cyclist 5.4.8 defines ANT, Bluetooth LE, both and off in `WirelessMode`.
 **Measured.** Only the combined mode was seen on this bike. The other labels and disabled
 multi-shift were tested with synthetic screens. Available choices and recovery remain unknown.
@@ -57,17 +60,13 @@ multi-shift were tested with synthetic screens. Available choices and recovery r
 ## Wireless buttons
 
 **Source.** The [Mac tool](../tools/README.md#run-one-check) exports only four live functions after
-automatic side detection and a confirmed disconnect. The web app compares those four fields only.
-It excludes live reports from backups and from saved-setting verification.
-
-**Measured.** In a second trial Chromium and WebKit compared the direct Mac export with a fresh
-Cyclist reading while left X was remapped. All four functions matched. Only left X differed from
-the backup. After restoration in Cyclist, a new connection confirmed all 23 original fields.
-Ritzel saved and reopened the two matching Cyclist readings from before and after the trial.
+automatic side detection and a confirmed disconnect. The web app compares four live fields
+and checks the 23 Cyclist fields separately. Live reports never count as a backup or saved readback.
 
 **Source.** Cyclist 5.4.8 separates loading switch settings, writing them and receiving a wireless
-write response. [Shimano's instructions](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=89)
-describe a lever press during application. Skipping the press leaves that unit unchanged.
+write response. [Shimano’s Switch guide](https://si.shimano.com/fi/um/7J4MA/switch) calls for
+holding the wireless switch during application. [FAQ NM-5030](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html)
+explains why a configuration session must end before checking normal shifting.
 The [Cyclist FAQ](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html) describes Front
 Shift Next. A [direct read](access.md#live-buttons) confirmed its live code on the left lever.
 
@@ -86,6 +85,11 @@ failed. After the owner woke the bike, Cyclist reconnected and requested both le
 Ritzel compared all 23 fields from this session with the backup. All matched. Cyclist returned
 to the bike list after disconnecting. No write was retried.
 
+**Measured.** In a second trial Chromium and WebKit compared the direct Mac export with a fresh
+Cyclist reading while left X was remapped. All four functions matched. Only left X differed from
+the backup. After restoration in Cyclist, a new connection confirmed all 23 original fields.
+Ritzel saved and reopened the two matching Cyclist readings from before and after the trial.
+
 **Source.** In Cyclist 5.4.8 both ST-R7170 models define X as A and Y as B. The shared wireless
 setter packs four conditions together (A, B, C and S). For each missing entry,
 `STSWUnit.setLoadedValueIfEmpty` takes the matching button's loaded value, or `NONE` if no
@@ -95,10 +99,6 @@ the app's ordinary value for `NONE`. Do not substitute a wireless event code for
 **Source.** `CustomizeSwitchPresenter.onReceiveWriteResponse` checks the pairing field and
 uses the response to update the unit's settings in memory. A refreshed overview can therefore
 reflect the response. The separate read after reconnecting verifies persistence.
-
-**Measured.** Chromium and WebKit reviewed the saved trial files. The live reading fell between
-the two Cyclist captures. Only left X differed during the check. The final 23 fields matched.
-The files contain no bike identifier, so the owner must verify they came from the same bike.
 
 ## Offline switch check
 
@@ -119,9 +119,20 @@ NONE for C and S in the request, absent C and S in the report, and one active pa
 Synthetic tests cover the change and undo, wrong slot, missing or conflicting data and interruption.
 Matching these events does not prove that the bike accepted or saved a change.
 
-**Unknown.** The trials captured no actual request or reply. Verify routing, unused fields,
-timing and replies during a Cyclist change and restore. After interruption, reconnect and
-read the setting before deciding how to recover. Never retry automatically.
+## First write assessment
 
-**Scope.** The backup lacks the active mode, gear position control, separate directional
-limits and pairing data. It cannot restore the full system. The app has no real-bike write path.
+**Measured.** The owner login, live taps, Cyclist change and Cyclist restore worked on one
+RD-R7150 with ST-R7170 levers. The saved files lack the wireless exchange. No Ritzel setting
+write has been sent.
+
+**Unknown.** The following checks remain before [a left X trial](../PLAN.md#3-buttons).
+
+| Check | Evidence still needed |
+|---|---|
+| Target | Match the current left pairing slot to the destination and lever firmware. Never reuse a previous slot. |
+| Scope | Observe the request for both directions. Confirm Y is preserved and C and S cannot overwrite an unbacked setting. |
+| Response | Check event framing, ordering, timing and status against both exchanges. A matching report alone cannot prove persistence. |
+| Recovery | Verify setup exit after interruption. Reconnect and read the actual assignments before offering the original value. Never retry automatically. |
+
+**Source.** The [partial backup](../website/app/backup.js) lacks the active mode, position control,
+directional limits and pairing data. Evaluate those gaps separately for each later operation.

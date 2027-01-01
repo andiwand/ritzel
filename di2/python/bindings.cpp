@@ -55,14 +55,15 @@ PYBIND11_MODULE(_native, module) {
     py::class_<di2_state>(module, "State")
         .def(py::init([] { return di2_state{}; }))
         .def("apply",
-             [](di2_state& state, int event, const py::bytes& payload) {
+             [](di2_state& state, int event, const py::bytes& payload, bool initial) {
                  const std::string_view bytes = payload;
                  // Keep the length check in the shared parser, even for oversized Python inputs.
                  const auto size = bytes.size() > DI2_MAX_VALUE_SIZE
                                        ? DI2_MAX_VALUE_SIZE + 1U
                                        : static_cast<unsigned int>(bytes.size());
-                 di2_apply(&state, event, reinterpret_cast<const std::uint8_t*>(bytes.data()),
-                           size);
+                 const auto apply_event = initial ? di2_apply_initial : di2_apply;
+                 apply_event(&state, event, reinterpret_cast<const std::uint8_t*>(bytes.data()),
+                             size);
              })
         .def("simulate", &di2_simulate)
         .def_readonly("phase", &di2_state::phase)

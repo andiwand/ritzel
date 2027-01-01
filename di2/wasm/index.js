@@ -54,8 +54,8 @@ export async function createDi2(options = {}) {
         value.demoProfile = value.demoProfile ? JSON.parse(value.demoProfile) : null;
         return immutable(value);
       }
-      function apply(event, bytes = empty) {
-        native.apply(event, bytes);
+      function apply(event, bytes = empty, initial = false) {
+        native.apply(event, bytes, initial);
         return snapshot();
       }
       return {
@@ -65,9 +65,9 @@ export async function createDi2(options = {}) {
         disconnect: () => apply(3),
         unsupported: () => apply(4),
         failed: () => apply(5),
-        receive(reading, bytes) {
+        receive(reading, bytes, initial = false) {
           if (!(bytes instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
-          return apply(code(readings, reading, 6), bytes);
+          return apply(code(readings, reading, 6), bytes, initial);
         },
         simulate(scenario) {
           native.simulate(code(scenarios, scenario, 1));

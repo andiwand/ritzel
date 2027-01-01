@@ -98,8 +98,8 @@ class Session:
             _CELLS[s.left_cell], _CELLS[s.right_cell],
         )
 
-    def _apply(self, event: int, value: bytes = b"") -> Snapshot:
-        self._state.apply(event, value)
+    def _apply(self, event: int, value: bytes = b"", initial: bool = False) -> Snapshot:
+        self._state.apply(event, value, initial)
         return self.snapshot
 
     def connect(self) -> Snapshot:
@@ -117,10 +117,10 @@ class Session:
     def failed(self) -> Snapshot:
         return self._apply(5)
 
-    def receive(self, reading: Reading, value: bytes | bytearray | memoryview) -> Snapshot:
+    def receive(self, reading: Reading, value: bytes | bytearray | memoryview, *, initial: bool = False) -> Snapshot:
         if not isinstance(value, (bytes, bytearray, memoryview)):
             raise TypeError("Expected a characteristic value in bytes")
-        return self._apply(_READINGS.index(reading) + 6, bytes(value))
+        return self._apply(_READINGS.index(reading) + 6, bytes(value), initial)
 
     def simulate(self, scenario: Scenario = "ride") -> Snapshot:
         self._state.simulate(_SCENARIOS.index(scenario) + 1)

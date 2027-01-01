@@ -153,6 +153,13 @@ void paddle_taps() {
     check(sample(7, 2, 0xe3) == none && sample(7, 0xe2, 0x23) == conflict, "Wrong release");
     check(sample(7, 2, 0xe3) == none && sample(0, 0x22, 0xe3) == conflict, "Wrong slot");
     check(sample(7, 0x22, 0xe3) == none, "Conflict clears the pending tap");
+    check(sample(7, 2, 0xe3) == none, "Start a new tap");
+    constexpr std::array<std::uint8_t, 3> other{0x33, 0x41, 0x22};
+    constexpr std::array<std::uint8_t, 3> truncated{0x33, 0x41, 0x18};
+    check(reader.receive(other) == none, "Ignore other traffic");
+    check(reader.receive(truncated) == std::unexpected(di2::ParseError::invalid_length),
+          "Truncated switch event invalidates a pending tap");
+    check(sample(7, 0x22, 0xe3) == none, "Do not combine reports across a broken tap");
 }
 
 } // namespace

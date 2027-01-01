@@ -60,7 +60,7 @@ container:frame / size;height:100dvh;background:var(--bg);color:var(--ink);font:
 .hood{fill:light-dark(#4b5156,#596066)}.front{fill:light-dark(#33383c,#454b51)}.crease{stroke:light-dark(#6d747a,#767e85);stroke-width:1.1}.pivot{fill:light-dark(#8b9298,#9aa2a9)}
 .lever{fill:light-dark(#8d949a,#8d959c)}.glint{stroke:#fff9;stroke-width:1.7}
 .ribbed{fill:var(--gold);stroke:var(--card);stroke-width:1}.ribs{stroke:#1d2023a0;stroke-width:1}.smooth{fill:var(--main2);stroke:var(--card);stroke-width:1}
-.frame .key{display:flex;align-items:center;gap:7px}.key::before{content:"";width:11px;height:11px;border-radius:4px;background:var(--main2)}.key.gold::before{background:var(--gold)}
+.frame .key{font-weight:700}
 .shifter label{display:block;margin-top:10px}.shifter label span{display:block;font-size:14px;color:var(--soft)}
 .frame select{width:100%;min-height:46px;margin-top:3px;padding:0 21px 0 10px;border:0;border-radius:12px;appearance:none;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E") right 5px center/17px no-repeat;color:inherit;font:600 16px Archivo,system-ui,sans-serif;letter-spacing:-.045em;text-overflow:ellipsis}
 .modes{display:grid;gap:10px}

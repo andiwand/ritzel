@@ -1,7 +1,7 @@
 // Only these fields can appear in a local observation. No device or account identifiers.
-import { firmwareStatus, releases } from "./firmware.js";
+import { firmwareStatus, releases, version } from "./firmware.js";
 
-const version = /^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/;
+export const cyclist = "Cyclist 5.4.8";
 const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
 const compensation = /^Rear (up|down) [0-4]$/;
 const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
@@ -23,14 +23,17 @@ const fields = new Map([
 ]);
 
 export function parseObservation(json) {
-  const record = JSON.parse(json);
+  return validateObservation(JSON.parse(json));
+}
+
+export function validateObservation(record) {
   const { format, date, source, readings, capturedAt } = record;
   if (capturedAt !== undefined && (typeof capturedAt !== "string" ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(capturedAt) ||
       new Date(capturedAt).toISOString() !== capturedAt.replace("Z", ".000Z") ||
       capturedAt.slice(0, 10) !== date)) throw new Error();
   if (format !== "ritzel-observation-v1" || Object.keys(record).length !== (capturedAt ? 5 : 4) ||
-      !(isLive(record) || ["Cyclist 5.4.8", "Cyclist notes"].includes(source)) ||
+      !(isLive(record) || [cyclist, "Cyclist notes"].includes(source)) ||
       typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date).toISOString().slice(0, 10) !== date ||
       !readings || typeof readings !== "object" || !Object.keys(readings).length) throw new Error();

@@ -10,6 +10,12 @@ unsubscribe();
 link.close();
 const session = api.session();
 try {
+  session.connect();
+  session.ready();
+  session.receive("battery", Uint8Array.of(0));
+  if (session.receive("battery", Uint8Array.of(70), true).battery !== 0) {
+    throw new Error("Initial read replaced a notification");
+  }
   const snapshot: Snapshot = session.simulate("lowBattery");
   if (!snapshot.simulated || snapshot.battery !== 12 || snapshot.rear?.count !== 12) {
     throw new Error("Unexpected simulator state from packed module");

@@ -8,12 +8,14 @@ export const releases = new Map([
   ["BT-DN300", "4.2.0"],
 ]);
 
+export const version = /^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/;
+
 export function firmwareStatus(model, installed) {
   const key = model?.trim().toUpperCase();
   const listed = releases.get(key === "ST-R7170" ? "ST-R7170-L" : key);
-  const version = installed?.trim();
-  if (!listed || !version || !/^[1-9]\d{0,2}\.\d{1,3}\.\d{1,3}$/.test(version)) return "Unverified";
-  const parts = version.split(".").map(Number);
+  const value = installed?.trim();
+  if (!listed || !value || !version.test(value)) return "Unverified";
+  const parts = value.split(".").map(Number);
   for (const [i, expected] of listed.split(".").map(Number).entries()) {
     if (parts[i] < expected) return `Newer listed · ${listed}`;
     if (parts[i] > expected) return "Ahead of list";

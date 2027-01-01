@@ -11,6 +11,7 @@ class Client:
         self.lost = disconnected_callback
         self.services = self
         self.handlers = {}
+        self.is_connected = False
         self.disconnect = AsyncMock()
         device.client = self
 
@@ -81,6 +82,28 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[-1].phase, "connected")
 
     @patch.object(ble, "BleakClient", Client)
+    async def test_unconfirmed_disconnect_blocks_reconnect_and_can_be_retried(self):
+        choice = ble.Choice(None, SimpleNamespace())
+        async with ble.Bike() as bike:
+            await bike.connect(choice)
+            client = choice._device.client
+            client.disconnect.side_effect = OSError("private")
+            with self.assertRaisesRegex(ble.LinkError, "^Check Bluetooth disconnection$"):
+                await bike.disconnect()
+            client.handlers["battery"](None, b"\x05")
+            self.assertIsNone(bike.snapshot.battery)
+            with self.assertRaisesRegex(ble.LinkError, "Disconnect before"):
+                await bike.connect(choice)
+            client.disconnect.side_effect = None
+            client.is_connected = True
+            with self.assertRaisesRegex(ble.LinkError, "Check Bluetooth"):
+                await bike.disconnect()
+            client.is_connected = False
+            await bike.disconnect()
+            self.assertEqual(client.disconnect.await_count, 3)
+            self.assertEqual((await bike.connect(choice)).battery, 85)
+
+    @patch.object(ble, "BleakClient", Client)
     async def test_wrong_device_and_cancellation(self):
         choice = ble.Choice(None, SimpleNamespace())
         bike = ble.Bike()
@@ -94,6 +117,30 @@ class TransportTest(unittest.IsolatedAsyncioTestCase):
                 await bike.connect(choice)
         choice._device.client.disconnect.assert_awaited_once()
         self.assertEqual(bike.snapshot.phase, "idle")
+
+    @patch.object(ble, "BleakClient", Client)
+    async def test_independent_gear_and_shifter_reads(self):
+        cells = bytes.fromhex("061112000007")
+        gears = bytes(5) + bytes([5, 12]) + bytes(10)
+
+        async def read(client, item):
+            client.handlers[item.key](item, notification)
+            return initial
+
+        gear = SimpleNamespace(properties=["read", "notify"], key="gears")
+        for notification, initial, rear, left in [
+            (gears, cells, 5, "high"),
+            (cells, gears, 5, "high"),
+            (cells, bytes.fromhex("061112000000"), None, "high"),
+            (bytes(17), gears, 5, None),
+            (bytes(6), cells, None, "high"),
+        ]:
+            async with ble.Bike() as bike:
+                with patch.object(Client, "get_characteristic", side_effect=[gear, None, None, None]), \
+                        patch.object(Client, "read_gatt_char", read):
+                    state = await bike.connect(ble.Choice(None, SimpleNamespace()))
+                self.assertEqual(state.rear and state.rear.number, rear)
+                self.assertEqual(state.left_cell, left)
 
     @patch.object(ble, "BleakClient", Client)
     async def test_notification_wins_over_delayed_read(self):

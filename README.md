@@ -6,53 +6,51 @@
 
 [Open Ritzel](https://andiwand.github.io/ritzel/) · [Plan](PLAN.md) · [Changelog](CHANGELOG.md)
 
-Try the **demo bike** to test button assignments, S1/S2 shift profiles, multi-shift and derailleur adjustment.
-Choose a drivetrain and preview gear changes. The [Cyclist checklist](spec/cyclist.md) tracks remaining gaps.
-Changes stay in memory until you leave the demo. Install the web app to use it offline.
+| Mode | What you can do |
+|---|---|
+| Real bike | Read gear positions and available battery, model and firmware data. **No setting changes.** |
+| Demo bike | Try button assignments, S1/S2, multi-shift and adjustments. Edits expire when you leave. |
+| Local files | Compare Cyclist readings, save a partial backup and rehearse a change on a copy. |
 
-**Real bikes are read-only.** Ritzel requests gear positions, battery level, model and firmware over Web Bluetooth.
-[Chrome and the Python adapter](spec/access.md) both read gear and battery data from an RD-R7150 on macOS.
-Shifter battery levels may be missing on some connections.
+Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
+The Android app is a preview with no Bluetooth or internet access.
+
+## Connect a bike
+
+1. Keep the bike stationary and disconnect E-TUBE.
+2. Select **Connect your bike** and choose your own bike. The browser handles Bluetooth permissions.
+3. Disconnect and confirm normal shifting before riding.
+
+[Chrome on macOS and the Python adapter](spec/access.md) read gears and battery data on an RD-R7150.
+Shifter levels can be intermittent. Without [Web Bluetooth](https://caniuse.com/web-bluetooth), use the demo
+or local files. The website never asks for a passkey.
 
 ## Check firmware offline
 
-Choose **Check firmware without connecting** and enter the component versions shown in E-TUBE.
-Ritzel also compares versions reported over Bluetooth. The [dated list](spec/cyclist.md#offline-firmware-list)
-covers the rear and front derailleurs, both shifters and battery. If an ST-R7170 version is missing,
-load both levers in Cyclist’s Switch screen and return to Update. Shimano describes
-[wired updates for the levers](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html).
+Choose **Check firmware without connecting**. Enter the component versions from E-TUBE.
+Ritzel compares them with a [dated list](spec/cyclist.md#offline-firmware-list). The Bluetooth LE
+version reported by the test bike is separate from the derailleur version.
+
+For missing ST-R7170 versions, load both levers on Cyclist’s Switch screen and return to Update.
+Shimano describes [wired updates for the levers](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html).
+Use Shimano’s app for updates and recovery.
 
 ## Back up Cyclist readings
 
 1. Use the [Android screen reader](tools/README.md#read-cyclist-screens) in two separate Cyclist
    sessions on the same bike. Disconnect between sessions.
-2. On the start screen, choose **Back up or compare Cyclist readings**. Open both JSON files.
+2. Choose **Back up or compare Cyclist readings** on the start screen. Open both JSON files.
    If all 23 fields match, **Save partial backup** downloads both readings in one file.
-3. Reopen the backup to try one change on a copy. Choose left X, a multi-shift limit or interval,
-   an S1 or S2 interval, or a single adjustment step. Undo resets the copy.
-4. Open the backup with a fresh Cyclist file to check the result. Add a [live paddle file](tools/README.md#run-one-check)
-   from between the two readings to see all four buttons before, during and after a change.
-   If the backup already contains both readings, just add the live file. This check needs capture times.
+3. Reopen the backup to try left X, a shift interval, a multi-shift limit or one adjustment step
+   on a copy. Open it with a fresh Cyclist file to check a later reading.
 
-Files stay local. The [backup](spec/backup.md) covers the visible values, including five firmware
-versions. It cannot restore the bike. Open one reading to check firmware or compare two readings
-to see which values differ or remain unknown.
+To review a paddle change, add a [Mac live reading](tools/README.md#run-one-check) captured
+between the two Cyclist readings. If the backup already contains both, open it with just the live file.
+The review needs UTC capture times.
 
-## Connect a bike
-
-Use Chrome or Edge on Android, Windows or macOS. [Browsers without Web Bluetooth](https://caniuse.com/web-bluetooth)
-can run the demo. The Android app currently has only a start screen and no internet permission.
-
-1. With your bike stationary, disconnect E-TUBE.
-2. Select **Connect your bike** and choose your own bike in the browser. Readings stay on your device.
-3. Disconnect and check that the bike shifts normally before riding.
-
-Ritzel can't read or change saved settings directly over Bluetooth yet. Future changes require the owner's
-passkey, a verified backup of all affected settings and a fresh read after each change.
-Keep Shimano's app for firmware updates and recovery.
-The [Mac tool](tools/README.md#run-one-check) can save four live paddle functions for comparison with a Cyclist
-reading or backup. Live readings alone cannot confirm a saved setting.
-The website never asks for a passkey.
+Files stay local and contain no bike identifier. Check that they belong to the same bike.
+A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify
+a saved setting. [The plan](PLAN.md#3-buttons) lists the checks needed before a first write.
 
 ## Build and test the library
 
@@ -72,7 +70,8 @@ The library has no Android, Bluetooth or third-party dependencies.
 With Emscripten and Node.js on the path (tested with Emscripten 3.1.73 and Node.js 24), run
 
 ```sh
-emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON
+emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON \
+  -DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0
 cmake --build build/wasm
 ctest --test-dir build/wasm --output-on-failure
 (cd build/wasm/wasm/dist && npm pack --ignore-scripts)
@@ -90,16 +89,15 @@ python -m pip install ./di2
 python -c 'from ritzel_di2 import Session; print(Session().simulate().rear)'
 ```
 
-The simulator works offline. Install `'./di2[ble]'` for the [optional Bluetooth adapter](di2/python/README.md).
+Run `python -m pip install './di2[ble]'` for the [optional Bluetooth adapter](di2/python/README.md).
+Run `python -m unittest discover -s di2/python/tests` to test with simulated devices.
 
 ## Build the web app
 
-The site bundles the app, font and library for offline use. The page forbids `eval`, so disable dynamic execution
-when linking WebAssembly. Use a dedicated output directory.
+Build the [WebAssembly package](#build-the-webassembly-package) first. Its linker flag disables dynamic
+execution to meet the site’s content security policy. Use a dedicated output directory.
 
 ```sh
-emcmake cmake -S di2 -B build/wasm -DCMAKE_BUILD_TYPE=MinSizeRel -DDI2_WASM=ON -DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0
-cmake --build build/wasm
 node --test website/app/views.test.mjs
 python3 -m unittest discover -s website
 python3 website/build.py build/wasm/wasm/dist build/site/ritzel
@@ -124,6 +122,7 @@ cd android
 |---|---|
 | [`di2/`](di2/) | The C++23 library with decoders, a simulated bike and packages for JavaScript, Kotlin, Swift and Python |
 | [`android/`](android/) | The Android app |
+| [`tools/`](tools/) | Local Cyclist and paddle checks |
 | [`spec/`](spec/) | What is known of the bike, and where it comes from |
 | [`website/`](website/) | The website, which is also the web app |
 | [`design/`](design/) | The design, as one HTML page |

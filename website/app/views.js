@@ -1,7 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
-import { backupIssue, baseline, proposals } from "./backup.js";
+import { backupIssue } from "./backup.js";
 import { compareObservations, isLive, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
@@ -60,9 +60,8 @@ function firmwareCheck() {
 ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
 }
 
-export function backupPanel(backup, readback) {
-  const before = baseline(backup);
-  const options = proposals(before).map(({ field, value }, i) =>
+export function backupPanel(backup, readback, choices) {
+  const options = choices.map(({ field, value }, i) =>
     `<option value="${i}">${field === "Interval" ? "Multi-shift interval" : field} · ${value}</option>`).join("");
   const sources = backup.observations.map(r => `${esc(r.source)} · ${esc(r.capturedAt ?? r.date)}`);
   return `<p><b>Backup of 23 visible fields</b></p>
@@ -141,7 +140,7 @@ export function start(s) {
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare it with a new Cyclist reading, a live paddle file or both. Files stay on this device.</p>
+<p>Open two matching Cyclist readings to save a partial backup. Compare it with a live paddle file, a later Cyclist reading or both. Use one bike. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details>`;
 }
@@ -270,10 +269,10 @@ function previewControls(s) {
 <small>${hold ? "Tap Hold to preview a long press. " : ""}Timings are examples.</small></div>`;
 }
 
-function buttonSelect(s, key, ribbed) {
-  const label = ribbed ? "Ribbed" : "Smooth";
-  return `<label><span class="key${ribbed ? " gold" : ""}">${label}</span>${select(s, key)}</label>
-${act("test", "Try " + label.toLowerCase(), "try", `data-key="${key}" aria-label="Try ${settings[key].name}"`)}`;
+function buttonSelect(s, side, label) {
+  const key = side + label;
+  return `<label><span class="key">${label}</span>${select(s, key)}</label>
+${act("test", "Try " + label, "try", `data-key="${key}" aria-label="Try ${settings[key].name}"`)}`;
 }
 
 // Mirror the right shifter for the left hand.
@@ -287,7 +286,7 @@ const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? 
 <path class="hood" d="M37 58L62 58C79 57 88 53 94 47C101 40 102 31 109 27.5C115 24 124 26 133 31C139 34.5 140 39 137.5 45L126 73C121 76 117 79 112 78L103 82.5C95 86 84 84 79 88C75 91 75.5 94 75 98C66 97 60 93 55 88C48 82 41 75 38.5 69C37 65 36 61 37 58Z"/>
 <path class="front" d="M137.5 45L126 73C123 75 121 70 115 64.5C119 54 122 46 128 43.5C131 42.5 135 43 137.5 45Z"/>
 <path class="crease" d="M62 62C80 62 91 56 98 48M101 79L113 64.5C119 66 122 70 124 74"/><circle class="pivot" cx="115" cy="71.5" r="3"/></g></svg>
-${buttonSelect(s, side + "X", true)}${buttonSelect(s, side + "Y", false)}</div>`;
+${buttonSelect(s, side, "X")}${buttonSelect(s, side, "Y")}</div>`;
 
 function scale(s, key) {
   const value = valueOf(s, key);
@@ -320,7 +319,7 @@ function shifterStatus(s, side) {
 }
 
 const details = {
-  buttons: s => `<p class="text">Assign a function and try it below. D-FLY and RD presses only show the assigned function.</p>
+  buttons: s => `<p class="text">X and Y follow Cyclist’s labels. Try a shift below. D-FLY and RD buttons show their assigned function.</p>
 <div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>
 ${buttonResult(s)}
 ${gearSummary(s)}`,

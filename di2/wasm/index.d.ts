@@ -19,7 +19,7 @@ export interface DemoProfile {
     readonly wireless: readonly string[];
     readonly adjustment: { readonly front: number; readonly rear: number };
   };
-  /** Illustrative settings, never read from a real bike. */
+  /** Demo values only. Never use as a backup. */
   readonly examples: {
     readonly activeMode: string;
     readonly shiftSpeed: string;
@@ -48,7 +48,7 @@ export interface Session {
   disconnect(): Snapshot;
   unsupported(): Snapshot;
   failed(): Snapshot;
-  receive(reading: Reading, value: Uint8Array): Snapshot;
+  receive(reading: Reading, value: Uint8Array, initial?: boolean): Snapshot;
   simulate(scenario: Scenario): Snapshot;
   close(): void;
 }

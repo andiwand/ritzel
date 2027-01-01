@@ -1,5 +1,5 @@
 // Offline only. A matching pair covers the visible Cyclist fields, never a full bike restore.
-import { compareObservations, isLive, paddles, parseObservation } from "./observations.js";
+import { compareObservations, cyclist, isLive, paddles, validateObservation } from "./observations.js";
 import { cassettes } from "./demo.js";
 
 const format = "ritzel-backup-v1";
@@ -11,15 +11,17 @@ function validProfile(r) {
   const [big, small] = r.Chainrings.match(/\d+/g).map(Number);
   const cogs = cassettes[Number(r.Cassette.match(/(\d+)T$/)[1])];
   for (const [direction, from, to] of [["up", small, big], ["down", big, small]]) {
-    const [a, b, c, d] = r["S2 " + direction].match(/\d+/g).map(Number);
-    if (a !== from || c !== to || !cogs.includes(b) || !cogs.includes(d)) return false;
+    const [ring, cog, nextRing, nextCog] = r["S2 " + direction].match(/\d+/g).map(Number);
+    if (ring !== from || nextRing !== to || !cogs.includes(cog) || !cogs.includes(nextCog)) return false;
+    const change = nextRing / nextCog - ring / cog;
+    if (direction === "up" ? change <= 0 : change >= 0) return false;
   }
   return true;
 }
 
 export function backupIssue(records) {
   if (records.length !== 2) return "Choose two readings to save a backup of the visible fields.";
-  if (records.some(r => r.source !== "Cyclist 5.4.8")) {
+  if (records.some(r => r.source !== cyclist)) {
     return "Notes are for comparison. Use two Cyclist screen readings to save a backup.";
   }
   const checks = compareObservations(records);
@@ -34,7 +36,7 @@ export function backupIssue(records) {
 }
 
 export function makeBackup(records) {
-  const observations = records.map(record => parseObservation(JSON.stringify(record)));
+  const observations = structuredClone(records).map(validateObservation);
   const issue = backupIssue(observations);
   if (issue) throw new Error(issue);
   return { format, scope, missing: [...gaps], observations };
@@ -42,7 +44,7 @@ export function makeBackup(records) {
 
 export function parseFile(json) {
   const file = JSON.parse(json);
-  if (file?.format !== format) return parseObservation(json);
+  if (file?.format !== format) return validateObservation(file);
   if (Object.keys(file).length !== 4 || file.scope !== scope || !Array.isArray(file.observations) ||
       JSON.stringify(file.missing) !== JSON.stringify(gaps)) throw new Error();
   return makeBackup(file.observations);
@@ -64,7 +66,7 @@ export function baseline(backup) {
 export function reviewTrial(files) {
   const backup = files.find(file => file.observations);
   const live = files.find(isLive);
-  const recheck = files.find(file => file.source === "Cyclist 5.4.8");
+  const recheck = files.find(file => file.source === cyclist);
   if (files.length === 3 && !(backup && live && recheck)) throw new Error();
   if (!backup || !live) return null;
 
@@ -117,6 +119,7 @@ export function checkChange(before, { field, value }, after) {
   const checks = compareObservations([before, after]);
   const changed = checks.filter(c => c.status === "Different").map(c => c.name);
   let result;
+  if (after.source && after.source !== cyclist) throw new Error();
   if (after.source && !newer(after, before)) {
     result = "Reading is not newer than the backup";
   } else if (checks.some(c => c.status === "Unknown")) result = "Incomplete reading";

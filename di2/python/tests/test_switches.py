@@ -174,6 +174,13 @@ class ButtonTest(unittest.IsolatedAsyncioTestCase):
             await task
         self.link.write.assert_awaited_once()
 
+    async def test_link_loss_during_exit_discards_completed_taps(self):
+        self.link.write.side_effect = lambda client, *_: self.reader.disconnected(client)
+        task = await self.open()
+        self.send(frame(0, 2, 0xe3), frame(0, 0x22, 0xe3), frame(1, 5, 0xe4), frame(1, 0x25, 0xe4))
+        with self.assertRaisesRegex(CheckError, "exit unconfirmed"):
+            await task
+
     async def test_exit_failure_overrides_success(self):
         self.link.write.side_effect = OSError("private")
         task = await self.open()

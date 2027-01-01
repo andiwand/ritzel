@@ -1,10 +1,9 @@
 // Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
 import { observeReadings } from "./readings.js";
-import { isLive } from "./observations.js";
+import { openFiles } from "./records.js";
 import { firmwareStatus } from "./firmware.js";
-import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
-import { app, backupActions, backupPanel, observationTable, start, trialReview } from "./views.js";
+import { app, start } from "./views.js";
 import { holdSteps, paired, preview, profile, settings, storageKey, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
@@ -167,102 +166,8 @@ landing.addEventListener("input", ({ target }) => {
   if (model) target.nextElementSibling.textContent = target.value ? firmwareStatus(model, target.value) : "";
 });
 
-function openRecords(output, files) {
-  const review = reviewTrial(files);
-  if (review) {
-    output.innerHTML = trialReview(review);
-    return;
-  }
-  const backup = files.find(file => file.observations);
-  if (!backup) {
-    output.innerHTML = backupActions(files) + observationTable(files);
-    const save = output.querySelector("[data-save-backup]");
-    if (save) save.onclick = () => {
-      const saved = makeBackup(files);
-      const json = JSON.stringify(saved, null, 2);
-      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `ritzel-backup-${baseline(saved).date}.json`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    };
-    return;
-  }
-  const before = baseline(backup);
-  const after = files.find(file => file !== backup);
-  if (isLive(after)) {
-    output.innerHTML = observationTable([before, after], ["Backup", after.source]);
-    return;
-  }
-  if (after && after.source !== "Cyclist 5.4.8") throw new Error();
-  output.innerHTML = backupPanel(backup, after) + '<div data-comparison></div>';
-  const table = output.querySelector("[data-comparison]");
-  const original = observationTable(after ? [before, after] : [before], ["Backup", "Reading"]);
-  table.innerHTML = original;
-  const select = output.querySelector("[data-proposal]");
-  if (!select) return;
-  const choices = proposals(before);
-  const selected = () => choices[select.selectedIndex];
-  const trial = output.querySelector("[data-trial]");
-  const undo = output.querySelector("[data-restore]");
-  const result = output.querySelector("[data-result]");
-  const copy = { date: before.date, readings: { ...before.readings } };
-  function report() {
-    const check = checkChange(before, selected(), after ?? copy);
-    result.textContent = `${check.result}. Original · ${check.original}. ${after ? "Reading" : "Copy"} · ${check.observed}.`;
-  }
-  function preview() {
-    const { field, value } = selected();
-    result.textContent = `${field} · ${before.readings[field]} → ${value}`;
-  }
-  select.onchange = preview;
-  preview();
-  trial.onclick = () => {
-    if (!after) {
-      const { field, value } = selected();
-      copy.readings[field] = value;
-      table.innerHTML = observationTable([before, copy], ["Backup", "Copy"]);
-      select.disabled = true;
-      trial.hidden = true;
-      undo.hidden = false;
-      undo.focus();
-    }
-    report();
-  };
-  undo.onclick = () => {
-    const { field } = selected();
-    copy.readings[field] = before.readings[field];
-    table.innerHTML = original;
-    select.disabled = false;
-    trial.hidden = false;
-    undo.hidden = true;
-    report();
-    trial.focus();
-  };
-}
+landing.addEventListener("change", openFiles);
 
-landing.addEventListener("change", async ({ target }) => {
-  if (!target.matches("[data-observations]")) return;
-  const output = target.nextElementSibling;
-  const files = target.files;
-  output.replaceChildren();
-  if (!files.length) return;
-  try {
-    if (files.length > 3 || [...files].some(file => file.size > 16384)) throw new Error();
-    const records = await Promise.all([...files].map(async file => parseFile(await file.text())));
-    if (files === target.files) openRecords(output, records);
-  } catch {
-    if (files === target.files) {
-      const error = document.createElement("p");
-      error.setAttribute("role", "status");
-      error.textContent = files.length === 3
-        ? "Choose a backup, a later live paddle file and a final Cyclist reading. Each needs a capture time."
-        : "Choose up to two Cyclist or live paddle files, or a backup with one optional reading.";
-      output.replaceChildren(error);
-    }
-  }
-});
 document.addEventListener("change", event => {
   const { key } = event.target.dataset;
   if (!key) return;

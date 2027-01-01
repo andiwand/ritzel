@@ -49,14 +49,15 @@ class Session {
         di2_simulate(&state, scenario);
     }
 
-    void apply(int event, const emscripten::val& input) {
+    void apply(int event, const emscripten::val& input, bool initial) {
         std::array<std::uint8_t, DI2_MAX_VALUE_SIZE> bytes{};
         const auto size = input["length"].as<unsigned int>();
         if (size > 0 && size <= bytes.size()) {
             auto view = emscripten::val(emscripten::typed_memory_view(size, bytes.data()));
             view.call<void>("set", input);
         }
-        di2_apply(&state, event, bytes.data(), size);
+        const auto apply_event = initial ? di2_apply_initial : di2_apply;
+        apply_event(&state, event, bytes.data(), size);
     }
 
     emscripten::val snapshot() const {

@@ -61,7 +61,8 @@ test("demos are isolated from real sessions", () => {
     [demo.model, "FD-R7150", "ST-R7170-L", "ST-R7170-R", "BT-DN300"]);
   assert.equal(demo.firmware, demo.demoProfile.components[0].firmware);
   assert.deepEqual(demo.demoProfile.settings.adjustment, { front: 0, rear: -2 });
-  assert.equal(demo.demoProfile.examples.buttons.rightX, "rearUp");
+  assert.equal(demo.demoProfile.examples.buttons.rightX, "rearDown");
+  assert.equal(demo.demoProfile.examples.buttons.rightY, "rearUp");
   assert.throws(() => { demo.demoProfile.components[0].model = "replacement"; }, TypeError);
   assert.equal(demo.battery, 86);
   assert.equal(demo.rear.number, 7);
