@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <di2/session.h>
+#include <di2/settings.hpp>
 #include <di2/telemetry.hpp>
 #include <pybind11/pybind11.h>
 #include <string_view>
@@ -10,6 +11,15 @@ PYBIND11_MODULE(_native, module) {
     module.def("service", &di2_service);
     module.def("characteristic", &di2_characteristic);
     module.def("advertisement", &di2_advertisement_service);
+    module.def("parse_setting", [](const py::bytes& payload) -> py::object {
+        const std::string_view bytes = payload;
+        const auto setting =
+            di2::parse_setting({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        if (!setting) {
+            return py::none();
+        }
+        return py::make_tuple(setting->name, setting->value);
+    });
     module.def("shifter_slots", [](const py::bytes& payload) -> py::object {
         const std::string_view bytes = payload;
         const auto cells = di2::parse_shifter_cells(
@@ -77,6 +87,11 @@ PYBIND11_MODULE(_native, module) {
         .def_readonly("rear_count", &di2_state::rear_count)
         .def_readonly("front", &di2_state::unverified_front)
         .def_readonly("front_count", &di2_state::front_count)
+        .def_property_readonly("shift_mode",
+                               [](const di2_state& state) { return state.shift_mode; })
+        .def_property_readonly("chainrings",
+                               [](const di2_state& state) { return state.chainrings; })
+        .def_property_readonly("cassette", [](const di2_state& state) { return state.cassette; })
         .def_property_readonly("model", [](const di2_state& state) { return state.model; })
         .def_property_readonly("firmware", [](const di2_state& state) { return state.firmware; })
         .def_property_readonly("profile", &di2_demo_profile);

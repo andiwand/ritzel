@@ -2,25 +2,21 @@
 
 import asyncio
 
-from ritzel_di2 import PaddleReader, shifter_slots, uuid
+from ritzel_di2 import PaddleReader, parse_setting, shifter_slots, uuid
 
 SLOT_WAIT = 5
 TAP_TIMEOUT = 60
+SETTLE_TIME = 1
 
 
 class CheckError(Exception):
     """Only these fixed messages may be displayed."""
 
 
-class ButtonCheck:
-    def __init__(self, provider, *, require_slots=False):
+class SetupCheck:
+    def __init__(self, provider):
         self.provider = provider
-        self.require_slots = require_slots
         self.link = self.make_link(provider)
-        self.reader = PaddleReader()
-        self.slots = None
-        self.codes = {}
-        self.notifications = 0
         self.finished = asyncio.Event()
         self.error = None
         self.listening = False
@@ -31,7 +27,7 @@ class ButtonCheck:
 
         class QuietLink(Di2Link):
             def notification(link, source):
-                if source == provider.PCE_RESPONSE:
+                if source == self.response:
                     return self.receive
                 return lambda *_: None
 
@@ -54,7 +50,102 @@ class ButtonCheck:
         self.error = CheckError(message)
         self.finished.set()
 
-    async def identify(self, client):
+    def disconnected(self, _):
+        self.lost = True
+        self.fail("Lost connection. Discarding the readings.")
+
+    async def close(self, client):
+        if self.lost or not client.is_connected:
+            raise CheckError("Button session interrupted. Check Bluetooth and shifting.")
+        # Swift Click's close helper absorbs errors. Require each exit write to succeed.
+        try:
+            for characteristic, data in self.provider.SESSION_CLOSER:
+                await asyncio.wait_for(self.link.write(client, characteristic, data), timeout=3)
+                if self.lost or not client.is_connected:
+                    raise CheckError("Connection lost during exit.")
+        except Exception:
+            raise CheckError("Button mode exit unconfirmed. Check Bluetooth and shifting.") from None
+        print("Button mode exit sent.", flush=True)
+
+    async def read(self, client):
+        try:
+            await self.prepare(client)
+        except (CheckError, TimeoutError):
+            raise
+        except Exception:
+            raise CheckError("Preflight failed before button mode.") from None
+        # A half-open session can leave shifting paused. Finish opening before closing on cancel.
+        opener = asyncio.create_task(asyncio.wait_for(self.link.send_opener(client), timeout=15))
+        try:
+            try:
+                await asyncio.shield(opener)
+            except asyncio.CancelledError:
+                await asyncio.gather(opener, return_exceptions=True)
+                raise
+            except Exception:
+                raise CheckError("Could not open button mode. No retry.") from None
+            if self.lost or not client.is_connected:
+                raise CheckError("Connection lost while opening button mode.")
+            return await self.collect()
+        finally:
+            self.listening = False
+            closer = asyncio.create_task(self.close(client))
+            try:
+                await asyncio.shield(closer)
+            except asyncio.CancelledError:
+                await closer
+                raise
+
+
+class SettingsCheck(SetupCheck):
+    """Observe the setup traffic without asking for more data."""
+
+    def __init__(self, provider):
+        self.response = provider.FREE_RESPONSE
+        super().__init__(provider)
+        self.fields = {}
+        self.conflicts = set()
+
+    async def prepare(self, client):
+        if self.error or not client.is_connected:
+            raise CheckError("Connection lost before button mode.")
+        self.fields.clear()
+        self.conflicts.clear()
+        self.listening = True
+
+    def receive(self, _, data):
+        if not self.listening or self.error:
+            return
+        field = parse_setting(bytes(data))
+        if field is None:
+            return
+        name, value = field
+        if name in self.conflicts:
+            return
+        if self.fields.setdefault(name, value) != value:
+            del self.fields[name]
+            self.conflicts.add(name)
+
+    async def collect(self):
+        await asyncio.sleep(SETTLE_TIME)
+        if self.error:
+            raise self.error
+        if not self.fields:
+            raise CheckError("No consistent settings received. No file saved.")
+        return self.fields.copy()
+
+
+class ButtonCheck(SetupCheck):
+    def __init__(self, provider, *, require_slots=False):
+        self.response = provider.PCE_RESPONSE
+        super().__init__(provider)
+        self.require_slots = require_slots
+        self.reader = PaddleReader()
+        self.slots = None
+        self.codes = {}
+        self.notifications = 0
+
+    async def prepare(self, client):
         layouts = set()
 
         def battery(_, data):
@@ -94,10 +185,6 @@ class ButtonCheck:
         elif len(self.codes) == 2:
             self.finished.set()
 
-    def disconnected(self, _):
-        self.lost = True
-        self.fail("Lost connection. Discarding the readings.")
-
     async def collect(self):
         self.listening = True
         if self.slots:
@@ -114,45 +201,3 @@ class ButtonCheck:
         if self.error:
             raise self.error
         return tuple(self.codes[slot] for slot in self.slots or self.codes)
-
-    async def close(self, client):
-        if self.lost or not client.is_connected:
-            raise CheckError("Button session interrupted. Check Bluetooth and shifting.")
-        # Swift Click's close helper absorbs errors. Require each exit write to succeed.
-        try:
-            for characteristic, data in self.provider.SESSION_CLOSER:
-                await asyncio.wait_for(self.link.write(client, characteristic, data), timeout=3)
-                if self.lost or not client.is_connected:
-                    raise CheckError("Connection lost during exit.")
-        except Exception:
-            raise CheckError("Button mode exit unconfirmed. Check Bluetooth and shifting.") from None
-        print("Button mode exit sent.", flush=True)
-
-    async def read(self, client):
-        try:
-            await self.identify(client)
-        except (CheckError, TimeoutError):
-            raise
-        except Exception:
-            raise CheckError("Lever detection failed before button mode.") from None
-        # A half-open session can leave shifting paused. Finish opening before closing on cancel.
-        opener = asyncio.create_task(asyncio.wait_for(self.link.send_opener(client), timeout=15))
-        try:
-            try:
-                await asyncio.shield(opener)
-            except asyncio.CancelledError:
-                await asyncio.gather(opener, return_exceptions=True)
-                raise
-            except Exception:
-                raise CheckError("Could not open button mode. No retry.") from None
-            if self.lost or not client.is_connected:
-                raise CheckError("Connection lost while opening button mode.")
-            return await self.collect()
-        finally:
-            self.listening = False
-            closer = asyncio.create_task(self.close(client))
-            try:
-                await asyncio.shield(closer)
-            except asyncio.CancelledError:
-                await closer
-                raise

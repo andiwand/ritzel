@@ -194,7 +194,7 @@ def save(directory, readings, day, *, captured_at=None, source="Cyclist 5.4.8"):
     record = {"format": "ritzel-observation-v1", "date": day, "source": source, "readings": readings}
     if captured_at:
         record["capturedAt"] = captured_at
-    prefix = "paddles-" if source == "Live paddles" else "cyclist-"
+    prefix = {"Live paddles": "paddles-", "Di2 settings": "settings-"}.get(source, "cyclist-")
     with tempfile.NamedTemporaryFile("w", dir=directory, encoding="utf-8", prefix=prefix,
                                      suffix=".json", delete=False) as file:
         json.dump(record, file, ensure_ascii=False, indent=2)

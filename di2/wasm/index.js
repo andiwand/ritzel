@@ -38,6 +38,10 @@ export async function createDi2(options = {}) {
   const api = {
     bluetooth: () => bluetooth(api, wasm.advertisement()),
     simulator: scenario => simulator(api, scenario),
+    parseSetting(frame) {
+      if (!(frame instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+      return wasm.parseSetting(frame);
+    },
     readLever(slot, events) {
       if (!Number.isInteger(slot) || slot < 0 || slot > 3) throw new RangeError("Invalid pairing position");
       return validEvents(events) ? wasm.readLever(slot, events) : null;

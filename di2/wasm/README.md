@@ -46,6 +46,10 @@ Nothing in this package configures the bike, contacts a backend or logs peripher
 
 ## Offline switch check
 
+Live 2×12 gear reports can supply provisional `shiftMode`, `chainrings` and `cassette` labels.
+Unknowns are `null`. For a separate 2AFD setup notification, `api.parseSetting(frame)` takes a
+`Uint8Array` and returns `{ name, value }` or `null`. The browser never opens setup.
+
 `api.readLever(slot, events)` checks an isolated Cyclist read from the recorded ST-R7170
 4.3.0 profile. Supply four 10-byte values in order. The request, X press, version reply and
 X release must refer to the same pairing position. The result is `{ slot, liveX, liveY, version }`

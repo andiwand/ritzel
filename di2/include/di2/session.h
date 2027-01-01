@@ -52,6 +52,10 @@ typedef struct di2_state {
     int left_cell;
     int right_cell;
     int has_cell_report;
+    // Provisional labels from the latest 2×12 gear report. Empty when unavailable.
+    char shift_mode[8];
+    char chainrings[12];
+    char cassette[12];
 } di2_state;
 
 // The input is borrowed for this call only. A bad packet preserves earlier valid readings.

@@ -3,12 +3,17 @@
 #include <cstdint>
 #include <cstdlib>
 #include <di2/session.h>
+#include <di2/settings.hpp>
 #include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
 #include <initializer_list>
 #include <span>
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
+    if (di2::parse_setting({data, size}) && size != 10) {
+        std::abort();
+    }
+
     if (size >= 30) {
         const std::array<std::span<const std::uint8_t>, 4> frames{
             {{data, 10}, {data + 10, 10}, {data + 20, 10}, {data + 30, size - 30}}};

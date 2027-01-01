@@ -6,13 +6,16 @@ screens. The second came from the visible screens on a new connection. Both used
 These are independent sessions with the same client. Direct reads of saved settings by Ritzel
 remain unverified.
 
-**Source.** The [file reader](../website/app/observations.js) accepts 23 fields. They cover five
+**Source.** The [file reader](../website/app/observations.js) accepts 23 Cyclist fields. They cover five
 model and firmware pairs, chainrings and cassette, six S1/S2 preview values, three multi-shift
 fields, two adjustments, four button assignments and wireless mode. The [backup](../website/app/backup.js)
 requires two matching Cyclist captures. S2 points must use the selected rings and sprockets.
 Ritzel checks that each S2 transition changes the gear ratio in the indicated direction.
 The reader rejects notes and duplicate timestamps for backups. Older files may have only a date. Different timestamps
 alone cannot prove independence or bike identity. Device identifiers and passkeys are excluded.
+
+**Source.** The [direct settings file](settings.md) carries a separate set of up to ten readings.
+Only the chainring and cassette labels can be compared with the Cyclist backup.
 
 **Measured.** Chromium and WebKit exported and reopened the same two records. Changing left X
 or the hold limit on an in-memory copy and undoing it left the file unchanged. Tests checked
@@ -59,7 +62,7 @@ multi-shift were tested with synthetic screens. Available choices and recovery r
 
 ## Wireless buttons
 
-**Source.** The [Mac tool](../tools/README.md#run-one-check) exports only four live functions after
+**Source.** The [Mac tool](../tools/README.md#run-one-check) with `--save-switches` exports four live functions after
 automatic side detection and a confirmed disconnect. The web app compares four live fields
 and checks the 23 Cyclist fields separately. Live reports never count as a backup or saved readback.
 

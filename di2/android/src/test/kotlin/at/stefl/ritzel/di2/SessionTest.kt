@@ -7,6 +7,19 @@ import org.junit.Test
 
 class SessionTest {
     @Test
+    fun gearLabels() {
+        val session = Session()
+        session.connect()
+        session.ready()
+        val packet = byteArrayOf(0, 5, -1, 2, 2, 7, 12, 0, 0, 0, 0, -8, 8, 6, 0, 18, 0)
+        val live = session.receive(Reading.GEARS, packet)
+        assertEquals("S1", live.shiftMode)
+        assertEquals("50 - 34T", live.chainrings)
+        assertEquals("11 - 34T", live.cassette)
+        assertNull(session.disconnect().shiftMode)
+    }
+
+    @Test
     fun demoAndLiveAreSeparate() {
         val session = Session()
         val demo = session.simulate(Scenario.RIDE)

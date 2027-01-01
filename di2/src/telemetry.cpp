@@ -30,6 +30,10 @@ std::expected<Gears, ParseError> parse_gears(std::span<const std::uint8_t> value
         return std::unexpected(ParseError::invalid_length);
     }
 
+    if (value.front() != 0) {
+        return std::unexpected(ParseError::invalid_value);
+    }
+
     // Zero-based byte offsets and provisional limits are documented in spec/telemetry.md.
     const GearPosition rear{value[5], value[6]};
     if (!plausible(rear, 14)) {

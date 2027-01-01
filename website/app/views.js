@@ -2,7 +2,7 @@
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
 import { backupIssue, leftXRecovery } from "./backup.js";
-import { compareObservations, isLive, paddles } from "./observations.js";
+import { compareObservations, isLive, isSettings, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -80,7 +80,7 @@ ${recovery ? `<p data-recovery>${esc(recovery)}</p>` : ""}
 }
 
 export function backupActions(records) {
-  if (records.some(isLive)) return "";
+  if (records.some(isLive) || records.some(isSettings)) return "";
   const issue = backupIssue(records);
   return issue ? `<p>${issue}</p>` : `<p>Save both readings in one file. This covers the visible fields only.</p>
 <button type="button" class="main" data-save-backup>Save partial backup</button>
@@ -120,6 +120,9 @@ export function observationTable(records, labels = []) {
   const table = `<p><b>${summary}</b></p>
 <table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>`;
+  if (records.some(isSettings)) {
+    return table + "<p>Provisional Di2 readings. Only chainrings and cassette overlap with Cyclist. Missing or conflicting values stay unknown.</p>";
+  }
   if (live) return table + "<p>Live functions only. Compare readings from the same bike. This cannot verify saved settings.</p>";
   return `${table}
 <p>S1 and S2 show previews. The active mode and full settings are unknown.</p>
@@ -142,8 +145,8 @@ export function start(s) {
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Open two matching Cyclist readings to save a partial backup. Compare it with a live paddle file, a later Cyclist reading or both. Use one bike. Files stay on this device.</p>
-<input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
+<p>Open two matching Cyclist readings to save a partial backup. Compare it with Di2 settings, live paddles or another Cyclist reading from the same bike. Files stay on this device.</p>
+<input type="file" aria-label="Bike readings and backups" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details>`;
 }
 
@@ -199,6 +202,13 @@ function frontPosition(front, rear) {
   return `<p class="fine" role="status">Reported front position · ${front.number} of ${front.count}${ring ? ` (${ring})` : ""}</p>`;
 }
 
+function gearLabels({ shiftMode, chainrings, cassette }) {
+  const labels = [["Mode", shiftMode], ["Chainrings", chainrings], ["Cassette", cassette]]
+    .filter(([, value]) => value)
+    .map(([name, value]) => name + " " + esc(value));
+  return labels.length ? `<p class="fine">Provisional · ${labels.join(" · ")}</p>` : "";
+}
+
 function bike(s) {
   const { battery, model, firmware, leftCell, rightCell, unverifiedFront: front } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
@@ -206,7 +216,7 @@ function bike(s) {
   return `<h2 tabindex="-1">${bikeTitle(battery, s.demo)}</h2>
 ${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
 ${profile(s) ? gearSummary(s) : ""}
-${s.demo ? "" : frontPosition(front, s.link.snapshot.rear)}
+${s.demo ? "" : frontPosition(front, s.link.snapshot.rear) + gearLabels(s.link.snapshot)}
 <ul class="card list">${parts.map(component).join("")}${s.demo ? "" : cellRow("Left", leftCell) + cellRow("Right", rightCell)}</ul>
 ${!s.demo && (!leftCell || !rightCell) ? '<p class="fine">Missing a shifter level? Disconnect, refresh Status in E-TUBE Maintenance, then disconnect E-TUBE and reconnect here.</p>' : ""}
 <p class="fine">${s.demo ? "Example versions only." : "The reported version may be Bluetooth LE firmware."} ${firmwareNote}</p>

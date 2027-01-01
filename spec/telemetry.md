@@ -16,9 +16,12 @@ specifies one unsigned byte from 0 to 100 percent. A missing reading is distinct
 ## Gear notification
 
 **Source.** Kinora listens on Shimano service `000018ef-5348-494d-414e-4f5f424c4500`,
-characteristic `00002ac1-5348-494d-414e-4f5f424c4500`. Only the 17-byte layout is recognized.
+characteristic `00002ac1-5348-494d-414e-4f5f424c4500`.
 The [source observations](https://github.com/vanderkley/garmin-edge-di2/blob/main/docs/PROTOCOL.md)
 also report 3- and 6-byte packets. These leave the last gear and any warning intact.
+
+**Source.** The 17-byte gear report has type zero at byte 0. See [direct readings](settings.md)
+for the provisional mode, chainring and cassette fields.
 
 **Measured on 2027-01-01.** In a 40-second Bleak check, `2AC1` sent 158 reports of 17 bytes,
 three of 3 bytes and one of 15 bytes. No change in gear was observed. The 15-byte packet triggered

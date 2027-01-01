@@ -15,7 +15,7 @@ from ritzel_di2 import uuid
 from ritzel_di2.ble import scan
 
 from tools.cyclist import SWITCH_FUNCTIONS, save
-from tools.switches import ButtonCheck, CheckError
+from tools.switches import ButtonCheck, CheckError, SettingsCheck
 
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
 CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
@@ -80,7 +80,7 @@ def load_provider():
     return etube
 
 
-def ask_owner(name, *, switches=False, save_switches=False):
+def ask_owner(name, *, switches=False, save_switches=False, settings=False):
     from AppKit import (
         NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
         NSSecureTextField,
@@ -90,13 +90,17 @@ def ask_owner(name, *, switches=False, save_switches=False):
     app.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
     alert = NSAlert.alloc().init()
     action = "Read paddle functions" if switches else "Check Di2 login"
-    alert.setMessageText_(f"Ritzel · {action}")
     notice = (
         "Only continue with the RD-R7150 secured on a stand and shifting normally. "
         "Button mode stops shifting temporarily. Wait for the cue before pressing the paddles."
         if switches else "Shifting may pause."
     )
     storage = "Only the time and four functions will be saved locally." if save_switches else "Nothing will be saved."
+    if settings:
+        action = "Read Di2 settings"
+        notice = "Secure the RD-R7150 bike on a stand. Shifting pauses briefly. Leave the paddles alone."
+        storage = "Only the time and recognized settings will be saved locally."
+    alert.setMessageText_(f"Ritzel · {action}")
     alert.setInformativeText_(
         f"Selected bike: {name}\n\nOnly continue with your own stationary bike. "
         f"Disconnect E-TUBE first. {notice} Enter the bike's six-digit passkey "
@@ -181,7 +185,7 @@ async def check(choice, provider, passkey, *, switches=None):
             stage = "checking the owner login"
             await authenticate(client, provider, passkey)
         if switches:
-            stage = "reading the levers"
+            stage = "reading setup notifications"
             return await switches.read(client)
     except (CheckError, TimeoutError):
         raise
@@ -196,10 +200,14 @@ async def check(choice, provider, passkey, *, switches=None):
             raise
 
 
-async def main(switches=False, compare=None, save_switches=False):
+async def main(switches=False, compare=None, save_switches=False, *, settings=False):
     expected = reference(compare) if compare else None
     provider = load_provider()
-    reader = ButtonCheck(provider, require_slots=save_switches or expected is not None) if switches else None
+    reader = None
+    if settings:
+        reader = SettingsCheck(provider)
+    elif switches:
+        reader = ButtonCheck(provider, require_slots=save_switches or expected is not None)
     print("Looking for one Shimano bike. Keep it stationary.", flush=True)
     for _ in range(12):
         choices = await scan(5)
@@ -210,12 +218,26 @@ async def main(switches=False, compare=None, save_switches=False):
     choice = choices[0]
     if not choice.name.isprintable() or len(choice.name) > 64:
         raise CheckError("Cannot display the bike name safely.")
-    passkey = ask_owner(choice.name, switches=switches, save_switches=save_switches)
+    passkey = ask_owner(
+        choice.name, switches=switches, save_switches=save_switches, settings=settings
+    )
     if passkey is None:
         raise CheckError("Cancelled before connecting.")
     print("Checking login once. Accept any pairing request only for your bike.", flush=True)
     result = await check(choice, provider, passkey, switches=reader)
-    if switches:
+    if settings:
+        print("Bluetooth disconnected. Provisional settings")
+        for name, value in sorted(result.items()):
+            print(f"{name} · {value}")
+        for name in sorted(reader.conflicts):
+            print(f"{name} · Conflicting readings omitted")
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            path = save(Path("data"), result, stamp[:10], captured_at=stamp, source="Di2 settings")
+        except OSError:
+            raise CheckError("Disconnected. Could not save the settings.") from None
+        print("Partial reading saved in", path)
+    elif switches:
         print("Bluetooth disconnected. Live paddle functions in Cyclist’s X/Y order")
         for side, codes in zip(("Left", "Right"), result, strict=True):
             for button, code in zip("XY", codes, strict=True):
@@ -235,7 +257,9 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--settings", action="store_true", help="Pause shifting and save recognized setup readings")
+    mode.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
     parser.add_argument("--compare", type=Path, help="Compare detected levers with a local Cyclist JSON file")
     parser.add_argument("--save-switches", action="store_true", help="Save four live functions locally after disconnect")
     args = parser.parse_args()
@@ -243,7 +267,7 @@ if __name__ == "__main__":
         parser.error("--compare and --save-switches require --switches")
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(args.switches, args.compare, args.save_switches))
+        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings))
     except CheckError as error:
         sys.exit(str(error))
     except TimeoutError:

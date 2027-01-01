@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <di2/session.h>
+#include <di2/settings.hpp>
 #include <di2/switch_trial.hpp>
 #include <emscripten/bind.h>
 #include <span>
@@ -14,6 +15,21 @@ bool copy_event(const emscripten::val& event, std::span<std::uint8_t> bytes) {
     auto view = emscripten::val(emscripten::typed_memory_view(bytes.size(), bytes.data()));
     view.call<void>("set", event);
     return true;
+}
+
+emscripten::val parse_setting(const emscripten::val& frame) {
+    std::array<std::uint8_t, 10> bytes{};
+    if (!copy_event(frame, bytes)) {
+        return emscripten::val::null();
+    }
+    const auto setting = di2::parse_setting(bytes);
+    if (!setting) {
+        return emscripten::val::null();
+    }
+    auto result = emscripten::val::object();
+    result.set("name", std::string(setting->name));
+    result.set("value", setting->value);
+    return result;
 }
 
 emscripten::val read_lever(std::uint8_t slot, const emscripten::val& events) {
@@ -76,6 +92,10 @@ emscripten::val position(int number, int count) {
     return result;
 }
 
+emscripten::val text(const char* label) {
+    return *label ? emscripten::val(std::string(label)) : emscripten::val::null();
+}
+
 class Session {
   public:
     void simulate(int scenario) {
@@ -105,10 +125,11 @@ class Session {
         result.set("leftCell", state.left_cell);
         result.set("rightCell", state.right_cell);
         result.set("unverifiedFront", position(state.unverified_front, state.front_count));
-        result.set("model", state.model[0] ? emscripten::val(std::string(state.model))
-                                           : emscripten::val::null());
-        result.set("firmware", state.firmware[0] ? emscripten::val(std::string(state.firmware))
-                                                 : emscripten::val::null());
+        result.set("model", text(state.model));
+        result.set("firmware", text(state.firmware));
+        result.set("shiftMode", text(state.shift_mode));
+        result.set("chainrings", text(state.chainrings));
+        result.set("cassette", text(state.cassette));
         return result;
     }
 
@@ -118,6 +139,7 @@ class Session {
 } // namespace
 
 EMSCRIPTEN_BINDINGS(ritzel) {
+    emscripten::function("parseSetting", &parse_setting);
     emscripten::function("readLever", &read_lever);
     emscripten::function("checkLeftX", &check_left_x);
     emscripten::class_<Session>("Session")

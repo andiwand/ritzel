@@ -4,6 +4,32 @@ import { pathToFileURL } from "node:url";
 const { createDi2 } = await import(pathToFileURL("index.js"));
 const di2 = await createDi2();
 
+test("gear reports update mode and gearing without setup", () => {
+  const session = di2.session();
+  session.connect();
+  session.ready();
+  const bytes = Uint8Array.of(0, 5, 255, 2, 2, 7, 12, 0, 0, 0, 0, 248, 8, 6, 0, 18, 0);
+  const reading = session.receive("gears", bytes);
+  assert.equal(reading.shiftMode, "S1");
+  assert.equal(reading.chainrings, "50 - 34T");
+  assert.equal(reading.cassette, "11 - 34T");
+  bytes[1] = 6;
+  assert.equal(session.receive("gears", bytes, true).shiftMode, "S1");
+  assert.equal(session.receive("gears", bytes).shiftMode, "S2");
+  assert.equal(session.receive("gears", Uint8Array.of(6, 0, 0, 0, 0, 0)).shiftMode, "S2");
+  assert.equal(session.disconnect().chainrings, null);
+  assert.equal(session.simulate("ride").shiftMode, null);
+  session.close();
+});
+
+test("decode a settings notification without exposing its padding", () => {
+  const frame = Uint8Array.of(0, 0x0b, 0xb0, 18, 0, 1, 2, 3, 4, 5);
+  assert.deepEqual(di2.parseSetting(frame), { name: "Cassette", value: "11 - 34T" });
+  assert.equal(di2.parseSetting(frame.slice(1)), null);
+  assert.equal(di2.parseSetting(new Uint8Array(10)), null);
+  assert.throws(() => di2.parseSetting(Array.from(frame)), TypeError);
+});
+
 test("offline lever reads bind the press, version and release to the requested position", () => {
   const request = Uint8Array.of(0, 0x13, 0x41, 0x20, 0, 1, 3, 0, 0, 0);
   const press = Uint8Array.of(0x33, 0x41, 0x18, 0, 5, 0xe4, 0xe0, 0xe0, 1, 0xff);

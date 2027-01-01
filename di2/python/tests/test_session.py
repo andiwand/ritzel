@@ -1,9 +1,31 @@
 import unittest
 
-from ritzel_di2 import Gear, PaddleReader, Session, SwitchReport, SwitchSample, parse_switch_report, shifter_slots, uuid
+from ritzel_di2 import (
+    Gear, PaddleReader, Session, SwitchReport, SwitchSample,
+    parse_setting, parse_switch_report, shifter_slots, uuid,
+)
 
 
 class SessionTest(unittest.TestCase):
+    def test_gear_settings(self):
+        session = Session()
+        session.connect()
+        session.ready()
+        report = bytearray.fromhex("00 05 ff 02 02 07 0c 00 00 00 00 f8 08 06 00 12 00")
+        result = session.receive("gears", report)
+        self.assertEqual((result.shift_mode, result.chainrings, result.cassette), ("S1", "50 - 34T", "11 - 34T"))
+        report[6] = 11
+        result = session.receive("gears", report)
+        self.assertIsNone(result.shift_mode)
+        self.assertIsNone(result.chainrings)
+        self.assertIsNone(result.cassette)
+
+    def test_settings_notification(self):
+        frame = bytes.fromhex("000ab00600ffff000123")
+        self.assertEqual(parse_setting(frame), ("Chainrings", "50 - 34T"))
+        self.assertIsNone(parse_setting(frame[:-1]))
+        self.assertIsNone(parse_setting(bytes(10)))
+
     def test_battery_slots_require_two_unique_sides(self):
         self.assertEqual(shifter_slots(bytes.fromhex("06121100000f")), (1, 0))
         self.assertEqual(shifter_slots(bytes.fromhex("060011001200")), (1, 3))

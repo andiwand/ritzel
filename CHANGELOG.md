@@ -4,6 +4,8 @@
 
 ### Live readings
 
+- Show provisional mode, chainrings and cassette from 2×12 gear reports. Reject other record types.
+- Save partial Di2 settings on macOS and compare gearing with a Cyclist backup in the browser.
 - Read gears, battery levels and available model and firmware information over Web Bluetooth.
   Verified connection and reconnect in Chrome on macOS with an RD-R7150.
 - Label the reported front position on 2×12 bikes and show both shifter levels when available.

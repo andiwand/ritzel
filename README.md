@@ -22,7 +22,8 @@ The Android app is a preview with no Bluetooth or internet access.
 3. Disconnect and confirm normal shifting before riding.
 
 [Chrome on macOS and the Python adapter](spec/access.md) read gears and battery data on an RD-R7150.
-Shifter levels can be intermittent. Without [Web Bluetooth](https://caniuse.com/web-bluetooth), use the demo
+Shifter levels can be intermittent. The [mode and gearing labels](spec/settings.md) are provisional.
+Without [Web Bluetooth](https://caniuse.com/web-bluetooth), use the demo
 or local files. The website never asks for a passkey.
 
 ## Check firmware offline
@@ -51,6 +52,9 @@ Ritzel shows the original Cyclist choice when only left X differs. Both files ne
 To review a paddle change, add a [Mac live reading](tools/README.md#run-one-check) captured
 between the two Cyclist readings. If the backup already contains both, open it with just the live file.
 The review needs UTC capture times.
+
+The optional [Mac settings check](tools/README.md#run-one-check) saves a separate reading.
+Open it alongside a backup to compare chainrings and cassette.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify

@@ -44,6 +44,11 @@ class SwitchReport:
     switches: tuple[SwitchSample | None, ...]
 
 
+def parse_setting(payload: bytes) -> tuple[str, str] | None:
+    """Return one recognized name and value from a 2AFD notification."""
+    return _native.parse_setting(payload)
+
+
 def shifter_slots(payload: bytes) -> tuple[int, int] | None:
     """Return left and right battery report indices only when both sides are unique."""
     return _native.shifter_slots(payload)
@@ -77,6 +82,9 @@ class Snapshot:
     demo_profile: Mapping[str, object] | None
     left_cell: Cell | None = None
     right_cell: Cell | None = None
+    shift_mode: str | None = None
+    chainrings: str | None = None
+    cassette: str | None = None
 
 
 class Session:
@@ -96,6 +104,7 @@ class Session:
             s.model or None, s.firmware or None,
             _freeze(json.loads(s.profile)) if s.profile else None,
             _CELLS[s.left_cell], _CELLS[s.right_cell],
+            s.shift_mode or None, s.chainrings or None, s.cassette or None,
         )
 
     def _apply(self, event: int, value: bytes = b"", initial: bool = False) -> Snapshot:

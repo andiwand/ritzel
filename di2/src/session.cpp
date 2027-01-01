@@ -1,10 +1,12 @@
 #include <di2/session.h>
+#include <di2/settings.hpp>
 #include <di2/telemetry.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace {
 
@@ -38,6 +40,14 @@ int identifier(std::span<const std::uint8_t> bytes, std::span<char> output) {
     std::ranges::fill(output, '\0');
     std::ranges::copy(bytes, output.begin());
     return DI2_OK;
+}
+
+void label(std::span<char> output, std::string_view text) {
+    if (text.size() >= output.size()) {
+        text = {};
+    }
+    std::ranges::copy(text, output.begin());
+    output[text.size()] = '\0';
 }
 
 void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
@@ -91,6 +101,10 @@ void update(di2_state& state, int event, std::span<const std::uint8_t> bytes) {
             const auto front = gears->unverified_front.value_or(di2::GearPosition{});
             state.unverified_front = front.number;
             state.front_count = front.count;
+            const bool road = front.count == 2 && state.rear_count == 12;
+            label(state.shift_mode, road ? di2::shift_mode(bytes[1]) : "");
+            label(state.chainrings, road ? di2::chainrings(bytes[13], bytes[14]) : "");
+            label(state.cassette, road ? di2::cassette(bytes[15], bytes[16]) : "");
         } else {
             state.error = error(gears.error());
         }
@@ -174,7 +188,7 @@ void di2_simulate(di2_state* state, int scenario) {
     if (state->phase == DI2_CONNECTED && scenario != DI2_DEMO_MISSING) {
         constexpr std::uint8_t model[] = {'R', 'D', '-', 'R', '7', '1', '5', '0'};
         constexpr std::uint8_t firmware[] = {'4', '.', '3', '.', '1'};
-        constexpr std::array<std::uint8_t, 17> gears{0, 0, 0, 1, 2, 7, 12};
+        constexpr std::array<std::uint8_t, 17> gears{0, 0xff, 0, 1, 2, 7, 12};
         const std::uint8_t battery = scenario == DI2_DEMO_LOW_BATTERY ? 12 : 86;
         update(*state, DI2_MODEL, model);
         update(*state, DI2_FIRMWARE, firmware);

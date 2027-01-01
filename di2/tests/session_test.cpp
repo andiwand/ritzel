@@ -31,6 +31,23 @@ int main() {
     di2_apply(&state, DI2_BATTERY, &zero, 1);
     check(state.has_battery && state.battery == 0 && !state.error, "Empty battery");
     check(!*di2_demo_profile(&state), "No demo details on real data");
+    std::array<std::uint8_t, 17> road{0, 5, 255, 2, 2, 7, 12, 0, 0, 0, 0, 248, 8, 6, 0, 18, 0};
+    di2_apply(&state, DI2_GEARS, road.data(), road.size());
+    check(std::string_view(state.shift_mode) == "S1" &&
+              std::string_view(state.chainrings) == "50 - 34T" &&
+              std::string_view(state.cassette) == "11 - 34T",
+          "2x12 gear labels");
+    road[1] = 255;
+    road[14] = 1;
+    road[15] = 0xff;
+    di2_apply(&state, DI2_GEARS, road.data(), road.size());
+    check(!*state.shift_mode && !*state.chainrings && !*state.cassette, "Unknown labels clear");
+    road[1] = 0;
+    road[0] = 7;
+    road[5] = 1;
+    di2_apply(&state, DI2_GEARS, road.data(), road.size());
+    check(!*state.shift_mode && state.rear == 7 && state.error == DI2_INVALID_VALUE,
+          "Other record types cannot replace gear readings");
     std::array<std::uint8_t, 17> gears{0, 0, 0, 255, 255, 5, 12};
     di2_apply(&state, DI2_GEARS, gears.data(), gears.size());
     for (const auto length : {3U, 6U}) {

@@ -18,6 +18,10 @@ assert session.receive("battery", bytes([85])).battery == 85
 session.disconnect()
 ```
 
+The current 2×12 gear report can include provisional `shift_mode`, `chainrings` and `cassette`
+labels. Missing or unrecognized values are `None`. For a separate [setup notification](../../spec/settings.md),
+`parse_setting(payload)` returns a name and value pair or `None`. Neither API opens setup.
+
 Use `parse_switch_report(payload)` for a [Shimano 2AF9 event](../../spec/telemetry.md#wireless-switch-reports).
 It returns the pairing slot and four optional samples, or `None` for an unrecognized packet.
 Each sample keeps the function and state codes. The Bluetooth adapter never requests button mode.

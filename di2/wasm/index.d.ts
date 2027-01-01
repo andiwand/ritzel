@@ -33,6 +33,9 @@ export interface Snapshot {
   readonly problem: "none" | "outOfOrder" | "invalidLength" | "invalidValue";
   readonly simulated: boolean;
   readonly battery: number | null;
+  readonly shiftMode: "Manual" | "S1" | "S2" | null;
+  readonly chainrings: string | null;
+  readonly cassette: string | null;
   readonly leftCell: Cell;
   readonly rightCell: Cell;
   readonly rear: Gear | null;
@@ -53,6 +56,7 @@ export interface Session {
   close(): void;
 }
 export interface Di2 {
+  parseSetting(frame: Uint8Array): { name: string; value: string } | null;
   readLever(slot: number, events: readonly Uint8Array[]):
     { slot: number; liveX: number; liveY: number; version: "4.3.0" } | null;
   checkLeftX(

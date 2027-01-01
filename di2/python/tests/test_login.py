@@ -61,6 +61,34 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
         reader.read.assert_not_called()
         self.client.disconnect.assert_awaited_once()
 
+    async def test_settings_save_only_after_disconnect(self):
+        fields = {"Cassette": "11 - 34T"}
+        reader = SimpleNamespace(preflight=Mock(), disconnected=Mock(), conflicts=set(),
+                                 read=AsyncMock(return_value=fields))
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(login, "load_provider", return_value=self.provider),
+            patch.object(login, "SettingsCheck", return_value=reader),
+            patch.object(login, "ask_owner", return_value=self.credential) as prompt,
+            patch.object(login, "scan", return_value=[self.choice]),
+            patch.object(login, "Path", return_value=Path(folder)),
+            patch("sys.stdout", new_callable=StringIO) as output,
+        ):
+            self.client.disconnect.side_effect = OSError()
+            with self.assertRaisesRegex(login.CheckError, "Disconnection"):
+                await login.main(settings=True)
+            self.assertFalse(list(Path(folder).iterdir()))
+            self.client.disconnect.side_effect = self.disconnect
+            await login.main(settings=True)
+            self.assertTrue(prompt.call_args.kwargs["settings"])
+            [path] = Path(folder).glob("settings-*.json")
+            record = json.loads(path.read_text())
+            self.assertEqual(record["source"], "Di2 settings")
+            self.assertEqual(record["readings"], fields)
+            self.assertEqual(record["date"], record["capturedAt"][:10])
+            self.assertNotIn(self.credential, output.getvalue())
+            self.assertNotIn(self.choice.name, output.getvalue())
+
     async def test_switch_output_uses_cyclist_labels_and_preserves_unknowns(self):
         reader = SimpleNamespace(
             preflight=Mock(), disconnected=Mock(), read=AsyncMock(return_value=((2, 3), (5, 31)))
@@ -73,7 +101,7 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             patch("sys.stdout", new_callable=StringIO) as output,
         ):
             await login.main(switches=True)
-        prompt.assert_called_once_with(self.choice.name, switches=True, save_switches=False)
+        prompt.assert_called_once_with(self.choice.name, switches=True, save_switches=False, settings=False)
         reader.read.assert_awaited_once_with(self.client)
         self.client.disconnect.assert_awaited_once()
         self.assertIn("Left X · Front shift up (2)", output.getvalue())

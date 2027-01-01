@@ -60,6 +60,9 @@ data class Snapshot(
     val demoProfileJson: String? = null,
     val leftCell: CellLevel? = null,
     val rightCell: CellLevel? = null,
+    val shiftMode: String? = null,
+    val chainrings: String? = null,
+    val cassette: String? = null,
 )
 
 /** Use one session per connection attempt. Send callbacks in order on one thread. */
@@ -97,6 +100,9 @@ class Session {
                 raw.demoProfileJson.ifEmpty { null },
                 CellLevel.entries.getOrNull(raw.leftCell - 1),
                 CellLevel.entries.getOrNull(raw.rightCell - 1),
+                raw.shiftMode.ifEmpty { null },
+                raw.chainrings.ifEmpty { null },
+                raw.cassette.ifEmpty { null },
             )
         return snapshot
     }
@@ -116,6 +122,9 @@ private class Raw(
     val model: String,
     val firmware: String,
     val demoProfileJson: String,
+    val shiftMode: String,
+    val chainrings: String,
+    val cassette: String,
 )
 
 private object Native {

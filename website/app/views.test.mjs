@@ -37,6 +37,23 @@ test("missing readings are not zero", () => {
   assert.match(app(real({ battery: 0 })), /0%<\/strong>/);
 });
 
+test("provisional gear labels update even when the gear stays the same", () => {
+  let receive;
+  const seen = [];
+  const stop = observeReadings({ observe(fn) { receive = fn; return () => {}; } },
+    link => seen.push(app(real(link.snapshot))));
+  const gear = { rear: { number: 7, count: 12 }, shiftMode: "S1", chainrings: "50 - 34T", cassette: "11 - 34T" };
+  receive(real(gear).link);
+  receive(real({ ...gear, shiftMode: "S2" }).link);
+  receive(real({ ...gear, shiftMode: "S2", chainrings: null }).link);
+  receive(real().link);
+  stop();
+  assert.match(seen[0], /Provisional · Mode S1 · Chainrings 50 - 34T · Cassette 11 - 34T/);
+  assert.match(seen[1], /Mode S2/);
+  assert.doesNotMatch(seen[2], /Chainrings/);
+  assert.doesNotMatch(seen[3], /Provisional/);
+});
+
 test("the reported front position is independent of the rear gear", () => {
   const rear = { number: 4, count: 12 };
   assert.doesNotMatch(app(real({ rear })), /Reported front/);
@@ -312,6 +329,34 @@ function pair() {
     ...observation(values), capturedAt: `2027-01-01T${time}:00Z`,
   }));
 }
+
+test("direct settings stay separate from Cyclist backups and paddle checks", async () => {
+  const [before, after] = pair();
+  const readings = { Chainrings: "50 - 34T", Cassette: "11 - 36T", "Active shift mode": "S1",
+    "Rear adjustment range": "-18 to 18", "Battery charge": "0%", "Battery capacity": "100%" };
+  const direct = { ...after, source: "Di2 settings", readings };
+  const parsed = parseFile(JSON.stringify(direct));
+  assert.match(observationTable([parsed]), /6 of 10 readings available/);
+  assert.match(observationTable([parsed, parsed]), /6 same · 0 different · 4 unknown/);
+  assert.equal(backupActions([before, parsed]), "");
+  assert.throws(() => makeBackup([before, parsed]));
+  assert.throws(() => observationTable([parsed, { source: "Live paddles" }]));
+  const output = { replaceChildren() {} };
+  const files = [direct, makeBackup([before, after])].map(record => ({
+    size: 1024, text: async () => JSON.stringify(record),
+  }));
+  await openFiles({ target: { matches: () => true, isConnected: true, files, nextElementSibling: output } });
+  assert.match(output.innerHTML, /1 same · 1 different · 8 unknown/);
+  assert.match(output.innerHTML, /Provisional Di2/);
+  assert.doesNotMatch(output.innerHTML, /data-trial|data-save-backup|firmware/);
+  for (const invalid of [{}, { serial: "private" }, { "Rear position": "13" }, { "Front position": 1 },
+    { "Active shift mode": "S3" }, { "Battery charge": "101%" }, { "Rear adjustment": "0" },
+    { "Rear adjustment range": "-1 to 18" }, { Chainrings: null }, before.readings]) {
+    assert.throws(() => parseFile(JSON.stringify({ ...direct, readings: invalid })));
+  }
+  assert.throws(() => parseFile(JSON.stringify({ ...direct, capturedAt: undefined })));
+  assert.throws(() => parseFile(JSON.stringify({ ...direct, source: before.source })));
+});
 
 test("live paddles compare only four functions and cannot form a backup", () => {
   const [before, second] = pair();

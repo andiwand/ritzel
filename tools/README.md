@@ -27,7 +27,7 @@ unknown. The active shift mode is also unknown.
 Keep each run on one bike. Files exclude identifiers, so Ritzel cannot verify which bike they came from.
 These files cannot restore settings.
 
-## Check Di2 login and paddles on macOS
+## Check Di2 login, settings and paddles on macOS
 
 This optional tool tested [one RD-R7150 with ST-R7170 levers](../spec/access.md#live-buttons).
 The website and regular Bluetooth adapters never run it.
@@ -56,6 +56,11 @@ git -C build/swift-click checkout --detach d6c4da2bd07d02a42763b5bc860d784a04783
 
 **Login only** — `python -m tools.check_login` requires two positive replies in order, then disconnects.
 A refusal ends the attempt. Check the bike and passkey in Cyclist before any further check.
+
+**Direct settings** — `python -m tools.check_login --settings` listens for [setup readings](../spec/settings.md).
+**Shifting pauses briefly.** Leave the paddles alone. After exit and disconnect, the tool saves the UTC
+time and consistent fields in `data/settings-*.json`. It skips empty readings. Open one or two files on
+the start screen, or compare one with a Cyclist reading or backup. Only chainrings and cassette overlap.
 
 **Live paddles** — `python -m tools.check_login --switches` logs in, listens for shifter batteries
 for five seconds and opens [button mode](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/docs/DI2.md).

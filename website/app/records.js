@@ -1,5 +1,5 @@
 // Local files only. Rehearsals change a temporary copy and never open Bluetooth.
-import { cyclist, isLive } from "./observations.js";
+import { cyclist, isLive, isSettings } from "./observations.js";
 import { baseline, checkChange, makeBackup, parseFile, proposals, reviewTrial } from "./backup.js";
 import { backupActions, backupPanel, observationTable, trialReview } from "./views.js";
 
@@ -32,7 +32,7 @@ function openRecords(output, files) {
 
 function openBackup(output, backup, after) {
   const before = baseline(backup);
-  if (isLive(after)) {
+  if (isLive(after) || isSettings(after)) {
     output.innerHTML = observationTable([before, after], ["Backup", after.source]);
     return;
   }
@@ -97,7 +97,7 @@ export async function openFiles({ target }) {
       error.setAttribute("role", "status");
       error.textContent = files.length >= 3
         ? "Choose a backup, a later live paddle file and a final Cyclist reading. Each needs a capture time."
-        : "Choose up to two Cyclist or live paddle files, or a backup with one optional reading.";
+        : "Choose one or two compatible readings. Compare a backup with one Cyclist, paddle or Di2 settings file.";
       output.replaceChildren(error);
     }
   }

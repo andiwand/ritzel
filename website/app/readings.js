@@ -1,6 +1,7 @@
 // Repeated notifications should not replace focused controls.
 function sameReadings(a, b) {
   return a.battery === b.battery && a.model === b.model && a.firmware === b.firmware &&
+    a.shiftMode === b.shiftMode && a.chainrings === b.chainrings && a.cassette === b.cassette &&
     a.leftCell === b.leftCell && a.rightCell === b.rightCell &&
     a.unverifiedFront?.number === b.unverifiedFront?.number && a.unverifiedFront?.count === b.unverifiedFront?.count &&
     a.rear?.number === b.rear?.number && a.rear?.count === b.rear?.count;

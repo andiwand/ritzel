@@ -45,6 +45,9 @@ public struct Snapshot: Equatable, Sendable {
     public let unverifiedFront: Gear?
     public let model: String?
     public let firmware: String?
+    public let shiftMode: String?
+    public let chainrings: String?
+    public let cassette: String?
     public let demoProfileJSON: String?
 
     fileprivate init(_ value: di2_state) {
@@ -59,6 +62,9 @@ public struct Snapshot: Equatable, Sendable {
         rightCell = CellLevel(rawValue: value.right_cell)
         rear = Gear(value.rear, value.rear_count)
         unverifiedFront = Gear(value.unverified_front, value.front_count)
+        shiftMode = withUnsafeBytes(of: value.shift_mode) { Self.identifier($0) }
+        chainrings = withUnsafeBytes(of: value.chainrings) { Self.identifier($0) }
+        cassette = withUnsafeBytes(of: value.cassette) { Self.identifier($0) }
         model = withUnsafeBytes(of: value.model) { Self.identifier($0) }
         firmware = withUnsafeBytes(of: value.firmware) { Self.identifier($0) }
     }

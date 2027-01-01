@@ -1,7 +1,9 @@
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <di2/session.h>
 #include <jni.h>
+#include <span>
 #include <type_traits>
 
 // Java owns the session bytes, so no native handle or finalizer is needed.
@@ -47,26 +49,31 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
     if (!type) {
         return nullptr;
     }
-    const auto constructor = env->GetMethodID(
-        type, "<init>", "(IIZIIIIIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    const auto constructor =
+        env->GetMethodID(type, "<init>",
+                         "(IIZIIIIIIILjava/lang/String;Ljava/lang/String;Ljava/lang/String;"
+                         "Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     if (!constructor) {
         return nullptr;
     }
-    state.model[DI2_MAX_VALUE_SIZE] = state.firmware[DI2_MAX_VALUE_SIZE] = 0;
-    const auto model = env->NewStringUTF(state.model);
-    if (!model) {
-        return nullptr;
+    // Session storage is mutable on the JVM. Bound each string before passing it to JNI.
+    for (std::span<char> field : std::array<std::span<char>, 5>{
+             state.model, state.firmware, state.shift_mode, state.chainrings, state.cassette}) {
+        field.back() = '\0';
     }
-    const auto firmware = env->NewStringUTF(state.firmware);
-    if (!firmware) {
-        return nullptr;
+    const std::array<const char*, 6> labels{
+        state.model,      state.firmware,   di2_demo_profile(&state),
+        state.shift_mode, state.chainrings, state.cassette};
+    std::array<jstring, labels.size()> strings{};
+    for (std::size_t i = 0; i < labels.size(); ++i) {
+        strings[i] = env->NewStringUTF(labels[i]);
+        if (!strings[i]) {
+            return nullptr;
+        }
     }
-    const auto demo = env->NewStringUTF(di2_demo_profile(&state));
-    if (!demo) {
-        return nullptr;
-    }
+    const auto& [model, firmware, demo, mode, rings, cassette] = strings;
     return env->NewObject(type, constructor, state.phase, state.error, state.simulated != 0,
                           state.has_battery ? state.battery : -1, state.rear, state.rear_count,
                           state.unverified_front, state.front_count, state.left_cell,
-                          state.right_cell, model, firmware, demo);
+                          state.right_cell, model, firmware, demo, mode, rings, cassette);
 }

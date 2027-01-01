@@ -2,6 +2,18 @@ import XCTest
 import RitzelDi2
 
 final class SessionTests: XCTestCase {
+    func testGearLabels() {
+        var session = Session()
+        session.connect()
+        session.ready()
+        session.receive(.gears, [0, 5, 255, 2, 2, 7, 12, 0, 0, 0, 0, 248, 8, 6, 0, 18, 0])
+        XCTAssertEqual(session.snapshot.shiftMode, "S1")
+        XCTAssertEqual(session.snapshot.chainrings, "50 - 34T")
+        XCTAssertEqual(session.snapshot.cassette, "11 - 34T")
+        session.disconnect()
+        XCTAssertNil(session.snapshot.shiftMode)
+    }
+
     func testReadings() {
         var session = Session()
         session.simulate(.ride)

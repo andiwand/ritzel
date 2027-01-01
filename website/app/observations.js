@@ -8,6 +8,7 @@ const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
 const assignment = /^((Front|Rear) (up|down)|Front next|RD function|D-FLY [1-4])$/;
 export const paddles = ["Left X", "Left Y", "Right X", "Right Y"];
 export const isLive = record => record?.source === "Live paddles";
+export const isSettings = record => record?.source === "Di2 settings";
 const interval = /^(Normal|Slow|Very slow)$/;
 const fields = new Map([
   ...[...releases.keys()].map(model => [model, version]),
@@ -22,6 +23,16 @@ const fields = new Map([
   ["Wireless", /^(ANT\/Bluetooth LE|ANT|Bluetooth LE|Off)$/],
 ]);
 
+const percent = /^(100|[1-9]?\d)%$/;
+const settings = new Map([
+  ["Chainrings", fields.get("Chainrings")], ["Cassette", fields.get("Cassette")],
+  ["Active shift mode", /^(Manual|S1|S2)$/],
+  ["Front position", /^[12]$/], ["Rear position", /^([1-9]|1[0-2])$/],
+  ["Front positions", /^1 to 2$/], ["Rear positions", /^1 to 12$/],
+  ["Rear adjustment range", /^-([2-9]|1[0-8]) to ([1-9]|1[0-8])$/],
+  ["Battery charge", percent], ["Battery capacity", percent],
+]);
+
 export function parseObservation(json) {
   return validateObservation(JSON.parse(json));
 }
@@ -33,14 +44,18 @@ export function validateObservation(record) {
       new Date(capturedAt).toISOString() !== capturedAt.replace("Z", ".000Z") ||
       capturedAt.slice(0, 10) !== date)) throw new Error();
   if (format !== "ritzel-observation-v1" || Object.keys(record).length !== (capturedAt ? 5 : 4) ||
-      !(isLive(record) || [cyclist, "Cyclist notes"].includes(source)) ||
+      !(isLive(record) || isSettings(record) || [cyclist, "Cyclist notes"].includes(source)) ||
       typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date).toISOString().slice(0, 10) !== date ||
       !readings || typeof readings !== "object" || !Object.keys(readings).length) throw new Error();
   if (isLive(record) && (!capturedAt || Object.keys(readings).length !== paddles.length ||
       paddles.some(name => !readings[name]))) throw new Error();
+  const direct = isSettings(record);
+  if (direct && !capturedAt) throw new Error();
+  const allowed = direct ? settings : fields;
   for (const [name, value] of Object.entries(readings)) {
-    if (!fields.has(name) || (value !== null && (typeof value !== "string" || !fields.get(name).test(value)))) {
+    if (!allowed.has(name) || ((direct || value !== null) &&
+        (typeof value !== "string" || !allowed.get(name).test(value)))) {
       throw new Error();
     }
   }
@@ -48,7 +63,10 @@ export function validateObservation(record) {
 }
 
 export function compareObservations(records) {
-  return [...fields.keys()].map(name => {
+  const direct = records.some(isSettings);
+  if (direct && records.some(isLive)) throw new Error();
+  const names = direct ? settings.keys() : fields.keys();
+  return [...names].map(name => {
     const values = records.map(record => record.readings[name] ?? null);
     let status = "";
     if (values.includes(null)) status = "Unknown";

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from tools.switches import ButtonCheck, CheckError
+from tools.switches import ButtonCheck, CheckError, SettingsCheck
 
 
 def frame(slot, x, y):
@@ -14,7 +14,8 @@ class ButtonTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.provider = SimpleNamespace(
             COMMAND_MODE=("start", b"a"), SESSION_OPENER=(("enter", b"b"),),
-            SESSION_CLOSER=(("exit", b"c"),), RESPONSES=("switch",), guard_write=Mock(),
+            SESSION_CLOSER=(("exit", b"c"),), PCE_RESPONSE="switch", FREE_RESPONSE="settings",
+            RESPONSES=("switch", "settings"), guard_write=Mock(),
         )
         self.enterContext(patch("tools.switches.SLOT_WAIT", 0))
         self.client = SimpleNamespace(
@@ -23,6 +24,41 @@ class ButtonTest(unittest.IsolatedAsyncioTestCase):
         self.link = SimpleNamespace(send_opener=AsyncMock(), write=AsyncMock())
         with patch.object(ButtonCheck, "make_link", return_value=self.link):
             self.reader = ButtonCheck(self.provider)
+
+    def settings(self, *frames):
+        self.enterContext(patch("tools.switches.SETTLE_TIME", 0))
+        with patch.object(SettingsCheck, "make_link", return_value=self.link):
+            reader = SettingsCheck(self.provider)
+
+        def opener(_):
+            for value in frames:
+                reader.receive(None, bytes.fromhex(value))
+
+        self.link.send_opener.side_effect = opener
+        return reader
+
+    async def test_only_consistent_fields_from_this_opener(self):
+        reader = self.settings("000ab00600ffff000123", "000ab006000000000000", "000b0005000000000000",
+                               "000b0006000000000000", "000b0005000000000000", "0000", "00404800ffffffffffff")
+        self.assertEqual(reader.response, "settings")
+        reader.receive(None, bytes.fromhex("000bb012000000000000"))
+        self.assertEqual(await reader.read(self.client), {"Chainrings": "50 - 34T"})
+        self.assertEqual(reader.conflicts, {"Active shift mode"})
+        self.link.write.assert_awaited_once_with(self.client, "exit", b"c")
+        self.client.start_notify.assert_not_called()
+        reader.receive(None, bytes.fromhex("000bb012000000000000"))
+        self.assertNotIn("Cassette", reader.fields)
+        self.link.send_opener.side_effect = None
+        with self.assertRaisesRegex(CheckError, "No consistent"):
+            await reader.read(self.client)
+        self.assertEqual(self.link.write.await_count, 2)
+
+    async def test_settings_exit_failure_discards_result(self):
+        reader = self.settings("000ab006000000000000")
+        self.link.write.side_effect = OSError()
+        with self.assertRaisesRegex(CheckError, "exit unconfirmed"):
+            await reader.read(self.client)
+        self.assertFalse(reader.listening)
 
     async def open(self):
         task = asyncio.create_task(self.reader.read(self.client))
