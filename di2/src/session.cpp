@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <iterator>
 #include <span>
 #include <string_view>
 
@@ -22,6 +23,11 @@ constexpr Reading readings[] = {
     {DI2_MODEL, "0000180a-0000-1000-8000-00805f9b34fb", "00002a24-0000-1000-8000-00805f9b34fb"},
     {DI2_FIRMWARE, "0000180a-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb"},
 };
+
+const Reading* find(int event) {
+    const auto* const reading = std::ranges::find(readings, event, &Reading::event);
+    return reading == std::end(readings) ? nullptr : reading;
+}
 
 int error(di2::ParseError reason) {
     return reason == di2::ParseError::invalid_length ? DI2_INVALID_LENGTH : DI2_INVALID_VALUE;
@@ -127,21 +133,13 @@ const char* di2_advertisement_service() {
 }
 
 const char* di2_service(int event) {
-    for (const auto& reading : readings) {
-        if (reading.event == event) {
-            return reading.service;
-        }
-    }
-    return "";
+    const auto* const reading = find(event);
+    return reading ? reading->service : "";
 }
 
 const char* di2_characteristic(int event) {
-    for (const auto& reading : readings) {
-        if (reading.event == event) {
-            return reading.characteristic;
-        }
-    }
-    return "";
+    const auto* const reading = find(event);
+    return reading ? reading->characteristic : "";
 }
 
 void di2_apply(di2_state* state, int event, const unsigned char* data, unsigned int size) {

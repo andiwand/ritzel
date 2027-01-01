@@ -93,9 +93,11 @@ public struct Session {
         di2_simulate(&state, scenario.rawValue)
     }
 
-    public mutating func receive(_ reading: Reading, _ value: [UInt8]) {
+    /// Set `initial` for a discovery read. It never replaces an earlier notification.
+    public mutating func receive(_ reading: Reading, _ value: [UInt8], initial: Bool = false) {
+        let apply = initial ? di2_apply_initial : di2_apply
         value.withUnsafeBufferPointer {
-            di2_apply(&state, reading.rawValue, $0.baseAddress, UInt32(clamping: $0.count))
+            apply(&state, reading.rawValue, $0.baseAddress, UInt32(clamping: $0.count))
         }
     }
 

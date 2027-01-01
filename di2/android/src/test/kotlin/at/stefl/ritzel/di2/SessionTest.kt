@@ -20,6 +20,16 @@ class SessionTest {
     }
 
     @Test
+    fun initialReadKeepsNotification() {
+        val session = Session()
+        session.connect()
+        session.ready()
+        assertEquals(70, session.receive(Reading.BATTERY, byteArrayOf(70), initial = true).battery)
+        session.receive(Reading.BATTERY, byteArrayOf(0))
+        assertEquals(0, session.receive(Reading.BATTERY, byteArrayOf(70), initial = true).battery)
+    }
+
+    @Test
     fun demoAndLiveAreSeparate() {
         val session = Session()
         val demo = session.simulate(Scenario.RIDE)

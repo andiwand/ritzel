@@ -1,13 +1,27 @@
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <di2/session.h>
 #include <di2/settings.hpp>
 #include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
 #include <pybind11/pybind11.h>
+#include <span>
 #include <string_view>
 
 namespace py = pybind11;
+
+namespace {
+// The view borrows from the Python object, which must outlive it.
+std::span<const std::uint8_t> view(const py::bytes& payload) {
+    const std::string_view text = payload;
+    return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+}
+
+py::bytes to_bytes(std::span<const std::uint8_t> data) {
+    return {reinterpret_cast<const char*>(data.data()), data.size()};
+}
+} // namespace
 
 PYBIND11_MODULE(_native, module) {
     module.def("service", &di2_service);
@@ -23,13 +37,9 @@ PYBIND11_MODULE(_native, module) {
             return *trial;
         }))
         .def("request",
-             [](const di2::SwitchTrial& trial) {
-                 const auto bytes = trial.expected_request();
-                 return py::bytes(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-             })
+             [](const di2::SwitchTrial& trial) { return to_bytes(trial.expected_request()); })
         .def("observe", [](di2::SwitchTrial& trial, const py::bytes& payload) {
-            const std::string_view bytes = payload;
-            trial.observe({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            trial.observe(view(payload));
             if (trial.result() == di2::TrialResult::conflict) {
                 throw py::value_error("Unexpected switch event");
             }
@@ -40,7 +50,7 @@ PYBIND11_MODULE(_native, module) {
         if (!request) {
             throw py::value_error("Unknown pairing position");
         }
-        return py::bytes(reinterpret_cast<const char*>(request->data()), request->size());
+        return to_bytes(*request);
     });
     module.def("read_lever", [](std::uint8_t slot, py::tuple frames) -> py::object {
         std::array<std::span<const std::uint8_t>, 4> events{};
@@ -51,8 +61,7 @@ PYBIND11_MODULE(_native, module) {
             if (!py::isinstance<py::bytes>(frames[i])) {
                 return py::none();
             }
-            const auto view = frames[i].cast<std::string_view>();
-            events[i] = {reinterpret_cast<const std::uint8_t*>(view.data()), view.size()};
+            events[i] = view(frames[i].cast<py::bytes>());
         }
         const auto read = di2::read_lever(slot, events);
         if (!read) {
@@ -62,9 +71,7 @@ PYBIND11_MODULE(_native, module) {
     });
     const auto bind_setting = [&module](const char* name, auto parse) {
         module.def(name, [parse](const py::bytes& payload) -> py::object {
-            const std::string_view bytes = payload;
-            const auto setting =
-                parse({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            const auto setting = parse(view(payload));
             if (!setting) {
                 return py::none();
             }
@@ -75,9 +82,7 @@ PYBIND11_MODULE(_native, module) {
     bind_setting("parse_unit_reply", di2::parse_unit_reply);
     bind_setting("parse_unit_write", di2::parse_unit_write);
     module.def("shifter_slots", [](const py::bytes& payload) -> py::object {
-        const std::string_view bytes = payload;
-        const auto cells = di2::parse_shifter_cells(
-            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        const auto cells = di2::parse_shifter_cells(view(payload));
         if (!cells || !cells->left || !cells->right) {
             return py::none();
         }
@@ -86,9 +91,7 @@ PYBIND11_MODULE(_native, module) {
     py::class_<di2::PaddleReader>(module, "PaddleReader")
         .def(py::init<>())
         .def("receive", [](di2::PaddleReader& reader, const py::bytes& payload) -> py::object {
-            const std::string_view bytes = payload;
-            const auto result =
-                reader.receive({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            const auto result = reader.receive(view(payload));
             if (!result) {
                 throw py::value_error("Conflicting paddle reports");
             }
@@ -99,9 +102,7 @@ PYBIND11_MODULE(_native, module) {
             return py::make_tuple(tap.slot, tap.x, tap.y);
         });
     module.def("switch_report", [](const py::bytes& payload) -> py::object {
-        const std::string_view bytes = payload;
-        const auto report = di2::parse_switch_report(
-            {reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        const auto report = di2::parse_switch_report(view(payload));
         if (!report) {
             return py::none();
         }
@@ -120,14 +121,13 @@ PYBIND11_MODULE(_native, module) {
         .def(py::init([] { return di2_state{}; }))
         .def("apply",
              [](di2_state& state, int event, const py::bytes& payload, bool initial) {
-                 const std::string_view bytes = payload;
+                 const auto bytes = view(payload);
                  // Keep the length check in the shared parser, even for oversized Python inputs.
                  const auto size = bytes.size() > DI2_MAX_VALUE_SIZE
                                        ? DI2_MAX_VALUE_SIZE + 1U
                                        : static_cast<unsigned int>(bytes.size());
                  const auto apply_event = initial ? di2_apply_initial : di2_apply;
-                 apply_event(&state, event, reinterpret_cast<const std::uint8_t*>(bytes.data()),
-                             size);
+                 apply_event(&state, event, bytes.data(), size);
              })
         .def("simulate", &di2_simulate)
         .def_readonly("phase", &di2_state::phase)

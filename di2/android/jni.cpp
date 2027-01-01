@@ -19,10 +19,8 @@ extern "C" JNIEXPORT jstring JNICALL Java_at_stefl_ritzel_di2_Native_uuid(JNIEnv
     return env->NewStringUTF(service ? di2_service(event) : di2_characteristic(event));
 }
 
-extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv* env, jobject,
-                                                                          jbyteArray storage,
-                                                                          jint event,
-                                                                          jbyteArray value) {
+extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(
+    JNIEnv* env, jobject, jbyteArray storage, jint event, jbyteArray value, jboolean initial) {
     di2_state state{};
     env->GetByteArrayRegion(storage, 0, sizeof(state), reinterpret_cast<jbyte*>(&state));
     if (env->ExceptionCheck()) {
@@ -39,7 +37,8 @@ extern "C" JNIEXPORT jobject JNICALL Java_at_stefl_ritzel_di2_Native_step(JNIEnv
                 return nullptr;
             }
         }
-        di2_apply(&state, event, bytes.data(), static_cast<unsigned int>(size));
+        const auto apply_event = initial ? di2_apply_initial : di2_apply;
+        apply_event(&state, event, bytes.data(), static_cast<unsigned int>(size));
     }
     env->SetByteArrayRegion(storage, 0, sizeof(state), reinterpret_cast<const jbyte*>(&state));
     if (env->ExceptionCheck()) {

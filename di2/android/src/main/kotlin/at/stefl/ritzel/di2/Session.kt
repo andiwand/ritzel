@@ -81,12 +81,18 @@ class Session {
 
     fun failed() = applyEvent(5)
 
-    fun receive(reading: Reading, value: ByteArray) = applyEvent(reading.code, value)
+    /** Set [initial] for a discovery read. It never replaces an earlier notification. */
+    fun receive(reading: Reading, value: ByteArray, initial: Boolean = false) =
+        applyEvent(reading.code, value, initial)
 
     fun simulate(scenario: Scenario) = applyEvent(-scenario.code)
 
-    private fun applyEvent(event: Int, value: ByteArray? = null): Snapshot {
-        val raw = Native.step(storage, event, value)
+    private fun applyEvent(
+        event: Int,
+        value: ByteArray? = null,
+        initial: Boolean = false,
+    ): Snapshot {
+        val raw = Native.step(storage, event, value, initial)
         snapshot =
             Snapshot(
                 Phase.entries[raw.phase],
@@ -134,7 +140,7 @@ private object Native {
 
     external fun size(): Int
 
-    external fun step(storage: ByteArray, event: Int, value: ByteArray?): Raw
+    external fun step(storage: ByteArray, event: Int, value: ByteArray?, initial: Boolean): Raw
 
     external fun uuid(event: Int, service: Boolean): String
 }

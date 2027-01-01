@@ -14,6 +14,17 @@ final class SessionTests: XCTestCase {
         XCTAssertNil(session.snapshot.shiftMode)
     }
 
+    func testInitialReadKeepsNotification() {
+        var session = Session()
+        session.connect()
+        session.ready()
+        session.receive(.battery, [70], initial: true)
+        XCTAssertEqual(session.snapshot.battery, 70)
+        session.receive(.battery, [0])
+        session.receive(.battery, [70], initial: true)
+        XCTAssertEqual(session.snapshot.battery, 0)
+    }
+
     func testReadings() {
         var session = Session()
         session.simulate(.ride)

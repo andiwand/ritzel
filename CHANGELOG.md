@@ -62,6 +62,7 @@
 
 ### Library and builds
 
+- Mark initial reads in Kotlin and Swift so they cannot replace newer notifications.
 - Simulate readings and connection failures in Kotlin, Swift, JavaScript and Python.
 - Decode recorded wireless switch reports in C++ and Python. The optional Bleak adapter retains
   the client for cleanup after a failed disconnect.
