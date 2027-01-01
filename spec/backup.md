@@ -35,14 +35,16 @@ apply would leave on this bike. A later screen comparison covers only the visibl
 automatic side detection and a confirmed disconnect. The web app compares those four fields only.
 It excludes live reports from backups and from saved-setting verification.
 
-**Measured.** Chromium and WebKit compared a replay of the four restored Mac codes with the original
-backup and the changed Cyclist reading. The former matched. The latter differed only on left X.
+**Measured.** In a second trial Chromium and WebKit compared the direct Mac export with a fresh
+Cyclist reading while left X was remapped. All four functions matched. Only left X differed from
+the backup. After restoration in Cyclist, a new connection confirmed all 23 original fields.
+Ritzel saved and reopened the two matching Cyclist readings from before and after the trial.
 
 **Source.** Cyclist 5.4.8 separates loading switch settings, writing them and receiving a wireless
 write response. [Shimano's instructions](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=89)
 describe a lever press during application. Skipping the press leaves that unit unchanged.
 The [Cyclist FAQ](https://bike.shimano.com/en-UK/support-and-service/faq/EPC0A.html) describes Front
-Shift Next. Its live function code is unverified.
+Shift Next. A [direct read](access.md#live-buttons) confirmed its live code on the left lever.
 
 **Measured on 2027-01-01.** The ST-R7170-L Switch X picker offered front and rear shifts in both
 directions, D-FLY Ch. 1–4, RD function and FRONT SHIFT NEXT. “Assign opposite function to Y”

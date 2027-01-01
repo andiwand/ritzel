@@ -66,6 +66,8 @@ If the bike shifts, stop pressing.
 **Compare with Cyclist** — add `--compare data/your-file.json` to `--switches`. Use a file from
 the same bike. The tool checks all four labels before scanning. Without automatic lever identification
 it stops before button mode. After disconnecting it compares X and Y on each side.
+The [wireless function table](../spec/telemetry.md#wireless-switch-reports) covers the ten options
+seen in the left X picker. Five have been verified on the bike, including Front Shift Next.
 
 **Save live functions** — run `python -m tools.check_login --switches --save-switches`.
 This also requires automatic side detection. After disconnecting, the tool saves the UTC time and four

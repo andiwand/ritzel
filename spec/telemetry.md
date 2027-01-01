@@ -103,9 +103,15 @@ X/Y samples with synthetic slots and unrelated fields.
 **Measured.** The second session found no such event at offsets 1–2 on `2AF9` through 1.5 seconds
 after the first right press. Its Bluetooth framing and delivery conditions remain unknown.
 
-**Source.** Cyclist 5.4.8 for Android identifies these four functions in its wireless switch model.
-The correspondence above fits one configuration. A remapped lever is untested.
-Do not infer the side from a function code or use an event as a settings backup.
+**Source.** Cyclist 5.4.8 for Android has separate wired and wireless values in its
+`SwitchCondition` model. The wireless values for the [left X picker](backup.md#wireless-buttons)
+also include 9 for RD function, 15 for Front Shift Next and 20–23 for D-FLY 1–4.
+The [Mac check](../tools/check_login.py) compares only the ten picker functions and leaves
+other codes unknown. Do not infer the side from a function code or use an event as a settings backup.
+
+**Measured on 2027-01-01.** In a [remap test](access.md#live-buttons) left X changed from
+2 to 15. The other three codes stayed at 3, 5 and 4. Cyclist confirmed Front Shift Next.
+RD function and D-FLY remain untested on this bike.
 
 ## Optional component information
 

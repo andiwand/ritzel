@@ -15,8 +15,8 @@ Use Shimano's app for firmware updates and recovery.
   and packages for JavaScript, Kotlin, Swift and Python.
 - [Bleak on macOS](spec/access.md) received gear and battery data and reconnected after a drop.
   Chrome on macOS read both shifter levels after Cyclist. Kinora confirmed the rear gear and battery.
-- The standalone Mac check verified [owner login and four live paddle codes](spec/access.md#live-buttons).
-  Reading saved settings remains open.
+- The Mac check verified [owner login and a remapped lever](spec/access.md#live-buttons).
+  Full settings reads remain open.
 - Android scaffold. Native apps may follow if browser access is limited.
 
 ## Steps
@@ -41,8 +41,8 @@ firmware, adjustments, switch assignments, both shift profiles, multi-shift and 
 
 ### 2a. Can we read one setting?
 
-- Both sides and all four live functions matched after restoration. Verify a remapped lever,
-  a second pairing and the separate firmware response before treating these as saved assignments
+- The Mac read left X as 2 before remapping and 15 afterward. Check a second pairing
+  and the separate firmware response before using these readings in a settings backup
 - Normal shifting returned after a clean exit. Verify recovery after a Bluetooth drop and app exit
 - Keep setup separate from listening for gears. Never reconnect to setup automatically
 

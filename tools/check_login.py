@@ -20,8 +20,12 @@ from tools.switches import ButtonCheck, CheckError
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
 CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
 
-# Cyclist labels observed on the ST-R7170. Keep unfamiliar values visible.
-LABELS = {2: "Front shift up", 3: "Front shift down", 4: "Rear shift up", 5: "Rear shift down"}
+# Wireless values from Cyclist's SwitchCondition model. See spec/telemetry.md for measurements.
+LABELS = {
+    2: "Front shift up", 3: "Front shift down", 4: "Rear shift up", 5: "Rear shift down",
+    9: "RD function", 15: "Front shift next",
+    **{19 + channel: f"D-FLY Ch. {channel}" for channel in range(1, 5)},
+}
 PADDLES = ("Left X", "Left Y", "Right X", "Right Y")
 FUNCTIONS = {code: SWITCH_FUNCTIONS[label.casefold()] for code, label in LABELS.items()}
 

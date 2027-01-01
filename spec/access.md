@@ -101,7 +101,12 @@ requires automatic side detection in the current connection. It compares only af
 **Measured on 2027-01-01.** After the [left X trial](backup.md#wireless-buttons), a Mac comparison
 timed out without notifications and exited button mode. In a new session the Mac identified both
 levers, read all four live functions and disconnected. All matched the restored Cyclist reading.
-The Mac did not observe the temporary assignment.
+
+**Measured on 2027-01-01.** In a second trial Cyclist changed only left X to Front Shift Next.
+After Cyclist disconnected, a new Mac session identified both levers and read 15/3 on the left
+and 5/4 on the right. It exited button mode, disconnected and exported the four labels. A fresh
+Cyclist connection confirmed all four. This establishes that the live reading tracks this saved
+change on this pairing. The Mac did not request a shifter version or write settings.
 
 ### Stored assignments
 
@@ -134,8 +139,8 @@ and uses the low five bits of each function. X and Y use the first two. These of
 Cyclist's parameter array. The [observed Bluetooth report](telemetry.md#wireless-switch-reports)
 has an additional leading byte.
 
-**Guess to test.** The two codes in a tap may represent the saved assignments. Verify that the slot
-mapping holds across pairings and confirm a complete read before using these values in a backup.
+**Unknown.** Verify that slot mapping holds across pairings and that a complete read belongs to
+the expected model and firmware before using these values in a backup.
 
 ## Checks on the owner's stationary bike
 

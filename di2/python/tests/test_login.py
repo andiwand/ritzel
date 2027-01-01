@@ -220,3 +220,16 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             login.compare_switches(expected, ((2, 3), (4, 5)))
         with self.assertRaisesRegex(login.CheckError, "Unknown"):
             login.compare_switches(expected, ((2, 3), (5, 31)))
+
+    def test_wireless_values_match_cyclist_picker(self):
+        self.assertEqual(login.FUNCTIONS, {
+            2: "Front up", 3: "Front down", 4: "Rear up", 5: "Rear down", 9: "RD function", 15: "Front next",
+            20: "D-FLY 1", 21: "D-FLY 2", 22: "D-FLY 3", 23: "D-FLY 4",
+        })
+        with tempfile.TemporaryDirectory() as temp:
+            path = login.save_paddles(Path(temp), ((15, 3), (5, 4)))
+            record = json.loads(path.read_text())
+            self.assertEqual(record["readings"]["Left X"], "Front next")
+            record["source"] = "Cyclist 5.4.8"
+            path.write_text(json.dumps(record))
+            self.assertEqual(login.reference(path), (15, 3, 5, 4))

@@ -97,8 +97,9 @@ A fresh capture from all seven screens matched the earlier session on all 23 fie
 WebKit saved and reopened the [partial backup](backup.md) from these two captures without using
 the notes. Cyclist returned to the bike list. No settings or firmware changed during these reads.
 
-**Measured on 2027-01-01.** In a later [Cyclist trial](backup.md#wireless-buttons), left X
-changed to Front Shift Next and back. The final read matched all 23 backup fields.
+**Measured on 2027-01-01.** In two [Cyclist trials](backup.md#wireless-buttons), left X
+changed to Front Shift Next and back. The Mac confirmed the remap in the second trial.
+The final read in each trial matched all 23 backup fields.
 
 ## Kinora
 

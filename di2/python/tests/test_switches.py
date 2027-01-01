@@ -55,6 +55,13 @@ class ButtonTest(unittest.IsolatedAsyncioTestCase):
         self.send(frame(1, 2, 0xe3), frame(1, 0x22, 0xe3), frame(3, 5, 0xe4), frame(3, 0x25, 0xe4))
         self.assertEqual(await asyncio.wait_for(task, 1), ((5, 4), (2, 3)))
 
+    async def test_remapped_left_x_is_visible_on_a_y_tap(self):
+        self.battery_reports("06121100000f")
+        task = await self.open()
+        self.send(frame(1, 0xef, 3), frame(1, 0xef, 0x23))
+        self.send(frame(0, 5, 0xe4), frame(0, 0x25, 0xe4))
+        self.assertEqual(await asyncio.wait_for(task, 1), ((15, 3), (5, 4)))
+
     async def test_conflicting_layouts_abort_before_button_mode(self):
         self.battery_reports("06121100000f", "06111200000f")
         with self.assertRaisesRegex(CheckError, "positions changed"):
