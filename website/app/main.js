@@ -1,6 +1,7 @@
 // Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
 import { observeReadings } from "./readings.js";
+import { isLive } from "./observations.js";
 import { firmwareStatus } from "./firmware.js";
 import { baseline, checkChange, makeBackup, parseFile, proposals } from "./backup.js";
 import { app, backupActions, backupPanel, observationTable, start } from "./views.js";
@@ -185,6 +186,10 @@ function openRecords(output, files) {
   }
   const before = baseline(backup);
   const after = files.find(file => file !== backup);
+  if (isLive(after)) {
+    output.innerHTML = observationTable([before, after], ["Backup", after.source]);
+    return;
+  }
   if (after && after.source !== "Cyclist 5.4.8") throw new Error();
   output.innerHTML = backupPanel(backup, after) + '<div data-comparison></div>';
   const table = output.querySelector("[data-comparison]");
@@ -246,7 +251,7 @@ landing.addEventListener("change", async ({ target }) => {
     if (files === target.files) {
       const error = document.createElement("p");
       error.setAttribute("role", "status");
-      error.textContent = "Choose one or two Cyclist records, or one backup with an optional new reading.";
+      error.textContent = "Choose up to two Cyclist or live paddle files, or a backup with one optional reading.";
       output.replaceChildren(error);
     }
   }

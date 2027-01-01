@@ -46,7 +46,8 @@ can run the demo. The Android app currently has only a start screen and no inter
 
 Ritzel can't read or change saved settings directly over Bluetooth yet. Any future changes will require the owner's passkey,
 a verified backup and a readback after each change. Keep Shimano's app for firmware updates and recovery.
-The optional [Mac tool](tools/README.md) verified owner login and four live paddle codes on one RD-R7150.
+The [Mac tool](tools/README.md#run-one-check) can save four live paddle functions for comparison with a Cyclist
+reading or backup. The web app shows just those four rows when a live file is selected.
 The website never asks for a passkey.
 
 ## Build and test the library

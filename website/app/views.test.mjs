@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { baseline, checkChange, makeBackup, parseFile, proposals } from "./backup.js";
 import { observeReadings } from "./readings.js";
 import { compareObservations, parseObservation } from "./observations.js";
-import { app, observationTable, start } from "./views.js";
+import { app, backupActions, observationTable, start } from "./views.js";
 import { firmwareStatus } from "./firmware.js";
 import { cassettes, holdSteps, preview, ratio, shiftPoints, storageKey, valueOf } from "./demo.js";
 import { picture } from "./picture.js";
@@ -297,6 +297,22 @@ function pair() {
     ...observation(values), capturedAt: `2027-01-01T${time}:00Z`,
   }));
 }
+
+test("live paddles compare only four functions and cannot form a backup", () => {
+  const [before, second] = pair();
+  const readings = { "Left X": "Front next", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up" };
+  const live = { ...second, source: "Live paddles", readings };
+  const parsed = parseFile(JSON.stringify(live));
+  const html = observationTable([before, parsed]);
+  assert.match(html, /3 same · 1 different · 0 unknown/);
+  assert.doesNotMatch(html, /RD-R7150|Chainrings/);
+  assert.equal(backupActions([before, parsed]), "");
+  assert.throws(() => makeBackup([before, parsed]));
+  for (const invalid of [{ ...readings, "Left X": null }, { ...readings, Limit: "2 gears" }, before.readings]) {
+    assert.throws(() => parseFile(JSON.stringify({ ...live, readings: invalid })));
+  }
+  assert.throws(() => parseFile(JSON.stringify({ ...live, capturedAt: undefined })));
+});
 
 test("a partial backup reopens only with two distinct, matching screen records", () => {
   const [a, b] = pair();

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Save live paddle functions on macOS and compare them locally with a Cyclist file or backup.
 - Import and compare Cyclist assignments for RD function and D-FLY channels 1–4.
 - Save two matching Cyclist readings in a partial backup. Rehearse a change on a copy, undo it and check a later reading.
 - Record UTC capture times so readings from the same day can be distinguished.

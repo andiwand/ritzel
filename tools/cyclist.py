@@ -185,12 +185,13 @@ def screen():
     return root
 
 
-def save(directory, readings, day, *, captured_at=None):
+def save(directory, readings, day, *, captured_at=None, source="Cyclist 5.4.8"):
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    record = {"format": "ritzel-observation-v1", "date": day, "source": "Cyclist 5.4.8", "readings": readings}
+    record = {"format": "ritzel-observation-v1", "date": day, "source": source, "readings": readings}
     if captured_at:
         record["capturedAt"] = captured_at
-    with tempfile.NamedTemporaryFile("w", dir=directory, encoding="utf-8", prefix="cyclist-",
+    prefix = "paddles-" if source == "Live paddles" else "cyclist-"
+    with tempfile.NamedTemporaryFile("w", dir=directory, encoding="utf-8", prefix=prefix,
                                      suffix=".json", delete=False) as file:
         json.dump(record, file, ensure_ascii=False, indent=2)
         file.write("\n")

@@ -98,6 +98,11 @@ Both taps produced press, hold and release. The tool exited button mode and disc
 [Cyclist records](bike.md#local-comparison) matched all four labels. The Mac comparison tool
 requires automatic side detection in the current connection. It compares only after disconnect.
 
+**Measured on 2027-01-01.** After the [left X trial](backup.md#wireless-buttons), a Mac comparison
+timed out without notifications and exited button mode. In a new session the Mac identified both
+levers, read all four live functions and disconnected. All matched the restored Cyclist reading.
+The Mac did not observe the temporary assignment.
+
 ### Stored assignments
 
 **Source.** Shimano describes [a separate E-TUBE connection procedure for RD-R7150](https://si.shimano.com/en/pdfs/um/7J4MW/UM-7J4MW-002-ENG.pdf#page=4)
@@ -122,6 +127,12 @@ It resolves a paired product from its identifier and assigns the position to the
 The Switch prompt starts a listener and requests shifter firmware separately. Its read callback
 matches the pairing field and checks version status. We found no press-free read in this path.
 Ritzel does not request the private identifiers or issue the separate shifter version command.
+
+**Source.** In Cyclist 5.4.8, the customization callback passes press parameters to
+`DcasWSwitchUnit.updateWirelessSettingValues`. The app takes four bytes starting at offset 3
+and uses the low five bits of each function. X and Y use the first two. These offsets are inside
+Cyclist's parameter array. The [observed Bluetooth report](telemetry.md#wireless-switch-reports)
+has an additional leading byte.
 
 **Guess to test.** The two codes in a tap may represent the saved assignments. Verify that the slot
 mapping holds across pairings and confirm a complete read before using these values in a backup.

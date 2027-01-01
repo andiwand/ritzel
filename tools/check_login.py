@@ -1,6 +1,7 @@
 """One owner-authorized Di2 login on macOS."""
 
 import asyncio
+from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
@@ -13,6 +14,7 @@ from bleak.exc import BleakError
 from ritzel_di2 import uuid
 from ritzel_di2.ble import scan
 
+from tools.cyclist import SWITCH_FUNCTIONS, save
 from tools.switches import ButtonCheck, CheckError
 
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
@@ -21,6 +23,17 @@ CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
 # Cyclist labels observed on the ST-R7170. Keep unfamiliar values visible.
 LABELS = {2: "Front shift up", 3: "Front shift down", 4: "Rear shift up", 5: "Rear shift down"}
 PADDLES = ("Left X", "Left Y", "Right X", "Right Y")
+FUNCTIONS = {code: SWITCH_FUNCTIONS[label.casefold()] for code, label in LABELS.items()}
+
+
+def save_paddles(directory, result):
+    try:
+        (lx, ly), (rx, ry) = result
+        readings = {key: FUNCTIONS[code] for key, code in zip(PADDLES, (lx, ly, rx, ry), strict=True)}
+    except (KeyError, ValueError):
+        raise CheckError("Incomplete or unknown functions. No file saved.") from None
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return save(directory, readings, stamp[:10], captured_at=stamp, source="Live paddles")
 
 
 def reference(path):
@@ -31,7 +44,7 @@ def reference(path):
         if len(data) <= 16384:
             record = json.loads(data)
             if record["format"] == "ritzel-observation-v1" and record["source"] in ("Cyclist 5.4.8", "Cyclist notes"):
-                codes = {label.replace(" shift", ""): code for code, label in LABELS.items()}
+                codes = {label: code for code, label in FUNCTIONS.items()}
                 return tuple(codes[record["readings"][key]] for key in PADDLES)
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         pass
@@ -63,7 +76,7 @@ def load_provider():
     return etube
 
 
-def ask_owner(name, *, switches=False):
+def ask_owner(name, *, switches=False, save_switches=False):
     from AppKit import (
         NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
         NSSecureTextField,
@@ -79,10 +92,11 @@ def ask_owner(name, *, switches=False):
         "Button mode stops shifting temporarily. Wait for the cue before pressing the paddles."
         if switches else "Shifting may pause."
     )
+    storage = "Only the time and four functions will be saved locally." if save_switches else "Nothing will be saved."
     alert.setInformativeText_(
         f"Selected bike: {name}\n\nOnly continue with your own stationary bike. "
         f"Disconnect E-TUBE first. {notice} Enter the bike's six-digit passkey "
-        "for one local login. Nothing will be saved."
+        f"for one local login. {storage}"
     )
     field = NSSecureTextField.alloc().initWithFrame_(((0, 0), (300, 26)))
     alert.setAccessoryView_(field)
@@ -161,10 +175,10 @@ async def check(choice, provider, passkey, *, switches=None):
             raise CheckError("Bluetooth still connected. Check the bike.")
 
 
-async def main(switches=False, compare=None):
+async def main(switches=False, compare=None, save_switches=False):
     expected = reference(compare) if compare else None
     provider = load_provider()
-    reader = ButtonCheck(provider, require_slots=expected is not None) if switches else None
+    reader = ButtonCheck(provider, require_slots=save_switches or expected is not None) if switches else None
     print("Looking for one Shimano bike. Keep it stationary.", flush=True)
     for _ in range(12):
         choices = await scan(5)
@@ -175,7 +189,7 @@ async def main(switches=False, compare=None):
     choice = choices[0]
     if not choice.name.isprintable() or len(choice.name) > 64:
         raise CheckError("Cannot display the bike name safely.")
-    passkey = ask_owner(choice.name, switches=switches)
+    passkey = ask_owner(choice.name, switches=switches, save_switches=save_switches)
     if passkey is None:
         raise CheckError("Cancelled before connecting.")
     print("Checking login once. Accept any pairing request only for your bike.", flush=True)
@@ -185,6 +199,11 @@ async def main(switches=False, compare=None):
         for side, codes in zip(("Left", "Right"), result, strict=True):
             for button, code in zip("XY", codes, strict=True):
                 print(f"{side} {button} · {LABELS.get(code, 'Unknown')} ({code})")
+        if save_switches:
+            try:
+                print("Live functions saved in", save_paddles(Path("data"), result))
+            except OSError:
+                raise CheckError("Disconnected. Could not save the live reading.") from None
         if expected:
             compare_switches(expected, result)
     else:
@@ -197,12 +216,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
     parser.add_argument("--compare", type=Path, help="Compare detected levers with a local Cyclist JSON file")
+    parser.add_argument("--save-switches", action="store_true", help="Save four live functions locally after disconnect")
     args = parser.parse_args()
-    if args.compare and not args.switches:
-        parser.error("--compare requires --switches")
+    if (args.compare or args.save_switches) and not args.switches:
+        parser.error("--compare and --save-switches require --switches")
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(args.switches, args.compare))
+        asyncio.run(main(args.switches, args.compare, args.save_switches))
     except CheckError as error:
         sys.exit(str(error))
     except TimeoutError:

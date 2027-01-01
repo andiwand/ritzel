@@ -67,7 +67,12 @@ If the bike shifts, stop pressing.
 the same bike. The tool checks all four labels before scanning. Without automatic lever identification
 it stops before button mode. After disconnecting it compares X and Y on each side.
 
+**Save live functions** — run `python -m tools.check_login --switches --save-switches`.
+This also requires automatic side detection. After disconnecting, the tool saves the UTC time and four
+recognized functions in `data/paddles-*.json`. Open it alongside a Cyclist file or backup on the start
+screen. A difference is saved even if an optional `--compare` check fails. Unknown functions prevent export.
+
 The tool waits up to one minute, requests exit and disconnects. Let cleanup finish even after Ctrl+C.
 The press and release must agree on both codes. [Cyclist’s layout](../spec/telemetry.md#wireless-switch-reports)
-defines X and Y. These live codes cannot serve as a settings backup. Neither command changes a setting,
+defines X and Y. Live readings cannot serve as a settings backup. The tool never changes settings,
 stores credentials or retries a login.

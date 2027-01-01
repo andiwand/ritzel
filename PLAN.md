@@ -41,7 +41,8 @@ firmware, adjustments, switch assignments, both shift profiles, multi-shift and 
 
 ### 2a. Can we read one setting?
 
-- Battery and paddle slots matched on one bike. Verify another pairing and a complete assignment read
+- Both sides and all four live functions matched after restoration. Verify a remapped lever,
+  a second pairing and the separate firmware response before treating these as saved assignments
 - Normal shifting returned after a clean exit. Verify recovery after a Bluetooth drop and app exit
 - Keep setup separate from listening for gears. Never reconnect to setup automatically
 

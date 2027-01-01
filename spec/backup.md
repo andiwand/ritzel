@@ -31,6 +31,13 @@ apply would leave on this bike. A later screen comparison covers only the visibl
 
 ## Wireless buttons
 
+**Source.** The [Mac tool](../tools/README.md#run-one-check) exports only four live functions after
+automatic side detection and a confirmed disconnect. The web app compares those four fields only.
+It excludes live reports from backups and from saved-setting verification.
+
+**Measured.** Chromium and WebKit compared a replay of the four restored Mac codes with the original
+backup and the changed Cyclist reading. The former matched. The latter differed only on left X.
+
 **Source.** Cyclist 5.4.8 separates loading switch settings, writing them and receiving a wireless
 write response. [Shimano's instructions](https://si.shimano.com/en/pdfs/um/7J4MA/UM-7J4MA-008-ENG.pdf#page=89)
 describe a lever press during application. Skipping the press leaves that unit unchanged.
@@ -51,6 +58,9 @@ disabled. The other three assignments matched. Only the four assignments were re
 failed. After the owner woke the bike, Cyclist reconnected and requested both levers again.
 Ritzel compared all 23 fields from this session with the backup. All matched. Cyclist returned
 to the bike list after disconnecting. No write was retried.
+
+**Source.** Cyclist 5.4.8 checks four switch conditions (A, B, C and S) for missing values before
+calling its wireless setter. A one-row edit in the UI does not establish a one-field write.
 
 **Unknown.** The screens do not reveal which bytes Cyclist writes, the response from the lever
 or the effect of interrupting a write. Read again before recovery. Never retry automatically.

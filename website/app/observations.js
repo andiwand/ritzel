@@ -6,6 +6,8 @@ const offset = /^(?:0|-?(?:[1-9]|1[0-8]))$/;
 const compensation = /^Rear (up|down) [0-4]$/;
 const point = /^\d{2}×\d{2} → \d{2}×\d{2}$/;
 const assignment = /^((Front|Rear) (up|down)|Front next|RD function|D-FLY [1-4])$/;
+export const paddles = ["Left X", "Left Y", "Right X", "Right Y"];
+export const isLive = record => record?.source === "Live paddles";
 const interval = /^(Normal|Slow|Very slow)$/;
 const fields = new Map([
   ...[...releases.keys()].map(model => [model, version]),
@@ -16,7 +18,7 @@ const fields = new Map([
   ["Multi-shift", /^(On|Off)$/], ["Interval", /^(Very slow|Slow|Normal|Fast|Very fast)$/],
   ["Limit", /^(No limit|[23] gears)$/],
   ["Front adjustment", offset], ["Rear adjustment", offset],
-  ["Left X", assignment], ["Left Y", assignment], ["Right X", assignment], ["Right Y", assignment],
+  ...paddles.map(name => [name, assignment]),
   ["Wireless", /^ANT\/Bluetooth LE$/],
 ]);
 
@@ -28,10 +30,12 @@ export function parseObservation(json) {
       new Date(capturedAt).toISOString() !== capturedAt.replace("Z", ".000Z") ||
       capturedAt.slice(0, 10) !== date)) throw new Error();
   if (format !== "ritzel-observation-v1" || Object.keys(record).length !== (capturedAt ? 5 : 4) ||
-      !["Cyclist 5.4.8", "Cyclist notes"].includes(source) ||
+      !(isLive(record) || ["Cyclist 5.4.8", "Cyclist notes"].includes(source)) ||
       typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date).toISOString().slice(0, 10) !== date ||
       !readings || typeof readings !== "object" || !Object.keys(readings).length) throw new Error();
+  if (isLive(record) && (!capturedAt || Object.keys(readings).length !== paddles.length ||
+      paddles.some(name => !readings[name]))) throw new Error();
   for (const [name, value] of Object.entries(readings)) {
     if (!fields.has(name) || (value !== null && (typeof value !== "string" || !fields.get(name).test(value)))) {
       throw new Error();

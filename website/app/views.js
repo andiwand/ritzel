@@ -2,7 +2,7 @@
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
 import { backupIssue, baseline, proposals } from "./backup.js";
-import { compareObservations } from "./observations.js";
+import { compareObservations, isLive, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -79,6 +79,7 @@ ${options ? `<div class="trial">
 }
 
 export function backupActions(records) {
+  if (records.some(isLive)) return "";
   const issue = backupIssue(records);
   return issue ? `<p>${issue}</p>` : `<p>Save both readings in one file. This covers the visible fields only.</p>
 <button type="button" class="main" data-save-backup>Save partial backup</button>
@@ -87,16 +88,19 @@ export function backupActions(records) {
 
 export function observationTable(records, labels = []) {
   const columns = records.map((r, i) => `<th scope="col">${esc(labels[i] ?? r.source)}<br>${esc(r.date)}${r.capturedAt ? `<br>${esc(r.capturedAt.slice(11))}` : ""}</th>`);
-  const checks = compareObservations(records);
+  const live = records.some(isLive);
+  const checks = compareObservations(records).filter(row => !live || paddles.includes(row.name));
   const count = status => checks.filter(row => row.status === status).length;
   const summary = records.length === 2
     ? `${count("Same")} same · ${count("Different")} different · ${count("Unknown")} unknown`
     : `${checks.length - count("Unknown")} of ${checks.length} readings available`;
   const rows = checks.map(({ name, values, status }) =>
     `<tr${status === "Different" ? ' class="different"' : ""}><th scope="row">${name}</th>${values.map(v => `<td>${esc(v ?? "–")}</td>`).join("")}<td>${status}</td></tr>`);
-  return `<p><b>${summary}</b></p>
+  const table = `<p><b>${summary}</b></p>
 <table><thead><tr><th scope="col">Reading</th>${columns.join("")}<th scope="col">Check</th></tr></thead>
-<tbody>${rows.join("")}</tbody></table>
+<tbody>${rows.join("")}</tbody></table>`;
+  if (live) return table + "<p>Live functions only. Compare readings from the same bike. This cannot verify saved settings.</p>";
+  return `${table}
 <p>S1 and S2 show previews. The active mode and full settings are unknown.</p>
 <p>${records.length === 1 ? leverNote + " " + firmwareNote :
     labels[1] === "Copy" ? "The copy is temporary. The saved backup stays unchanged." :
@@ -117,7 +121,7 @@ export function start(s) {
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
-<p>Choose two matching Cyclist files from the same bike to save a partial backup. You can also reopen a backup or compare it with a new reading. Files stay on this device.</p>
+<p>Choose two matching Cyclist files from the same bike to save a partial backup. Compare a backup with a new Cyclist reading or live paddle file. Files stay on this device.</p>
 <input type="file" aria-label="Cyclist readings" accept=".json,application/json" multiple data-observations>
 <div data-records></div></details>`;
 }

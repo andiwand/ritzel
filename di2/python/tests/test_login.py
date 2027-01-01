@@ -73,7 +73,7 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             patch("sys.stdout", new_callable=StringIO) as output,
         ):
             await login.main(switches=True)
-        prompt.assert_called_once_with(self.choice.name, switches=True)
+        prompt.assert_called_once_with(self.choice.name, switches=True, save_switches=False)
         reader.read.assert_awaited_once_with(self.client)
         self.client.disconnect.assert_awaited_once()
         self.assertIn("Left X · Front shift up (2)", output.getvalue())
@@ -81,6 +81,38 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Right Y · Unknown (31)", output.getvalue())
         self.assertNotIn(self.credential, output.getvalue())
         self.assertNotIn(self.choice.name, output.getvalue())
+
+    def test_live_file_contains_only_recognized_functions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for result in [((2, 3), (5, 31)), ((2,), (3, 5, 4)), ((2, 3),)]:
+                with self.assertRaises(login.CheckError):
+                    login.save_paddles(directory, result)
+            self.assertFalse(list(directory.iterdir()))
+            path = login.save_paddles(directory, ((2, 3), (5, 4)))
+            record = json.loads(path.read_text())
+            self.assertEqual(record["source"], "Live paddles")
+            self.assertEqual(record["date"], record["capturedAt"][:10])
+            self.assertEqual(record["readings"], {
+                "Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up",
+            })
+            with self.assertRaises(login.CheckError):
+                login.reference(path)
+
+    async def test_only_export_identified_paddles_after_disconnect(self):
+        with (
+            patch.object(login, "load_provider", return_value=self.provider),
+            patch.object(login, "ButtonCheck") as reader,
+            patch.object(login, "ask_owner", return_value=self.credential),
+            patch.object(login, "scan", return_value=[self.choice]),
+            patch.object(login, "save_paddles") as export,
+        ):
+            reader.return_value.read = AsyncMock(return_value=((2, 3), (5, 4)))
+            self.client.disconnect.side_effect = BleakError("private")
+            with self.assertRaisesRegex(login.CheckError, "Disconnection not confirmed"):
+                await login.main(switches=True, save_switches=True)
+            reader.assert_called_once_with(self.provider, require_slots=True)
+            export.assert_not_called()
 
     async def test_refusal_or_wrong_order_stops_immediately(self):
         for response in (bytes([1, 0]), bytes([2, 1])):
