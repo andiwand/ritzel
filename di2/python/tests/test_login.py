@@ -242,6 +242,31 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             await self.attempt()
         self.client.write_gatt_char.assert_awaited_once()
 
+    async def test_discovery_errors_are_distinct_and_private(self):
+        with (
+            patch.object(login, "load_provider", return_value=self.provider),
+            patch.object(login, "ask_owner") as prompt,
+            patch.object(login, "scan") as scan,
+            patch("sys.stdout", new_callable=StringIO) as output,
+        ):
+            scan.return_value = []
+            with self.assertRaisesRegex(login.CheckError, "No Shimano bike found"):
+                await login.main()
+            self.assertEqual(scan.await_count, 12)
+            for name in (None, "", "  "):
+                scan.return_value = [SimpleNamespace(name=name)]
+                with self.assertRaisesRegex(login.CheckError, "no name"):
+                    await login.main()
+            scan.return_value = [self.choice, self.choice]
+            with self.assertRaisesRegex(login.CheckError, "Multiple Shimano bikes"):
+                await login.main()
+            scan.side_effect = login.LinkError(self.choice.name)
+            with self.assertRaisesRegex(login.CheckError, "Scan failed") as error:
+                await login.main()
+            self.assertNotIn(self.choice.name, str(error.exception) + output.getvalue())
+            prompt.assert_not_called()
+            self.factory.assert_not_called()
+
     async def test_cancel_or_ambiguous_choice_does_not_connect(self):
         with patch.object(login, "load_provider", return_value=self.provider), \
              patch.object(login, "ask_owner", return_value=None) as prompt, \

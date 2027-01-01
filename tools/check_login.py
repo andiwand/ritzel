@@ -12,7 +12,7 @@ import sys
 from bleak import BleakClient
 from bleak.exc import BleakError
 from ritzel_di2 import uuid
-from ritzel_di2.ble import scan
+from ritzel_di2.ble import LinkError, scan
 
 from tools.cyclist import SWITCH_FUNCTIONS, save
 from tools.switches import ButtonCheck, CheckError, SettingsCheck
@@ -210,14 +210,22 @@ async def main(switches=False, compare=None, save_switches=False, *, settings=Fa
         reader = ButtonCheck(provider, require_slots=save_switches or expected is not None)
     print("Looking for one Shimano bike. Keep it stationary.", flush=True)
     for _ in range(12):
-        choices = await scan(5)
+        try:
+            choices = await scan(5)
+        except LinkError:
+            raise CheckError("Scan failed. Check Mac Bluetooth and app permissions.") from None
         if choices:
             break
-    if len(choices) != 1 or not choices[0].name:
-        raise CheckError("No unique named Shimano bike. No connection made.")
+    if not choices:
+        raise CheckError("No Shimano bike found in one minute. Check discovery mode and disconnect E-TUBE.")
+    if len(choices) > 1:
+        raise CheckError("Multiple Shimano bikes found. No connection made.")
     choice = choices[0]
+    if not choice.name or not choice.name.strip():
+        raise CheckError("The Shimano bike advertised no name. No connection made.")
     if not choice.name.isprintable() or len(choice.name) > 64:
         raise CheckError("Cannot display the bike name safely.")
+    print("One bike found. Confirm its name in the Mac dialog.", flush=True)
     passkey = ask_owner(
         choice.name, switches=switches, save_switches=save_switches, settings=settings
     )
