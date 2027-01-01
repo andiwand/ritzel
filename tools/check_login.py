@@ -15,7 +15,7 @@ from ritzel_di2 import uuid
 from ritzel_di2.ble import LinkError, scan
 
 from tools.cyclist import SWITCH_FUNCTIONS, save
-from tools.switches import ButtonCheck, CheckError, SettingsCheck
+from tools.switches import ButtonCheck, CheckError, LeverCheck, SettingsCheck
 
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
 CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
@@ -40,18 +40,21 @@ def save_paddles(directory, result):
     return save(directory, readings, stamp[:10], captured_at=stamp, source="Live paddles")
 
 
-def reference(path):
-    """Extract only the four supported assignments before opening Bluetooth."""
+def reference(path, *, live=False):
+    """Accept only the expected source and four recognized assignments."""
+    sources = ("Live paddles",) if live else ("Cyclist 5.4.8", "Cyclist notes")
     try:
         with path.open("rb") as file:
             data = file.read(16385)
         if len(data) <= 16384:
             record = json.loads(data)
-            if record["format"] == "ritzel-observation-v1" and record["source"] in ("Cyclist 5.4.8", "Cyclist notes"):
+            if record["format"] == "ritzel-observation-v1" and record["source"] in sources:
                 codes = {label: code for code, label in FUNCTIONS.items()}
                 return tuple(codes[record["readings"][key]] for key in PADDLES)
     except (OSError, KeyError, TypeError, ValueError, RecursionError):
         pass
+    if live:
+        raise CheckError("Could not reopen the saved paddle reading.")
     raise CheckError("Choose a Cyclist observation with all four supported switch functions.")
 
 
@@ -80,7 +83,7 @@ def load_provider():
     return etube
 
 
-def ask_owner(name, *, switches=False, save_switches=False, settings=False):
+def ask_owner(name, *, switches=False, save_switches=False, settings=False, left_x=None):
     from AppKit import (
         NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
         NSSecureTextField,
@@ -100,6 +103,14 @@ def ask_owner(name, *, switches=False, save_switches=False, settings=False):
         action = "Read Di2 settings"
         notice = "Secure the RD-R7150 bike on a stand. Shifting pauses briefly. Leave the paddles alone."
         storage = "Only the time and recognized settings will be saved locally."
+    if left_x:
+        action = f"Set left X to {left_x}"
+        notice = (
+            "Experimental direct write. Confirm this is the backed-up RD-R7150 with ST-R7170 levers. "
+            "Proceed only if shifting is normal and the bike is on a stand. Shifting pauses. Follow the paddle prompts. "
+            "An interruption may require recovery in Cyclist."
+        )
+        storage = "The original assignments will be saved locally."
     alert.setMessageText_(f"Ritzel · {action}")
     alert.setInformativeText_(
         f"Selected bike: {name}\n\nOnly continue with your own stationary bike. "
@@ -200,14 +211,7 @@ async def check(choice, provider, passkey, *, switches=None):
             raise
 
 
-async def main(switches=False, compare=None, save_switches=False, *, settings=False):
-    expected = reference(compare) if compare else None
-    provider = load_provider()
-    reader = None
-    if settings:
-        reader = SettingsCheck(provider)
-    elif switches:
-        reader = ButtonCheck(provider, require_slots=save_switches or expected is not None)
+async def select_bike():
     print("Looking for one Shimano bike. Keep it stationary.", flush=True)
     for _ in range(12):
         try:
@@ -226,6 +230,21 @@ async def main(switches=False, compare=None, save_switches=False, *, settings=Fa
     if not choice.name.isprintable() or len(choice.name) > 64:
         raise CheckError("Cannot display the bike name safely.")
     print("One bike found. Confirm its name in the Mac dialog.", flush=True)
+    return choice
+
+
+async def main(switches=False, compare=None, save_switches=False, *, settings=False, versions=False):
+    switches = switches or versions
+    expected = reference(compare) if compare else None
+    provider = load_provider()
+    reader = None
+    if settings:
+        reader = SettingsCheck(provider)
+    elif versions:
+        reader = LeverCheck(provider)
+    elif switches:
+        reader = ButtonCheck(provider, require_slots=save_switches or expected is not None)
+    choice = await select_bike()
     passkey = ask_owner(
         choice.name, switches=switches, save_switches=save_switches, settings=settings
     )
@@ -269,15 +288,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--settings", action="store_true", help="Pause shifting and save recognized setup readings")
+    mode.add_argument("--lever-versions", action="store_true", help="Check both ST-R7170 versions and functions")
     mode.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
     parser.add_argument("--compare", type=Path, help="Compare detected levers with a local Cyclist JSON file")
     parser.add_argument("--save-switches", action="store_true", help="Save four live functions locally after disconnect")
     args = parser.parse_args()
-    if (args.compare or args.save_switches) and not args.switches:
-        parser.error("--compare and --save-switches require --switches")
+    if (args.compare or args.save_switches) and not (args.switches or args.lever_versions):
+        parser.error("--compare and --save-switches require --switches or --lever-versions")
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings))
+        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings, versions=args.lever_versions))
     except CheckError as error:
         sys.exit(str(error))
     except TimeoutError:

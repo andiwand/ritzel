@@ -51,8 +51,8 @@ Unknowns are `null`. For a separate 2AFD setup notification, `api.parseSetting(f
 `Uint8Array` and returns `{ name, value }` or `null`. The browser never opens setup.
 
 `api.readLever(slot, events)` checks an isolated Cyclist read from the recorded ST-R7170
-4.3.0 profile. Supply four 10-byte values in order. The request, X press, version reply and
-X release must refer to the same pairing position. The result is `{ slot, liveX, liveY, version }`
+4.3.0 profile. Supply four 10-byte values in order. The request, paddle press, version reply and
+matching release must refer to the same pairing position. The result is `{ slot, liveX, liveY, version }`
 or `null` for a missing or conflicting frame. The position alone cannot identify left or right.
 
 `api.checkLeftX({ slot, liveX, liveY, target }, events)` compares one isolated Cyclist exchange
@@ -60,8 +60,8 @@ with the [experimental ST-R7170 model](../../spec/backup.md#offline-switch-check
 Use the left lever's current pairing position for `slot`. The wireless unit's destination is separate.
 Provide the live codes and the intended `"Front next"` or `"Front up"`.
 Supply four characteristic values as `Uint8Array` objects, including their prefixes.
-The 11-byte request precedes three 10-byte replies. A Y press shows the old assignment,
-the echo repeats the settings and a Y release shows the new assignment.
+The 11-byte request precedes three 10-byte replies. An X or Y press shows the old assignment.
+The echo repeats the settings and release of the same paddle shows the new assignment.
 
 A prefix returns `incomplete`. Unexpected bytes or extra events return `conflict`.
 `responseMatches` means the input fits the recorded exchange. Verify persistence after reconnecting.

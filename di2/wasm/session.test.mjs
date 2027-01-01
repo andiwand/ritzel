@@ -55,6 +55,10 @@ test("offline left X checks require an ordered exchange for the same lever", () 
   const echo = Uint8Array.of(0x33, 0x41, 0x22, 1, 3, 0x11, 0x21, 0xff, 0x40, 0xff);
   const release = Uint8Array.of(0x33, 0x41, 0x18, 1, 0xef, 0x23, 0xe0, 0xe0, 1, 0xff);
   const version = Uint8Array.of(0x33, 0x41, 0x22, 1, 3, 3, 0x43, 0, 0, 0xff);
+  const pressX = Uint8Array.of(0x33, 0x41, 0x18, 1, 2, 0xe3, 0xe0, 0xe0, 1, 0xff);
+  const releaseX = Uint8Array.of(0x33, 0x41, 0x18, 1, 0x2f, 0xe3, 0xe0, 0xe0, 1, 0xff);
+  assert.equal(di2.checkLeftX(before, [change, pressX, echo, releaseX]), "responseMatches");
+  assert.equal(di2.checkLeftX(before, [change, pressX, echo, release]), "conflict");
   const events = [change, press, echo, release];
   assert.equal(di2.checkLeftX(before, events), "responseMatches");
   for (let i = 0; i < events.length; ++i) {

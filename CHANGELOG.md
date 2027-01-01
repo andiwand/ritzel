@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Native left X trial
+
+- Verify both ST-R7170 lever versions and paddle functions on macOS.
+- Change or restore left X directly on the tested pairing with a backup and owner confirmation.
+- Check that the same paddle was pressed and released, whether X or Y.
+
 ### Live readings
 
 - Show raw Di2 battery tags in new and earlier readings. Flag comparisons with no shared values.

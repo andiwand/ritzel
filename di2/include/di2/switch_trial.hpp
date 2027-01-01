@@ -14,11 +14,13 @@ struct LeverReading {
     bool operator==(const LeverReading&) const = default;
 };
 
+[[nodiscard]] std::optional<std::array<std::uint8_t, 10>> lever_request(std::uint8_t slot) noexcept;
+
 // One isolated ST-R7170 4.3.0 read. The expected pairing position comes from the same session.
 [[nodiscard]] std::optional<LeverReading>
 read_lever(std::uint8_t slot, std::span<const std::span<const std::uint8_t>> events) noexcept;
 
-// Offline comparison of characteristic values from the ST-R7170-L trial.
+// Validate one ST-R7170-L exchange. Persistence needs a separate read.
 enum class FrontAction { up, next };
 enum class TrialResult { incomplete, conflict, response_matches };
 
@@ -29,7 +31,7 @@ class SwitchTrial {
                                             std::uint8_t live_y, FrontAction target) noexcept;
     [[nodiscard]] std::array<std::uint8_t, 11> expected_request() const noexcept;
 
-    // Feed the request, Y press, settings echo and Y release from one operation, in order.
+    // Feed the request, press, settings echo and matching release in order.
     void observe(std::span<const std::uint8_t> event) noexcept;
     void interrupt() noexcept;
     [[nodiscard]] TrialResult result() const noexcept;
@@ -40,6 +42,7 @@ class SwitchTrial {
     Stage stage_ = Stage::request;
     std::uint8_t slot_;
     FrontAction target_;
+    bool pressed_x_ = false;
 };
 
 } // namespace di2

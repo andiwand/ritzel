@@ -13,24 +13,32 @@ struct Function {
 constexpr Function up{0, 2}, down{1, 3}, next{18, 15};
 constexpr std::uint8_t unused = 15;
 
-// Both observed writes used the Y paddle. The two unused switch samples were idle.
-std::array<std::uint8_t, 10> paddle(std::uint8_t slot, Function x, bool released) noexcept {
-    const auto idle_x = static_cast<std::uint8_t>(0xe0 | x.live);
-    const auto y = static_cast<std::uint8_t>((released ? 0x20 : 0) | down.live);
-    return {0x33, 0x41, 0x18, slot, idle_x, y, 0xe0, 0xe0, 1, 0xff};
+std::array<std::uint8_t, 10> paddle(std::uint8_t slot, Function x, bool pressed_x,
+                                    bool released) noexcept {
+    const auto active = released ? 0x20 : 0;
+    const auto a = static_cast<std::uint8_t>((pressed_x ? active : 0xe0) | x.live);
+    const auto b = static_cast<std::uint8_t>((pressed_x ? 0xe0 : active) | down.live);
+    return {0x33, 0x41, 0x18, slot, a, b, 0xe0, 0xe0, 1, 0xff};
 }
 } // namespace
 
+std::optional<std::array<std::uint8_t, 10>> lever_request(std::uint8_t slot) noexcept {
+    if (slot > 3) {
+        return std::nullopt;
+    }
+    return std::array<std::uint8_t, 10>{0, 0x13, 0x41, 0x20, slot, 1, 3, 0, 0, 0};
+}
+
 std::optional<LeverReading>
 read_lever(std::uint8_t slot, std::span<const std::span<const std::uint8_t>> events) noexcept {
-    const std::array<std::uint8_t, 10> request{0, 0x13, 0x41, 0x20, slot, 1, 3, 0, 0, 0};
+    const auto request = lever_request(slot);
     const std::array<std::uint8_t, 10> version{0x33, 0x41, 0x22, slot, 3, 3, 0x43, 0, 0, 0xff};
-    if (slot > 3 || events.size() != 4 || !std::ranges::equal(events[0], request) ||
+    if (!request || events.size() != 4 || !std::ranges::equal(events[0], *request) ||
         !std::ranges::equal(events[2], version)) {
         return std::nullopt;
     }
 
-    // Both levers reported an X press, idle C and S, and the same two trailing bytes.
+    // Both levers reported idle C and S and the same two trailing bytes.
     constexpr std::array<std::uint8_t, 4> tail{0xe0, 0xe0, 1, 0xff};
     for (const auto report : {events[1], events[3]}) {
         if (report.size() != 10 || !std::ranges::equal(report.last(4), tail)) {
@@ -42,7 +50,7 @@ read_lever(std::uint8_t slot, std::span<const std::span<const std::uint8_t>> eve
         return std::nullopt;
     }
     const auto tap = reader.receive(events[3]).value_or(std::nullopt);
-    if (!tap || !tap->pressed_x || tap->slot != slot) {
+    if (!tap || tap->slot != slot) {
         return std::nullopt;
     }
     return LeverReading{slot, tap->x, tap->y};
@@ -76,11 +84,17 @@ void SwitchTrial::observe(std::span<const std::uint8_t> event) noexcept {
                                             0x11, request[7], request[8], request[9], 0xff};
     if (stage_ == Stage::request && std::ranges::equal(event, request)) {
         stage_ = Stage::press;
-    } else if (stage_ == Stage::press && std::ranges::equal(event, paddle(slot_, before, false))) {
+    } else if (stage_ == Stage::press) {
+        pressed_x_ = std::ranges::equal(event, paddle(slot_, before, true, false));
+        if (!pressed_x_ && !std::ranges::equal(event, paddle(slot_, before, false, false))) {
+            interrupt();
+            return;
+        }
         stage_ = Stage::echo;
     } else if (stage_ == Stage::echo && std::ranges::equal(event, echo)) {
         stage_ = Stage::release;
-    } else if (stage_ == Stage::release && std::ranges::equal(event, paddle(slot_, after, true))) {
+    } else if (stage_ == Stage::release &&
+               std::ranges::equal(event, paddle(slot_, after, pressed_x_, true))) {
         stage_ = Stage::matched;
     } else {
         stage_ = Stage::conflict;

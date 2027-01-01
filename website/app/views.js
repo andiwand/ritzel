@@ -104,7 +104,7 @@ export function trialReview({ before, live, after, rows, changed, differences, m
 ${changes.join("")}${missing.length ? `<p>Missing on recheck · ${missing.join(", ")}</p>` : ""}
 ${matches ? "" : `<p>${esc(recovery ?? "Reconnect in Cyclist and read the settings again before making any changes.")}</p>`}
 <small>${times.join("<br>")}</small>
-<p>Use files from the same bike. Live taps show only the four paddle functions. No settings were written by Ritzel.</p>`;
+<p>Use files from the same bike. Live taps show only the four paddle functions. These files cannot identify which app changed a setting.</p>`;
 }
 
 export function observationTable(records, labels = []) {

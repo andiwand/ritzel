@@ -6,7 +6,7 @@ from types import MappingProxyType
 from typing import Literal, Mapping
 
 from . import _native
-from ._native import PaddleReader
+from ._native import PaddleReader, lever_request, read_lever
 
 Reading = Literal["battery", "gears", "model", "firmware"]
 Cell = Literal["low", "medium", "high"]

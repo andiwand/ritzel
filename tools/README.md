@@ -110,3 +110,32 @@ the exit and disconnect checks. If either fails, check the bike before continuin
 The press and release must agree on both codes. [Cyclist’s layout](../spec/telemetry.md#wireless-switch-reports)
 defines X and Y. Live readings cannot serve as a settings backup. The tool never changes settings,
 stores credentials or retries a login.
+
+**Lever versions** — `python -m tools.check_login --lever-versions` checks ST-R7170 firmware
+4.3.0 and both assignments per lever. It requires automatic side detection. Press and release
+one paddle on the requested side within 90 seconds of each prompt. The same comparison and
+export options apply as for `--switches`.
+
+## Change left X directly on macOS
+
+**Experimental.** [One pairing tested](../spec/backup.md#native-left-x-trial). Use the Mac
+[setup](#prepare) above and Node.js. The owner must confirm the same bike and components.
+The live checks cover pairing positions, firmware replies and paddle functions. They cannot
+identify the bike or verify every model.
+
+1. In Cyclist, check the [tested components](../spec/bike.md) and make a fresh
+   [backup](../README.md#back-up-cyclist-readings) with left X on Front shift up.
+   Disconnect Cyclist. Keep the bike on a stand and check normal shifting.
+2. Run `python -m tools.native_left_x change data/backup.json` with that file. Check the bike
+   and target in the login dialog. Shifting pauses during setup.
+3. Follow the prompts for both levers. The tool saves and reopens the current functions before
+   sending one request. Hold one left paddle for a second, then release. After a matching reply,
+   press again when prompted for readback.
+4. Wait for disconnect. Reconnect in Cyclist, load both levers and compare with the backup.
+   Only left X should have changed to Front Shift Next. Disconnect and check shifting.
+5. To undo, use `python -m tools.native_left_x restore data/backup.json` with the original
+   backup. Repeat the checks. All 23 visible fields should match.
+
+**If interrupted or uncertain**, never repeat the write based on a timeout or a missing reply.
+Read both levers in Cyclist first. If only left X differs, the original choice is Front shift up.
+Check the other fields, disconnect and confirm normal shifting before riding.

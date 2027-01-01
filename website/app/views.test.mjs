@@ -400,7 +400,7 @@ test("a paddle check between matching Cyclist readings shows all three stages", 
   assert.deepEqual(trial.rows[0].values, ["Front up", "Front next", "Front up"]);
   const html = trialReview(trial);
   assert.match(html, /All 23 Cyclist fields matched on recheck/);
-  assert.doesNotMatch(html, /data-save-backup|data-proposal|data-trial/);
+  assert.doesNotMatch(html, /data-save-backup|data-proposal|data-trial|No settings were written/);
   for (const time of [before.capturedAt, after.capturedAt, "2027-01-01T13:00:00Z"]) {
     assert.equal(reviewTrial([saved, { ...live, capturedAt: time }]), null);
   }

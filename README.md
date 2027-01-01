@@ -15,8 +15,10 @@
 Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
 The Android app is a preview with no Bluetooth or internet access.
 
-The separate [left X tool](tools/README.md#change-left-x-through-cyclist) checks a backup and
-can tap Apply in Cyclist on a Pixel 9 Pro. Cyclist communicates with the bike.
+Two experimental tools can change and restore left X on the tested bike. The
+[Mac tool](tools/README.md#change-left-x-directly-on-macos) uses Bluetooth directly.
+The [Pixel tool](tools/README.md#change-left-x-through-cyclist) taps Apply in Cyclist.
+Both require a backup and a stationary bike on a stand.
 
 ## Connect a bike
 
@@ -61,7 +63,7 @@ Open it alongside a backup to compare chainrings and cassette.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify
-a saved setting. [The plan](PLAN.md#3-buttons) lists the checks needed before a first write.
+a saved setting. See the [trial results and limits](spec/backup.md#native-left-x-trial).
 
 ## Build and test the library
 

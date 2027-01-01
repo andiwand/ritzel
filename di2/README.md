@@ -1,9 +1,10 @@
-# Read-only Di2 library
+# Di2 library
 
 The [C++23 decoders](include/di2/telemetry.hpp) and [C session interface](include/di2/session.h) need no
 device, network or platform SDK. The Kotlin, Swift, Python and JavaScript packages use the same session code.
-The [protocol notes](../spec/telemetry.md) distinguish source material from guesses. No bike settings
-can be changed through this API.
+The [protocol notes](../spec/telemetry.md) distinguish source material from guesses. The session API
+is read-only. The separate [switch trial](include/di2/switch_trial.hpp) builds and checks messages
+for the [Mac tool](../tools/README.md#change-left-x-directly-on-macos).
 
 ## Try a simulated bike
 

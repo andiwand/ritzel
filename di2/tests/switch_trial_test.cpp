@@ -41,6 +41,9 @@ void readback() {
     constexpr Reply release{0x33, 0x41, 0x18, 1, 0x22, 0xe3, 0xe0, 0xe0, 1, 0xff};
     const std::array<Event, 4> events{request, press, version, release};
     check(di2::read_lever(1, events) == di2::LeverReading{1, 2, 3}, "Measured left lever read");
+    check(di2::lever_request(1) == request && !di2::lever_request(4), "Bounded version request");
+    const std::array<Event, 4> via_y{request, press_up, version, release_up};
+    check(di2::read_lever(1, via_y) == di2::LeverReading{1, 2, 3}, "Same values on a Y tap");
     check(!di2::read_lever(0, events), "Wrong lever requested");
     for (std::size_t i = 0; i < events.size(); ++i) {
         check(!di2::read_lever(1, std::span(events).first(i)), "Interrupted read");
@@ -101,6 +104,16 @@ int main() {
            {change, press_up, echo_next, release_next});
     replay(SwitchTrial::start(1, 15, 3, FrontAction::up).value(),
            {restore, press_next, echo_up, release_up});
+    // The Mac saw X pressed and released. Echo and padding come from the Cyclist fixture.
+    constexpr Reply press_x{0x33, 0x41, 0x18, 1, 15, 0xe3, 0xe0, 0xe0, 1, 0xff};
+    constexpr Reply release_x{0x33, 0x41, 0x18, 1, 0x22, 0xe3, 0xe0, 0xe0, 1, 0xff};
+    replay(SwitchTrial::start(1, 15, 3, FrontAction::up).value(),
+           {restore, press_x, echo_up, release_x});
+    auto mixed = SwitchTrial::start(1, 15, 3, FrontAction::up).value();
+    for (const auto event : std::array<Event, 4>{restore, press_x, echo_up, release_up}) {
+        mixed.observe(event);
+    }
+    check(mixed.result() == TrialResult::conflict, "Cannot release a different paddle");
     check(!SwitchTrial::start(4, 2, 3, FrontAction::next), "Slot outside pairing table");
     check(!SwitchTrial::start(0, 2, 5, FrontAction::next), "Unexpected Y");
     check(!SwitchTrial::start(0, 18, 3, FrontAction::up), "Setting code in a live report");

@@ -3,8 +3,8 @@
 **Measured on 2027-01-01.** Two [separate connections](bike.md#local-comparison) to the same
 RD-R7150 gave matching readings on the Pixel. The first record came from replaying filtered
 screens. The second came from the visible screens on a new connection. Both used Cyclist 5.4.8.
-These are independent sessions with the same client. Direct reads of saved settings by Ritzel
-remain unverified.
+These are independent sessions with the same client. The [Mac check](#native-left-x-trial) reads live paddle functions.
+The full set of 23 fields still requires Cyclist.
 
 **Source.** The [file reader](../website/app/observations.js) accepts 23 Cyclist fields. They cover five
 model and firmware pairs, chainrings and cassette, six S1/S2 preview values, three multi-shift
@@ -184,12 +184,31 @@ current assignments, firmware and staged change. The owner selects the bike and 
 The tool asks for a fresh connection for readback. It cannot verify bike identity or a reconnect
 from the screen alone. The packaged command was tested with simulated screens.
 
-## First write assessment
+## Native left X trial
 
-**Unknown.** Before [a direct Bluetooth trial](../PLAN.md#3-buttons), verify the current wireless
-destination, left pairing position and firmware independently. Confirm the full scope of
-the operation beyond the filtered packets. Test setup exit after link loss, then read
-the actual assignments before offering the original value. Never retry automatically.
+**Measured on 2027-01-01.** On the same RD-R7150, the [Mac tool](../tools/native_left_x.py)
+sent the two [recorded requests](#offline-switch-check) in separate owner-authorized sessions.
+Before each request it reopened the original backup, checked the setup reply and read both
+ST-R7170 levers at firmware 4.3.0. It saved and reopened the four live functions.
+
+| Reading | Left X | Left Y | Right X / Y |
+|---|---|---|---|
+| Before change | Front shift up | Front shift down | Rear down / up |
+| Cyclist reconnect and Mac pre-restore check | Front Shift Next | Front shift down | Rear down / up |
+| Cyclist reconnect after restore | Front shift up | Front shift down | Rear down / up |
+
+**Measured.** The checker marked both replies uncertain. It sent no retry. During restore
+it expected Y and observed an X press with code 15 and X release with code 2. The first
+mismatch was not isolated. A fresh Cyclist connection confirmed each result independently.
+Only left X changed among 23 visible fields. All 23 matched after restoration.
+
+**Source.** The revised [checker](../di2/src/switch_trial.cpp) requires the same paddle on
+press and release, the exact settings echo and the expected old and new assignments.
+The tool requests a separate read after a match. Replay and simulated sessions cover this path.
+
+**Unknown.** The revised checker and immediate readback still need a live trial. Recovery after
+abrupt link loss, short writes outside the capture filter and other pairings remain unverified.
+The setup reply cannot establish model identity. The owner confirms the bike and components.
 
 **Source.** The [partial backup](../website/app/backup.js) lacks the active mode, position control,
 directional limits and pairing data. Evaluate those gaps separately for each later operation.

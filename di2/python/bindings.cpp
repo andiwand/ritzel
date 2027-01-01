@@ -1,6 +1,8 @@
+#include <array>
 #include <cstdint>
 #include <di2/session.h>
 #include <di2/settings.hpp>
+#include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
 #include <pybind11/pybind11.h>
 #include <string_view>
@@ -11,6 +13,53 @@ PYBIND11_MODULE(_native, module) {
     module.def("service", &di2_service);
     module.def("characteristic", &di2_characteristic);
     module.def("advertisement", &di2_advertisement_service);
+    py::class_<di2::SwitchTrial>(module, "LeftXTrial")
+        .def(py::init([](std::uint8_t slot, std::uint8_t x, std::uint8_t y, bool restore) {
+            const auto target = restore ? di2::FrontAction::up : di2::FrontAction::next;
+            auto trial = di2::SwitchTrial::start(slot, x, y, target);
+            if (!trial || slot != 1) {
+                throw py::value_error("Unsupported left lever configuration");
+            }
+            return *trial;
+        }))
+        .def("request",
+             [](const di2::SwitchTrial& trial) {
+                 const auto bytes = trial.expected_request();
+                 return py::bytes(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+             })
+        .def("observe", [](di2::SwitchTrial& trial, const py::bytes& payload) {
+            const std::string_view bytes = payload;
+            trial.observe({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+            if (trial.result() == di2::TrialResult::conflict) {
+                throw py::value_error("Unexpected switch event");
+            }
+            return trial.result() == di2::TrialResult::response_matches;
+        });
+    module.def("lever_request", [](std::uint8_t slot) {
+        const auto request = di2::lever_request(slot);
+        if (!request) {
+            throw py::value_error("Unknown pairing position");
+        }
+        return py::bytes(reinterpret_cast<const char*>(request->data()), request->size());
+    });
+    module.def("read_lever", [](std::uint8_t slot, py::tuple frames) -> py::object {
+        std::array<std::span<const std::uint8_t>, 4> events{};
+        if (frames.size() != events.size()) {
+            return py::none();
+        }
+        for (std::size_t i = 0; i < events.size(); ++i) {
+            if (!py::isinstance<py::bytes>(frames[i])) {
+                return py::none();
+            }
+            const auto view = frames[i].cast<std::string_view>();
+            events[i] = {reinterpret_cast<const std::uint8_t*>(view.data()), view.size()};
+        }
+        const auto read = di2::read_lever(slot, events);
+        if (!read) {
+            return py::none();
+        }
+        return py::make_tuple(read->live_x, read->live_y);
+    });
     module.def("parse_setting", [](const py::bytes& payload) -> py::object {
         const std::string_view bytes = payload;
         const auto setting =

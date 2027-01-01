@@ -138,7 +138,12 @@ require a press on each wireless lever to load current assignments. Skipping the
 It resolves a paired product from its identifier and assigns the position to the unit.
 The Switch prompt starts a listener and requests shifter firmware separately. Its read callback
 matches the pairing field and checks version status. We found no press-free read in this path.
-Ritzel does not request the private identifiers or issue the separate shifter version command.
+Ritzel does not request the private identifiers.
+
+**Measured on 2027-01-01.** The Mac used the [lever read](backup.md#offline-switch-check)
+on the current battery report’s positions. Left slot 1 returned X/Y codes 2/3 and right slot 0
+returned 5/4. Both reported 4.3.0, matching Cyclist. The setup reply began with
+`33 01 2E 44 00 00`, consistent with 4.4.0. See the [native trial](backup.md#native-left-x-trial).
 
 **Source.** In Cyclist 5.4.8, the customization callback passes press parameters to
 `DcasWSwitchUnit.updateWirelessSettingValues`. The app takes four bytes starting at offset 3

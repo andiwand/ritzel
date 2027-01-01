@@ -59,3 +59,10 @@ If disconnection fails, call `await bike.disconnect()` again before connecting a
 Late notifications from the old session are ignored.
 On an RD-R7150, Bleak on macOS received gear notifications and battery level. The reported firmware
 matched the Bluetooth LE version in E-TUBE. The model was unavailable.
+
+## Lever checks
+
+`lever_request(slot)` returns the recorded ST-R7170 read request for pairing positions 0–3.
+`read_lever(slot, events)` checks the request, press, firmware reply and release as a tuple
+of four byte strings. It returns the live X and Y codes for firmware 4.3.0 or `None`.
+Only the [separate Mac tool](../../tools/README.md#change-left-x-directly-on-macos) sends a setting change.

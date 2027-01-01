@@ -2,11 +2,12 @@
 
 import asyncio
 
-from ritzel_di2 import PaddleReader, parse_setting, shifter_slots, uuid
+from ritzel_di2 import PaddleReader, lever_request, parse_setting, read_lever, shifter_slots, uuid
 
 SLOT_WAIT = 5
 TAP_TIMEOUT = 60
 SETTLE_TIME = 1
+LEVER_COMMAND = "00002afa-5348-494d-414e-4f5f424c4500"
 
 
 class CheckError(Exception):
@@ -201,3 +202,83 @@ class ButtonCheck(SetupCheck):
         if self.error:
             raise self.error
         return tuple(self.codes[slot] for slot in self.slots or self.codes)
+
+
+class LeverCheck(ButtonCheck):
+    """Match one firmware reply and one complete tap per detected ST-R7170 lever."""
+
+    def __init__(self, provider):
+        super().__init__(provider, require_slots=True)
+        self.frames = []
+        self.version_seen = False
+        self.client = None
+
+    async def prepare(self, client):
+        if self.client is not None or self.provider.PCE_COMMAND != LEVER_COMMAND:
+            raise CheckError("Expected a fresh session and the Shimano command characteristic.")
+        await super().prepare(client)
+        self.client = client
+
+    def receive(self, _, data):
+        if self.error:
+            return
+        if data[:3] == bytes.fromhex("33 01 2e"):
+            if len(data) != 10 or data[3:6] != bytes.fromhex("44 00 00"):
+                self.fail("Unexpected setup firmware. Stopping.")
+            elif not self.listening:
+                self.version_seen = True
+            return
+        if not self.listening:
+            return
+        if data[:3] not in (b"\x33\x41\x18", b"\x33\x41\x22"):
+            return
+        if len(data) != 10 or data[3] != self.slot:
+            self.fail("Unexpected lever response. No retry.")
+            return
+        if len(self.frames) in (2, 3) and self.is_hold(self.frames[1], data):
+            return
+        if len(self.frames) >= 4:
+            self.fail("Extra lever response. No retry.")
+            return
+        self.frames.append(bytes(data))
+        if len(self.frames) == 4:
+            self.finished.set()
+
+    def is_hold(self, press, data):
+        if press[2] != 0x18 or data[:4] != press[:4] or data[6:] != press[6:]:
+            return False
+        x, y = press[4:6]
+        return ((x < 32 and data[4:6] == bytes([x + 64, y])) or
+                (y < 32 and data[4:6] == bytes([x, y + 64])))
+
+    async def read_side(self, side, slot):
+        if self.error or not self.client.is_connected:
+            raise CheckError("Connection lost before lever request.")
+        request = lever_request(slot)
+        if request != bytes([0, 0x13, 0x41, 0x20, slot, 1, 3, 0, 0, 0]):
+            raise CheckError("Unexpected lever read request.")
+        self.finished.clear()
+        self.slot = slot
+        self.frames = [request]
+        self.listening = True
+        try:
+            await asyncio.wait_for(self.client.write_gatt_char(self.provider.PCE_COMMAND, request, response=True), 5)
+            print(f"Ready. Press one {side} paddle briefly and release.", flush=True)
+            await asyncio.wait_for(self.finished.wait(), timeout=90)
+        except TimeoutError:
+            raise CheckError(f"Timed out on {side} lever after {len(self.frames)-1} replies. No retry.") from None
+        finally:
+            self.listening = False
+        if self.error:
+            raise self.error
+        values = read_lever(slot, tuple(self.frames))
+        if values is None:
+            raise CheckError(f"Could not verify {side} lever firmware and assignments.")
+        print(f"Verified {side} slot {slot}, firmware 4.3.0, X/Y {values[0]}/{values[1]}.", flush=True)
+        return values
+
+    async def collect(self):
+        print("Setup firmware reply matches 4.4.0." if self.version_seen else "Setup version not confirmed.")
+        left = await self.read_side("left", self.slots[0])
+        right = await self.read_side("right", self.slots[1])
+        return left, right
