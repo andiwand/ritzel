@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import nullcontext
 import json
 import logging
 from pathlib import Path
@@ -16,6 +17,7 @@ from tools import check_login as login
 from tools.buttons import check_backup
 from tools.switch_log import switch_events
 from tools.switches import CheckError, LeverCheck
+from tools.session_lock import owner_session
 
 ORIGINAL = ((2, 3), (5, 4))
 SLOTS = (1, 0)
@@ -135,8 +137,8 @@ class NativeButtons(LeverCheck):
         print("Original functions saved and reopened:", path, flush=True)
         print(self.description, flush=True)
         await self._apply_once(current[self.side])
-        print(f"Settings echo matched. Checking the {self.name} lever again.", flush=True)
-        return await self.read_side(self.name, self.slots[self.side])
+        print("Settings echo matched. Checking both levers again.", flush=True)
+        return await super().collect()
 
     async def _apply_once(self, current):
         if self.attempted or self.error or self.lost or not self.client.is_connected:
@@ -186,9 +188,11 @@ async def main(action, backup, button="Left X", function="Front next", recording
     try:
         actual = await login.check(choice, provider, key, switches=reader)
         print("Disconnected.")
-        for key_name, old, new in zip("XY", reader.before[reader.side], actual, strict=True):
-            print(f"{reader.name.title()} {key_name} · {login.LABELS[old]} → {login.LABELS.get(new, 'Unknown')}")
-        if actual != reader.target[reader.side]:
+        before = (*reader.before[0], *reader.before[1])
+        after = (*actual[0], *actual[1])
+        for name, old, new in zip(login.PADDLES, before, after, strict=True):
+            print(f"{name} · {login.LABELS[old]} → {login.LABELS.get(new, 'Unknown')}")
+        if actual != reader.target:
             raise CheckError("Readback mismatch.")
     except (Exception, asyncio.CancelledError, KeyboardInterrupt):
         if reader.attempted:
@@ -217,7 +221,8 @@ def cli(*, left_x=False):
     args = parser.parse_args()
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(**vars(args)))
+        with nullcontext() if args.action == "verify" else owner_session():
+            asyncio.run(main(**vars(args)))
     except CheckError as error:
         sys.exit(str(error))
     except (KeyboardInterrupt, asyncio.CancelledError, TimeoutError):

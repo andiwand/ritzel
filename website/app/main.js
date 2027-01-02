@@ -4,14 +4,15 @@ import { observeReadings, sessionStats } from "./readings.js";
 import { maintenanceEditor } from "./maintenance.js";
 import { download, openFiles } from "./records.js";
 import { firmwareStatus } from "./firmware.js";
+import { updateEditor } from "./updates.js";
 import { app, start } from "./views.js";
-import { holdSteps, paired, preview, profile, profileEdit, settings, storageKey, valueOf } from "./demo.js";
+import { buttonKeys, holdSteps, paired, preview, profile, profileEdit, settings, storageKey, unread, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
 const root = document.getElementById("app");
 const landing = document.getElementById("start");
 const idle = { status: "idle", snapshot: null, issue: null };
-const fresh = () => ({ tab: "bike", detail: null, gear: null, lastButton: null, search: "", stats: null, changes: {}, pending: null });
+const fresh = () => ({ tab: "bike", detail: null, gear: null, lastButton: null, search: "", stats: null, pressed: [], changes: {}, pending: null });
 const state = { ...fresh(), support: bluetoothSupport(), demo: false, link: idle };
 
 // Initialize before the click so the Bluetooth chooser keeps its user gesture.
@@ -47,7 +48,7 @@ function leave() {
   Object.assign(state, fresh(), { demo: false, link: idle });
 }
 
-const screen = () => [state.link.status, state.tab, state.detail, !!state.pending, state.pending?.done].join();
+const screen = () => [state.link.status, state.tab, state.detail, !!state.pending, state.pending?.holding, state.pending?.done, unread(state).length].join();
 let shown = "";
 let opener = null;
 
@@ -64,6 +65,7 @@ function draw() {
     opener = null;
     const historyPanel = landing.querySelector(".service");
     landing.innerHTML = start(state);
+    updateEditor(landing.querySelector(".updates"), download);
     const panel = landing.querySelector(".service");
     if (historyPanel) panel.replaceWith(historyPanel);
     else maintenanceEditor(panel, download);
@@ -109,7 +111,8 @@ function ask(key, value, from) {
   if (choices && !Object.hasOwn(choices, to)) return;
   if (String(to) === String(valueOf(state, key))) return;
   opener = selector(from);
-  state.pending = { key, storage: storageKey(state, key), from: valueOf(state, key), to };
+  const hold = buttonKeys.includes(key) && paired(state, key);
+  state.pending = { key, storage: storageKey(state, key), from: valueOf(state, key), to, hold };
 }
 
 const actions = {
@@ -125,6 +128,11 @@ const actions = {
   front: () => shift("frontNext"),
   step: ({ key }) => shift(key),
   hold: ({ key }) => playHold(key),
+  press: ({ key }) => {
+    if (!state.pressed.includes(key)) state.pressed = [...state.pressed, key];
+    const [next] = unread(state);
+    if (next) opener = `[data-act="press"][data-key="${next}"]`;
+  },
   test: ({ key }) => {
     state.lastButton = key;
     if (paired(state, key)) shift(valueOf(state, key));
@@ -138,6 +146,10 @@ const actions = {
   },
   cancel: () => { state.pending = null; },
   write: () => {
+    if (state.pending.hold && !state.pending.holding) {
+      state.pending.holding = true;
+      return;
+    }
     const { storage, to } = state.pending;
     state.changes = state.pending.after ?? { ...state.changes, [storage]: to };
     state.lastButton = null;
@@ -145,6 +157,11 @@ const actions = {
   },
   keep: () => { state.pending = null; },
   undo: () => {
+    const { hold, from, to } = state.pending;
+    if (hold) {
+      state.pending = { ...state.pending, from: to, to: from, holding: true, done: false };
+      return;
+    }
     state.changes = state.pending.before ?? { ...state.changes, [state.pending.storage]: state.pending.from };
     state.pending = null;
   },

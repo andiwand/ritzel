@@ -81,7 +81,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["record"]["readings"]["Left Y"], "Front down")
 
     async def test_write_and_readback_mismatch(self):
-        self.check.return_value = (2, 3)
+        self.check.return_value = ((2, 3), (5, 4))
         with patch("tools.buttons.backup_values", return_value=ORIGINAL) as validate:
             result = await self.perform("change", backup={})
         validate.assert_called_once()
@@ -89,6 +89,24 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["before"], result["readback"])
         self.assertIn("Left X", self.owner.call_args.kwargs["assignment"])
         self.check.assert_awaited_once()
+
+    async def test_matching_left_cannot_hide_a_right_side_change(self):
+        self.check.return_value = ((15, 3), (5, 9))
+        with patch("tools.buttons.backup_values", return_value=ORIGINAL):
+            result = await self.perform("change", backup={})
+        self.assertFalse(result["matched"])
+        self.assertEqual(len(result["readback"]), 4)
+        self.assertEqual(result["readback"][-1], login.LABELS[9])
+        self.check.assert_awaited_once()
+
+    def test_only_one_owner_session(self):
+        from tools.session_lock import owner_session
+        with patch("tools.session_lock.Path", return_value=self.root / "tools" / "session_lock.py"):
+            with owner_session():
+                with self.assertRaises(SystemExit), owner_session():
+                    self.fail("overlapping session")
+            with owner_session():
+                pass
 
     async def test_closed_tab_stops_before_request(self):
         async def check(*args, switches):

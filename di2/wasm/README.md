@@ -53,6 +53,8 @@ Unknowns are `null`. For a separate 2AFD setup notification, `api.parseSetting(f
 For the offline [Cyclist model](../../spec/settings.md#cyclist-command-model), pass a read tag and
 its reply parameters to `api.parseUnitReply(bytes)` or a recorded write tag and its parameters to
 `api.parseUnitWrite(bytes)`. Both take a `Uint8Array` and return the same shape as `parseSetting`.
+`api.parseFrontExchange(request, parameters)` takes a recorded front request body and its reply
+parameters, without the transport header. Map rows must echo the requested selectors.
 `api.parseRearResponse(request, response)` takes two `Uint8Array` values and checks a
 complete rear request and notification offline.
 

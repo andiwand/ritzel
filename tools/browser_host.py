@@ -3,7 +3,6 @@
 import asyncio
 import contextlib
 from datetime import datetime, timezone
-import fcntl
 import json
 import logging
 from pathlib import Path
@@ -11,6 +10,8 @@ import select
 import struct
 import subprocess
 import sys
+
+from tools.session_lock import owner_session
 
 ACTIONS = ("login", "settings", "units", "levers", "change", "restore")
 WRITES = ("change", "restore")
@@ -86,9 +87,9 @@ async def run(request, report, connected):
         return dict(cancelled=True)
     result = await login.check(choice, provider, key, switches=reader)
     if action in WRITES:
-        def labels(pair):
-            return [login.LABELS.get(value, "Unknown") for value in pair]
-        return dict(before=labels(reader.before[0]), readback=labels(result), matched=result == reader.target[0])
+        def labels(readings):
+            return [login.LABELS.get(value, "Unknown") for pair in readings for value in pair]
+        return dict(before=labels(reader.before), readback=labels(result), matched=result == reader.target)
     if action == "login":
         return dict(login=True)
     if action == "levers":
@@ -106,7 +107,7 @@ class Prompts:
         "Ready. Press one left paddle briefly and release.",
         "Ready. Press one right paddle briefly and release.",
         "Request sent. Hold one left paddle for one second, then release.",
-        "Settings echo matched. Checking the left lever again.",
+        "Settings echo matched. Checking both levers again.",
     }
 
     def __init__(self, report):
@@ -134,12 +135,10 @@ def worker():
 
     try:
         request = receive(sys.stdin.buffer)
-        Path("data").mkdir(mode=0o700, exist_ok=True)
-        with open("data/browser.lock", "a") as lock, contextlib.redirect_stdout(Prompts(report)):
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with owner_session(), contextlib.redirect_stdout(Prompts(report)):
             result = asyncio.run(run(request, report, connected))
         report(**result)
-    except Exception:
+    except (Exception, SystemExit):
         report(error=True)
 
 

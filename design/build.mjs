@@ -1,5 +1,6 @@
 // Draws design/ritzel.html from the screens of the app itself: node design/build.mjs
 import fs from "node:fs";
+import { sessionStats } from "../website/app/readings.js";
 import { app, start } from "../website/app/views.js";
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), "utf8");
@@ -14,9 +15,10 @@ const profile = read("../di2/src/session.cpp").match(/R"json\(([\s\S]+?)\)json"/
 const demoProfile = JSON.parse(profile[1]);
 const ride = { battery: 86, rear: { number: 7, count: 12 }, model: "RD-R7150", firmware: "4.3.1", demoProfile };
 const none = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
+const live = { ...none, battery: 50, rear: { number: 7, count: 12 }, unverifiedFront: { number: 1, count: 2 }, leftCell: "high", rightCell: "high" };
 let ids = 0;
 const state = (more = {}, snapshot = ride, status = "connected", issue = null) =>
-  ({ link: { status, snapshot, issue }, support: "available", demo: !!snapshot.demoProfile, tab: "bike", detail: null, changes: {}, pending: null, icon, id: `d${ids++}-`, ...more });
+  ({ link: { status, snapshot, issue }, support: "available", demo: !!snapshot.demoProfile, tab: "bike", detail: null, pressed: ["left", "right"], changes: {}, pending: null, icon, id: `d${ids++}-`, ...more });
 const detail = (key, more = {}) => state({ tab: "settings", detail: key, ...more });
 
 const phone = (title, text, s, dark = "") => `<figure><div class="phone ${dark}"><div class="frame">${app(s)}</div></div><figcaption><b>${title}</b>${text}</figcaption></figure>`;
@@ -62,18 +64,20 @@ figure{width:352px;max-width:100%;margin:0}figure{zoom:.74}figcaption{margin-top
 <nav><a href="#phone">Phone</a><a href="#settings">Settings</a><a href="#trouble">Trouble</a><a href="#web">Web app</a><a href="#website">Website</a><a href="#rules">Rules</a></nav></div></div></header>
 ${row("phone", "On the phone", "The gear is large enough to read from beside the bike. Cards below hold one thing each.",
   phone("Your bike", "Gear, battery and what is on the bike.", state())
-  + phone("Example live readings", "Reported positions and battery levels. Missing values stay unknown.", state({}, { ...none, battery: 50, rear: { number: 7, count: 12 }, unverifiedFront: { number: 1, count: 2 }, leftCell: "high", rightCell: "high" }))
+  + phone("Example live readings", "Reported positions, battery levels and gear visits. Missing values stay unknown.", state({ stats: sessionStats()(live) }, live))
   + phone("Battery low", "Red is only for this, and the text says it too.", state({}, { ...ride, battery: 12 }), "")
   + phone("Dark", "Marigold moves from the ground to the chain.", state(), "night"))}
 ${row("settings", "Settings", "The settings list shows each current value. Only the demo bike accepts changes.",
   phone("All settings", "The value is there before you tap.", state({ tab: "settings" }))
-  + phone("Buttons", "X and Y follow Cyclist’s labels for each lever.", detail("buttons"))
+  + phone("Press both shifters", "Each shifter reports its buttons after one press.", detail("buttons", { pressed: ["left"] }))
+  + phone("Buttons", "Find a button by function. X and Y follow Cyclist’s labels.", detail("buttons"))
   + phone("A change", "Review the current and proposed assignments before confirming.", detail("buttons", { pending: { key: "rightX", from: "rearDown", to: "rearUp" } }))
-  + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearUp" }, pending: { key: "rightX", from: "rearDown", to: "rearUp", done: true } }))
-  + phone("Shift mode", "Choose Manual, S1 or S2.", detail("modes"))
+  + phone("Hold to apply", "A button change needs a hold on that shifter.", detail("buttons", { pending: { key: "rightX", from: "rearDown", to: "rearUp", hold: true, holding: true } }))
+  + phone("After a change", "Keep the demo change or undo it.", detail("buttons", { changes: { rightX: "rearUp" }, pending: { key: "rightX", from: "rearDown", to: "rearUp", hold: true, done: true } }))
+  + phone("Shift mode", "Choose Manual, S1 or S2. Rename, copy or reset a profile.", detail("modes"))
   + phone("Shift points", "Example rear gears for each front shift.", detail("modes", { changes: { mode: "S2" } }))
   + phone("Drivetrain", "Choose chainring and cassette sizes.", detail("drivetrain"))
-  + phone("Wireless", "Example transmission choices.", detail("wireless"))
+  + phone("Wireless", "Bike name, transmission and shifter pairing, on the demo only.", detail("wireless"))
   + phone("Maintenance", "Example shifter status and checks.", detail("maintenance"))
   + phone("Multi-shift", "Speed and limit only show when it is on.", detail("multi"))
   + phone("Fine adjustment", "One step at a time.", detail("adjust"))

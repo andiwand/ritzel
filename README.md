@@ -11,7 +11,7 @@
 | Public web app | Read gear positions and available battery, model and firmware data. **No setting changes.** |
 | [Local Chrome setup on Mac](tools/README.md#local-chrome-setup-on-macos) | Check login, request settings, identify paddles or run the experimental Left X trial. |
 | Demo bike | Search buttons, manage profiles, try pairing, naming, multi-shift and adjustments. Edits expire when you leave. |
-| Local files | Compare Cyclist readings, save a partial backup and rehearse a change on a copy. |
+| Local files | Compare readings, save partial backups, rehearse a change on a copy and keep gear use and fault records. |
 
 Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
 The Android app is a preview with no Bluetooth or internet access. See the [release review](docs/release.md).
@@ -37,6 +37,13 @@ and packet warnings. These reset on disconnect. Use **Gear use and fault history
 [local Cyclist screenshot import](tools/README.md#import-gear-use-on-macos) or record fault codes manually.
 
 ## Check firmware offline
+
+[Plan or verify an update](tools/README.md#review-firmware-locally) with a local backup
+and an optional Cyclist APK inventory. [Inspect local .dat files](tools/README.md#find-a-downloaded-image)
+or rehearse in memory. For USB, check whether the browser sees an SM-PCE02 adapter and
+compare the offer in Professional. After an update in E-TUBE, compare the new version
+and the other 22 visible fields. Ritzel cannot install or recover firmware. Updating either
+lever disables the existing 4.3.0 button write profile.
 
 Choose **Check firmware without connecting**. Enter the component versions from E-TUBE.
 Ritzel compares them with a [dated list](spec/cyclist.md#offline-firmware-list). The Bluetooth LE
@@ -76,6 +83,10 @@ The web app compares its files separately. Only simulations have exercised these
 For an operation-specific file, select the original timestamped backup and two later, independent
 rear or paddle readings together. Save an agreeing group, then reopen it with a newer reading
 from the same source. Only the listed fields are compared. These files cannot authorize writes.
+
+Two command-line checkers work on recorded samples only. One [reviews a settings trial](tools/README.md#review-a-settings-trial-offline)
+from change to undo. The other [compares front derailleur recordings](tools/README.md#compare-front-recordings)
+with a Cyclist backup. Neither connects to a bike.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify
@@ -151,9 +162,9 @@ cd android
 |---|---|
 | [`di2/`](di2/) | The C++23 library with decoders, a simulated bike and packages for JavaScript, Kotlin, Swift and Python |
 | [`android/`](android/) | The Android app |
-| [`tools/`](tools/) | Local Cyclist and paddle checks |
+| [`tools/`](tools/) | Local Mac and Cyclist tools, offline checkers and the Chrome setup extension |
 | [`spec/`](spec/) | What is known of the bike, and where it comes from. Start with the [protocol](spec/protocol.md) |
-| [`docs/`](docs/implementation.md) | How the code works |
+| [`docs/`](docs/implementation.md) | How the code works, and the [release review](docs/release.md) |
 | [`website/`](website/) | The website, which is also the web app |
 | [`design/`](design/) | The design, as one HTML page |
 

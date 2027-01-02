@@ -19,7 +19,8 @@ def build(out):
     files = {name: source / name for name in ("manifest.json", "open.js", "index.html", "setup.css", "setup.js")}
     for name in ("style.css", "font/Archivo.woff2", "font/OFL.txt", "icon-192.png",
                  "app/backup.js", "app/demo.js", "app/observations.js", "app/views.js",
-                 "app/picture.js", "app/firmware.js", "app/records.js"):
+                 "app/picture.js", "app/firmware.js", "app/updates.js",
+                 "app/wired.js", "app/images.js", "app/records.js"):
         files[name] = assets / name
     if out.is_symlink() or any(p.is_symlink() or (p.is_file() and str(p.relative_to(out)) not in files)
                                for p in out.rglob("*")):

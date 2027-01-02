@@ -54,6 +54,10 @@ body{margin:0;overflow-x:clip}
 .versions summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .versions[open]{background:#fff9;border-radius:20px;padding:16px}
 .versions p{margin:12px 0}
+.updates details{margin:14px 0}
+.updates button{margin:4px 4px 4px 0}
+.updates select{width:100%;font:inherit;padding:8px;border-radius:8px}
+.updates [data-images-result]{overflow-wrap:anywhere}
 .versions label{display:grid;grid-template-columns:1fr 6em 1fr;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #1d202333}
 .versions small{color:inherit;font-size:14px}
 .versions input{width:100%;padding:10px 6px;border:1px solid #1d202380;border-radius:10px;font:inherit;font-size:16px}
@@ -71,3 +75,8 @@ body{margin:0;overflow-x:clip}
 .service [data-history] h3{margin-top:16px}
 .service [data-history] li{list-style:none;padding-block:4px}
 .observations button{margin:4px 4px 4px 0}
+.guide fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:12px 0}.guide legend{font-weight:600}
+.guide label{display:flex;align-items:start;gap:10px;border:0;cursor:pointer}
+.guide input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#1d2023}
+.guide li{border-top:1px solid #1d202333}.guide :checked+span{opacity:.7}.guide fieldset :checked+span{opacity:1;font-weight:600}
+.guide:has([value=buttons]:checked) .other,.guide:has([value=other]:checked) .buttons{display:none}

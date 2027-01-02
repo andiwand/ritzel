@@ -15,10 +15,16 @@ export function firmwareStatus(model, installed) {
   const listed = releases.get(key === "ST-R7170" ? "ST-R7170-L" : key);
   const value = installed?.trim();
   if (!listed || !value || !version.test(value)) return "Unverified";
-  const parts = value.split(".").map(Number);
-  for (const [i, expected] of listed.split(".").map(Number).entries()) {
-    if (parts[i] < expected) return `Newer listed · ${listed}`;
-    if (parts[i] > expected) return "Ahead of list";
-  }
+  const order = compareVersions(value, listed);
+  if (order < 0) return `Newer listed · ${listed}`;
+  if (order > 0) return "Ahead of list";
   return "Matches list";
+}
+
+export function compareVersions(installed, target) {
+  const parts = installed.split(".").map(Number);
+  for (const [i, expected] of target.split(".").map(Number).entries()) {
+    if (parts[i] !== expected) return parts[i] - expected;
+  }
+  return 0;
 }

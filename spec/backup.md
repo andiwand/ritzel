@@ -245,7 +245,12 @@ Only left X changed among 23 visible fields. All 23 matched after restoration.
 
 **Source.** The revised [checker](../di2/src/switch_trial.cpp) requires the same paddle on
 press and release, the exact settings echo and the expected old and new assignments.
-The tool requests a separate read after a match. Replay and simulated sessions cover this path.
+The tool requests separate reads of both levers after a match. All four assignments must agree.
+
+**Measured offline on 2027-01-02.** A mock Bluetooth client ran the pinned session opener
+and closer with the recorded change and restore and simulated post-write reads. Each session
+sent one setting request. Tests also rejected single-bit changes at every position in the
+request, press, echo and release fixtures. A matching left lever cannot hide a changed right lever.
 
 **Unknown.** The revised checker and immediate readback still need a live trial. Recovery after
 abrupt link loss, short writes outside the capture filter and other pairings remain unverified.

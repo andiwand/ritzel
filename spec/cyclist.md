@@ -1,6 +1,6 @@
 # E-TUBE PROJECT Cyclist coverage
 
-**Target.** Match the non-update bike functions of Cyclist for the [105 Di2 2×12](bike.md).
+**Target.** Match the bike functions of Cyclist for the [105 Di2 2×12](bike.md).
 The [Cyclist manual](https://si.shimano.com/en/um/7J4MA/ABOUT_THE_PROJECT) covers many systems.
 A menu in the manual does not establish support on this bike. E-bike, power meter and suspension controls
 require other hardware. Account and cloud features are outside Ritzel's local-only design.
@@ -67,4 +67,5 @@ Cyclist confirmed the installed RD version on the [bike](bike.md).
 
 To refresh the list, check the exact models and release dates above, update
 [`firmware.js`](../website/app/firmware.js), its tests and this table, then rebuild the design and site.
-The app never polls Shimano, downloads firmware or installs updates.
+The app never polls Shimano, downloads firmware or installs updates. It can
+[review local packages and verify reported versions](firmware.md) after an update in E-TUBE.

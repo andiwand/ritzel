@@ -12,7 +12,7 @@ import { picture } from "./picture.js";
 const empty = { battery: null, rear: null, model: null, firmware: null, demoProfile: null };
 const real = (snapshot = {}, more = {}) => ({
   link: { status: "connected", issue: null, snapshot: { ...empty, ...snapshot } },
-  support: "available", demo: false, tab: "bike", detail: null, gear: null, changes: {}, pending: null, ...more,
+  support: "available", demo: false, tab: "bike", detail: null, gear: null, pressed: ["left", "right"], changes: {}, pending: null, ...more,
 });
 
 test("text from the bike is never markup", () => {
@@ -148,7 +148,9 @@ test("firmware comparisons are numeric, model-specific and conservative", () => 
   for (const model of [null, "other", "RD-R7150-X", "constructor"]) {
     assert.equal(firmwareStatus(model, "4.3.1"), "Unverified");
   }
-  assert.match(app(real({ model: "RD-R7150", firmware: "4.3.1" })), /Newer listed · 4.4.0/);
+  const bluetooth = app(real({ model: "RD-R7150", firmware: "4.3.1" }));
+  assert.match(bluetooth, /Bluetooth LE firmware/);
+  assert.doesNotMatch(bluetooth, /Newer listed|Matches list/);
   assert.doesNotMatch(app(real()), /Newer listed|Matches list/);
 });
 
@@ -804,4 +806,216 @@ test("maintenance files keep reported faults separate and reject identifiers and
     { usage: { ...usage, rear: [100] } }]) {
     assert.throws(() => validateMaintenance({ ...record, ...bad }));
   }
+});
+
+test("demo buttons load after one press on each paired shifter", () => {
+  const s = real({ rear: { number: 7, count: 12 } }, { demo: true, tab: "settings", detail: "buttons", pressed: [] });
+  s.link.snapshot.demoProfile = { examples: { buttons: { leftX: "frontUp", leftY: "frontDown", rightX: "rearDown", rightY: "rearUp" }, activeMode: "manual" },
+    settings: { chainrings: [50, 34], adjustment: { rear: 0, front: 0 } } };
+  assert.match(app(s), /Press one paddle on each shifter/);
+  assert.doesNotMatch(app(s), /<select/);
+  assert.match(app({ ...s, detail: null }), /Press each shifter to load/);
+  s.pressed = ["left"];
+  assert.match(app(s), /Now press one paddle on the right shifter/);
+  assert.match(app(s), /data-key="left" disabled/);
+  assert.match(app({ ...s, changes: { rightPair: "removed" } }), /<select/);
+  s.pressed = ["left", "right"];
+  assert.match(app(s), /<select/);
+  s.pending = { key: "leftX", from: "frontUp", to: "frontNext", hold: true, holding: true };
+  assert.match(app(s), /Hold one left paddle/);
+});
+
+test("the start screen guides a real change through both shifters", () => {
+  const html = start({ support: "available", link: { status: "idle", issue: null } });
+  assert.match(html, /press one paddle on the left shifter and one on the right/);
+  assert.match(html, /hold a paddle on the shifter you changed/);
+});
+
+test("firmware planning keeps hardware variants separate and never offers a downgrade", async () => {
+  const { updateReview } = await import("./updates.js");
+  const backup = makeBackup(pair());
+  const file = (family, version) => ({ family, version, size: 1024, sha256: "a".repeat(64) });
+  const inventory = { format: "ritzel-firmware-inventory-v1", cyclist: "5.4.8",
+    files: [file("RDR7150-D", "4.4.0"), file("3RDR7150-D", "4.4.0"), file("STR7170", "4.3.0")] };
+  const { rows } = updateReview([inventory, backup]);
+  assert.match(rows[0].status, /Multiple variants/);
+  assert.equal(rows[0].plan, null);
+  const lever = rows.find(row => row.model === "ST-R7170-L");
+  assert.match(lever.status, /Wired.*absent/);
+  assert.equal(lever.plan.target, "4.4.0");
+  assert.deepEqual(Object.keys(lever.plan), ["format", "model", "target", "backup"]);
+  for (const r of backup.observations) r.readings["RD-R7150"] = "4.10.0";
+  assert.equal(updateReview([backup]).rows[0].plan, null);
+  for (const bad of [file("other", "4.4.0"), file("STR7170", "4.3.0"), file("STR7170", "4.1.1.0"),
+    { ...file("STR7170", "4.4.0"), payload: "anything" }]) {
+    assert.throws(() => updateReview([backup, { ...inventory, files: [...inventory.files, bad] }]));
+  }
+});
+
+test("firmware verification requires a later reading and reports every side effect", async () => {
+  const { updateReview } = await import("./updates.js");
+  const backup = makeBackup(pair());
+  const plan = updateReview([backup]).rows.find(row => row.model === "ST-R7170-L").plan;
+  const after = pair()[1];
+  assert.throws(() => updateReview([plan, after]));
+  after.capturedAt = "2027-01-01T14:00:00Z";
+  assert.equal(updateReview([plan, after]).actual, "4.3.0");
+  after.readings[plan.model] = plan.target;
+  assert.deepEqual(updateReview([after, plan]).differences, []);
+  after.readings["Left X"] = "Front next";
+  delete after.readings["ST-R7170-R"];
+  assert.deepEqual(updateReview([plan, after]).differences.map(r => r.status).sort(), ["Different", "Unknown"]);
+  for (const bad of [{ target: "4.1.0" }, { model: "ST-R7170" }, { payload: 1 }]) {
+    assert.throws(() => updateReview([{ ...plan, ...bad }, after]));
+  }
+  assert.throws(() => updateReview([plan, { ...after, source: "Cyclist notes" }]));
+  assert.throws(() => updateReview([backup, backup]));
+});
+
+test("the SM-PCE02 chooser filters by both identifiers and never opens a device", async () => {
+  const { checkAdapter } = await import("./wired.js");
+  let forgotten = 0;
+  const ids = { vendorId: 0x1e44, productId: 0x7151 };
+  const serialIds = { usbVendorId: ids.vendorId, usbProductId: ids.productId };
+  const device = {
+    ...ids, getInfo: () => serialIds,
+    get serialNumber() { throw new Error(); },
+    open() { throw new Error(); },
+    forget() { forgotten++; },
+  };
+  const api = {
+    serial: { requestPort({ filters }) { assert.deepEqual(filters, [serialIds]); return device; } },
+    usb: { requestDevice({ filters }) { assert.deepEqual(filters, [ids]); return device; } },
+  };
+  for (const route of ["usb", "serial"]) assert.match(await checkAdapter(api, route), /identifiers match/);
+  device.productId++;
+  device.getInfo = () => ({ ...serialIds, usbVendorId: 0 });
+  for (const route of ["usb", "serial"]) assert.match(await checkAdapter(api, route), /Could not confirm/);
+  assert.equal(forgotten, 4);
+  delete device.forget;
+  assert.match(await checkAdapter(api, "usb"), /Clear the adapter permission/);
+  api.serial.requestPort = () => { throw new DOMException("private", "NotFoundError"); };
+  assert.equal(await checkAdapter(api, "serial"), "No adapter selected.");
+  assert.match(await checkAdapter({}, "serial"), /unavailable/);
+});
+
+async function imageSample(minor, compress = false, change = () => {}) {
+  const { createHash } = await import("node:crypto");
+  const { deflateRawSync } = await import("node:zlib");
+  const bytes = Buffer.alloc(512 + minor);
+  bytes[16] = 0x40 + minor;
+  bytes.writeUInt32LE(bytes.length, 24);
+  bytes.set([45, 1, 4, 1, 5, 0, 4], 40);
+  change(bytes);
+  const member = compress ? deflateRawSync(bytes) : bytes;
+  const file = {
+    family: "STR7170", version: "4." + minor + ".0", size: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+    series: 45, unit: 1, dcas: 4, generation: 1, required: "5.0.4",
+    offset: 100, compressed: member.length, method: compress ? 8 : 0,
+  };
+  return [{ format: "ritzel-firmware-inventory-v2", cyclist: "5.4.8", files: [file] },
+    new Blob([Buffer.alloc(100), member])];
+}
+
+test("rehearse a single lever with different sized stored and deflated images", async () => {
+  const { stageImage, rehearseImages } = await import("./images.js");
+  const review = { model: "ST-R7170-L", original: "4.2.0", target: "4.4.0" };
+  const before = await stageImage(review.model, review.original, ...await imageSample(2));
+  const after = await stageImage(review.model, review.target, ...await imageSample(4, true));
+  const saved = before.bytes.slice();
+  await rehearseImages(review, before, after);
+  assert.deepEqual(before.bytes, saved);
+  for (const change of [{ original: "4.4.0" }, { target: "4.1.0" }, { model: "RD-R7150" }]) {
+    await assert.rejects(rehearseImages({ ...review, ...change }, before, after));
+  }
+  after.bytes[101] ^= 1;
+  await assert.rejects(rehearseImages(review, before, after));
+  assert.deepEqual(before.bytes, saved);
+});
+
+test("reject ambiguous, malformed, oversized or altered firmware before staging", async () => {
+  const { stageImage } = await import("./images.js");
+  const [inventory, apk] = await imageSample(4, true);
+  const [file] = inventory.files;
+  const stage = (...args) => stageImage("ST-R7170-L", "4.4.0", ...args);
+  for (const diff of [{ required: "5.5.0" }, { series: 37 }, { generation: 3 }, { offset: -1 }, { compressed: 0 }, { method: 7 },
+    { size: 50 }, { size: 2097153 }, { sha256: "0".repeat(64) }, { payload: "no" }, { version: "4.3.0" }]) {
+    await assert.rejects(stage({ ...inventory, files: [{ ...file, ...diff }] }, apk));
+  }
+  await assert.rejects(stage(inventory, apk.slice(0, -1)));
+  await assert.rejects(stage({ ...inventory, files: [file, file] }, apk));
+  for (const index of [16, 17, 18, 24, 27, 40, 41, 42, 43, 44, 45, 46]) {
+    await assert.rejects(stage(...await imageSample(4, true, bytes => { bytes[index] ^= 1; })));
+  }
+  const rear = { ...file, family: "RDR7150-D", unit: 4 };
+  const other = { ...rear, family: "3RDR7150-D", generation: 3 };
+  const ambiguous = { ...inventory, files: [rear, other] };
+  await assert.rejects(stageImage("RD-R7150", "4.4.0", ambiguous, apk));
+});
+
+test("USB routes distinguish a wired network from a single shifter and check the exact offer", async () => {
+  const { updateRoutes, compareOffer, compareReadback } = await import("./wired.js");
+  const review = { model: "ST-R7170-L", original: "4.3.0", target: "4.4.0" };
+  assert.match(compareReadback(review, review.model, review.target), /still need verification/);
+  assert.match(compareReadback(review, review.model, review.original), /mismatch/);
+  assert.match(compareReadback(review, "ST-R7170-R", review.target), /Wrong component/);
+  const routes = updateRoutes(review.model);
+  assert.match(routes.get("USB · single lever"), /single unit/);
+  assert.match(routes.get("USB · bike network"), /network/);
+  assert.match(routes.get("Cyclist · junction"), /EW-JC304/);
+  assert.match(routes.get("Cyclist · battery"), /battery/);
+  assert.deepEqual([...updateRoutes("BT-DN300").keys()], ["USB · bike network"]);
+  assert.throws(() => updateRoutes("unknown"));
+  assert.match(compareOffer(review, review.model, review.original, review.target), /values you entered match/);
+  for (const fields of [["ST-R7170-R", "4.3.0", "4.4.0"], [review.model, "4.3.1", "4.4.0"],
+    [review.model, "4.3.0", "4.2.0"], [review.model, "4.3.0", "4.4.0.0"]]) {
+    assert.match(compareOffer(review, ...fields), /^Stop/);
+  }
+});
+
+test("USB preflight requires both bulk endpoints on the same alternate interface", async () => {
+  const { checkAdapter } = await import("./wired.js");
+  const input = { direction: "in", type: "bulk" };
+  const output = { direction: "out", type: "bulk" };
+  const alt = { endpoints: [input, output] };
+  const device = {
+    vendorId: 0x1e44, productId: 0x7151, forget() {},
+    configurations: [{ interfaces: [{ alternates: [alt] }] }],
+  };
+  const run = () => checkAdapter({ usb: { requestDevice: () => device } }, "usb");
+  assert.match(await run(), /bulk input and output/);
+  alt.endpoints = [input, { direction: "out", type: "interrupt" }];
+  device.configurations[0].interfaces[0].alternates.push({ endpoints: [output] });
+  assert.match(await run(), /No paired bulk/);
+});
+
+test("loose images check the name, version and header and distinguish unknown origin", async () => {
+  const { inspectImage, stageSelection, stageImage } = await import("./images.js");
+  const makeFile = (name, apk) => new File([apk.slice(100)], name);
+  const [, apk] = await imageSample(4);
+  const input = makeFile("STR7170.4.4.0.dat", apk);
+  const { file, source } = await stageSelection([input], "ST-R7170-R", "4.4.0");
+  assert.equal(file.generation, 1);
+  assert.match(file.sha256, /^[0-9a-f]{64}$/);
+  assert.match(source, /Origin unverified/);
+  await assert.rejects(stageSelection([input], "RD-R7150", "4.4.0"));
+  await assert.rejects(stageSelection([input], "ST-R7170-L", "4.3.0"));
+  for (const name of ["STR7170.4.5.0.dat", "FDR7150.4.4.0.dat", "STR7170.4.4.0.dat.bak", "../STR7170.4.4.0.dat"]) {
+    await assert.rejects(inspectImage(makeFile(name, apk)));
+  }
+  // An invented hash in a matching inventory cannot replace a known reference image.
+  const [inventory, fake] = await imageSample(3);
+  await assert.rejects(stageImage("ST-R7170-L", "4.3.0", inventory, fake));
+  await assert.rejects(inspectImage(makeFile("STR7170.4.3.0.dat", fake)));
+  await assert.rejects(inspectImage({ name: input.name, size: 2097153, arrayBuffer() { assert.fail(); } }));
+});
+
+test("folder checks ignore unrelated content and never recurse", async () => {
+  const { folderImages } = await import("./images.js");
+  const match = { kind: "file", name: "STR7170.4.4.0.dat", getFile: async () => "one" };
+  const other = { ...match, name: "personal.txt", getFile() { assert.fail(); } };
+  const nested = { ...other, kind: "directory", name: match.name };
+  assert.deepEqual(await folderImages([other, nested, match]), ["one"]);
+  await assert.rejects(folderImages(Array(33).fill(match)));
 });

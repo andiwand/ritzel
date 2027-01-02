@@ -4,9 +4,9 @@ import asyncio
 
 from ritzel_di2 import parse_rear_response, rear_queries
 
-from tools.switches import CheckError, LEVER_COMMAND, SetupCheck
+from tools.switches import CheckError, LEVER_COMMAND, LEVER_RESPONSE, SetupCheck
 
-RESPONSE = "00002af9-5348-494d-414e-4f5f424c4500"
+RESPONSE = LEVER_RESPONSE
 # Check the installed binding independently before opening setup.
 READS = tuple(bytes.fromhex("0013" + tail) for tail in (
     "0b5400", "0b6400", "0b6c00", "0bb400", "0b1400", "4054ff",

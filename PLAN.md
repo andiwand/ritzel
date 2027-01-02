@@ -1,7 +1,7 @@
 # Plan
 
 Match [E-TUBE PROJECT Cyclist’s bike functions](spec/cyclist.md) on the Shimano 105 Di2 2×12
-with RD-R7150. Build for the web first. Keep data local. Leave firmware installation to Shimano.
+with RD-R7150. Build for the web first. Keep data local. Include firmware updates in the plan.
 
 **Current limit.** The public site reads the bike and edits the demo. Optional
 [Chrome setup on Mac](tools/README.md#local-chrome-setup-on-macos) runs the local owner tools.
@@ -56,6 +56,7 @@ covers gearing, compensation, mode, multi-shift, rear adjustment and wireless sa
 | Adjustment | Confirm battery requirements, setup, front parameters, one step and undo |
 | Wireless | Establish restore paths before changing pairing, names or transmission |
 | Maintenance | Verify device history formats against Cyclist. The site imports gear use and records faults manually |
+| Firmware | [Local images and wired checks](spec/firmware.md) work offline. Verify the 4.4.0 file source, SM-PCE02 communication, hardware selection, transfer and recovery on test hardware. |
 | Release | Verify the applicable Cyclist agreement, distribution rights and name availability. See [release review](docs/release.md) |
 
 Keep protocol logic in [di2](di2/). Test bindings with shared examples. Change one setting on

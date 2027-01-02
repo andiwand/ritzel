@@ -104,6 +104,9 @@ export function paired(s, key) {
   return valueOf(s, key.startsWith("left") ? "leftPair" : "rightPair") === "paired";
 }
 
+// A shifter reports its assignments only after a press.
+export const unread = s => ["left", "right"].filter(side => paired(s, side) && !s.pressed.includes(side));
+
 export function preview(s, action) {
   const gear = s.gear ?? s.link.snapshot.rear;
   let { number, large = false } = gear;

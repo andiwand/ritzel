@@ -1,6 +1,6 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
-import { assigned, buttonKeys, cassettes, paired, preview, profile, profileLabel, ratio, settings, shiftPoints, show, storageKey, valueOf } from "./demo.js";
+import { assigned, buttonKeys, cassettes, paired, preview, profile, profileLabel, ratio, settings, shiftPoints, show, storageKey, unread, valueOf } from "./demo.js";
 import { backupIssue, buttonRecovery, operationRows } from "./backup.js";
 import { compareObservations, isLive, isSettings, isUnitRead, paddles } from "./observations.js";
 import { picture } from "./picture.js";
@@ -29,7 +29,7 @@ const modeText = {
   synchronized: "You only shift the rear. The front changes by itself when it should.",
 };
 const pages = {
-  buttons: ["Buttons", s => `${show("rightX", valueOf(s, "rightX"))} and ${show("rightY", valueOf(s, "rightY")).toLowerCase()} on the right`],
+  buttons: ["Buttons", s => unread(s).length ? "Press each shifter to load" : `${show("rightX", valueOf(s, "rightX"))} and ${show("rightY", valueOf(s, "rightY")).toLowerCase()} on the right`],
   drivetrain: ["Drivetrain", s => `${show("rings", valueOf(s, "rings"))} · ${show("cassette", valueOf(s, "cassette"))}`],
   modes: ["Shift mode", s => modeName(s, valueOf(s, "mode"))],
   multi: ["Multi-shift", s => (valueOf(s, "multi") === "on" ? `On, ${show("speed", valueOf(s, "speed")).toLowerCase()}` : "Off")],
@@ -50,6 +50,30 @@ const issues = {
 const leverNote = "Missing ST-R7170 versions? Load both levers under Switch in Cyclist, then reopen Update. Lever updates require a wired connection.";
 const firmwareNote = `Offline list checked ${checked}. Confirm versions and update in E-TUBE PROJECT Cyclist.`;
 
+export const updatePanel = `<details class="versions updates"><summary>Plan or verify a firmware update</summary>
+<p>Choose a timestamped backup from this bike. Optionally add a Ritzel firmware inventory from a local Cyclist APK.
+To verify an update, choose the saved check and a newer Cyclist reading.</p>
+<p>Ritzel cannot install or recover firmware. Use E-TUBE on a stationary bike.</p>
+<details><summary>Find and inspect firmware files</summary>
+<p>In Cyclist, the download icon on Update checks for files. Downloads stay inside the app.
+In E-TUBE PROJECT Professional for Windows use Setting / Help → Latest version check.
+On some V5 installations, look in <code>%ProgramData%\\E-TUBE PROJECT Professional V5\\FW</code>.</p>
+<p>Select original .dat files or their folder. Leave Shimano’s files in place.
+Ritzel checks their headers and compares known files with Cyclist 5.4.8. A matching version cannot establish compatibility.</p>
+<input data-images type="file" multiple accept=".dat" aria-label="Local firmware images">
+<button type="button" data-folder hidden>Check a firmware folder</button>
+<div role="status" data-images-result></div></details>
+<details><summary>Wiring and USB adapter check</summary>
+<p>For a lever, connect the SM-PCE02 directly to that unit or through the wired bike network.
+With Cyclist, wire the lever to the battery or junction and use Bluetooth to the rear derailleur.</p>
+<p>Choose your SM-PCE02. Ritzel checks the browser’s device information without opening the port,
+then asks the browser to forget the device.</p>
+<button type="button" data-wired="serial" hidden>Check serial port</button>
+<button type="button" data-wired="usb" hidden>Check USB device</button>
+<p role="status" data-adapter></p></details>
+<input data-update type="file" multiple accept=".json,application/json" aria-label="Firmware review files">
+<div role="status"></div></details>`;
+
 function firmwareCheck() {
   const rows = [...releases].map(([model, version]) =>
     `<label><span>${model}<small>Listed · ${version}</small></span>
@@ -58,6 +82,27 @@ function firmwareCheck() {
   return `<details class="versions"><summary>Check firmware without connecting</summary>
 <p>Enter the component versions from E-TUBE. Leave Bluetooth LE firmware out. Nothing is saved.</p>
 ${rows.join("")}<p>${leverNote}</p><p>${firmwareNote}</p></details>`;
+}
+
+// Ticks stay in the page. Only the button steps mention the shifters.
+function changeGuide() {
+  const step = (text, kind = "") => `<li class="${kind}"><label><input type="checkbox"><span>${text}</span></label></li>`;
+  const kind = (value, name, more = "") =>
+    `<label><input type="radio" name="guide" value="${value}"${more}><span>${name}</span></label>`;
+  return `<details class="versions guide"><summary>Change a setting on your bike</summary>
+<p>Ritzel only reads here. Make the change in E-TUBE PROJECT Cyclist and tick off each step.</p>
+<fieldset><legend>What do you want to change?</legend>${kind("buttons", "Buttons", " checked")}${kind("other", "Another setting")}</fieldset>
+<ol>${step("Put the bike on a stand and check that it shifts.")}
+${step("Note the current value, or save a partial backup below.")}
+${step("Disconnect other bike apps, shift once to wake the bike and connect in Cyclist. Shifting may pause.")}
+${step("Open Customize → Switch. When Cyclist asks, <b>press one paddle on the left shifter and one on the right</b>. Wait for both to load.", "buttons")}
+${step("Open the setting under Customize and wait for its current value.", "other")}
+${step("Change one button and apply it. When Cyclist asks, <b>hold a paddle on the shifter you changed</b>.", "buttons")}
+${step("Change one value and apply it.", "other")}
+${step("Disconnect and connect again. Press both shifters again and compare all four buttons.", "buttons")}
+${step("Disconnect, connect again and compare the value.", "other")}
+${step("Disconnect and check that the bike shifts before you ride.")}</ol>
+<p>Interrupted or unsure? Read the setting again before you repeat a change.</p></details>`;
 }
 
 export function backupPanel(backup, readback, choices) {
@@ -219,7 +264,9 @@ export function start(s) {
   return `${notice ? `<p class="notice" role="status">${notice}</p>` : ""}
 <div class="acts">${available ? act("connect", "Connect your bike", "main") : ""}${act("demo", "Try the demo bike", available ? "" : "main")}</div>
 <p class="fine">Read-only Bluetooth. Keep your bike stationary and disconnect E-TUBE first.</p>
+${changeGuide()}
 ${firmwareCheck()}
+${updatePanel}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
 <p>Open two matching Cyclist readings to save a partial backup. Compare it with Di2 settings, live paddles or another Cyclist reading from the same bike. Files stay on this device.</p>
 <p>To check a restore, open the backup with two later Cyclist readings. For a partial backup, add two later rear or paddle readings. Reopen a saved group with one newer reading to check recovery.</p>
@@ -262,8 +309,8 @@ function bikeTitle(battery, demo) {
   return demo ? "Demo bike" : "Your bike";
 }
 
-function component({ role, model, firmware }) {
-  const status = firmwareStatus(model, firmware);
+function component({ role, model, firmware }, demo) {
+  const status = demo ? firmwareStatus(model, firmware) : "Bluetooth LE firmware";
   return `<li><span>${roles[role]}<small>${model ? esc(model) : "Unknown model"}</small></span>
 <span>${firmware ? esc(firmware) : "–"}<small class="${status.startsWith("Newer") ? "newer" : ""}">${status}</small></span></li>`;
 }
@@ -313,7 +360,7 @@ function bike(s) {
 ${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
 ${profile(s) ? gearSummary(s) : ""}
 ${s.demo ? "" : frontPosition(front, s.link.snapshot.rear) + gearLabels(s.link.snapshot)}
-<ul class="card list">${parts.map(component).join("")}${s.demo ? "" : cellRow("Left", leftCell) + cellRow("Right", rightCell)}</ul>
+<ul class="card list">${parts.map(part => component(part, s.demo)).join("")}${s.demo ? "" : cellRow("Left", leftCell) + cellRow("Right", rightCell)}</ul>
 ${!s.demo && (!leftCell || !rightCell) ? '<p class="fine">Missing a shifter level? Disconnect, refresh Status in E-TUBE Maintenance, then disconnect E-TUBE and reconnect here.</p>' : ""}
 ${!s.demo && s.stats ? diagnostics(s.stats) : ""}
 <p class="fine">${s.demo ? "Example versions only." : "The reported version may be Bluetooth LE firmware."} ${firmwareNote}</p>
@@ -322,7 +369,7 @@ ${s.demo ? "" : "<p class=\"fine\">Disconnect when you're done, and check that t
 }
 
 const list = s => `<h2 tabindex="-1">${profile(s) ? "Demo settings" : "Settings unavailable"}</h2>
-${profile(s) ? "" : "<p class=\"text\">Disconnect before using E-TUBE for real settings, pairing and maintenance. You can try these controls on the demo bike.</p>"}
+${profile(s) ? "" : "<p class=\"text\">Disconnect before using E-TUBE for real settings, pairing and maintenance. The start screen has the steps under “Change a setting on your bike”. You can try these controls on the demo bike.</p>"}
 <ul class="card rows">${Object.entries(pages).map(([key, [name, value]]) => `<li>${profile(s)
     ? act("open", `<span>${name}<small>${value(s)}</small></span>${icon("next")}`, "", `data-key="${key}"`)
     : `<div><span>${name}<small>Not read</small></span></div>`}</li>`).join("")}</ul>`;
@@ -399,7 +446,7 @@ ${act("test", "Try " + label, "try", `data-key="${key}" aria-label="Try ${settin
 }
 
 // Mirror the right shifter for the left hand.
-const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? "Left" : "Right"}</h3><svg viewBox="26 20 118 140" aria-hidden="true"><g${side === "left" ? " transform=\"matrix(-1 0 0 1 170 0)\"" : ""}>
+const drawing = side => `<h3>${side === "left" ? "Left" : "Right"}</h3><svg viewBox="26 20 118 140" aria-hidden="true"><g${side === "left" ? " transform=\"matrix(-1 0 0 1 170 0)\"" : ""}>
 <path class="tape" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/><path class="turns" d="M0 61C28 57 43 68 52 87C66 112 64 122 48 133C36 141 20 145 0 149"/>
 <path class="lever" d="M112 76L125 72C126.5 88 125 98 121 112C117 128 114 138 116 150C117 156 113 157 110 153L106 147C110 140 112 128 114 116C117 102 116 90 112 76Z"/>
 <path class="glint" d="M121 80C122 94 119 108 115 122"/>
@@ -408,8 +455,21 @@ const shifter = (s, side) => `<div class="card shifter"><h3>${side === "left" ? 
 <path class="ribs" d="M109 109L115.5 104M108 115L115 109.5M107.5 121L114 115.5M107.3 127L113 121.5M107.5 133L111.7 128"/>
 <path class="hood" d="M37 58L62 58C79 57 88 53 94 47C101 40 102 31 109 27.5C115 24 124 26 133 31C139 34.5 140 39 137.5 45L126 73C121 76 117 79 112 78L103 82.5C95 86 84 84 79 88C75 91 75.5 94 75 98C66 97 60 93 55 88C48 82 41 75 38.5 69C37 65 36 61 37 58Z"/>
 <path class="front" d="M137.5 45L126 73C123 75 121 70 115 64.5C119 54 122 46 128 43.5C131 42.5 135 43 137.5 45Z"/>
-<path class="crease" d="M62 62C80 62 91 56 98 48M101 79L113 64.5C119 66 122 70 124 74"/><circle class="pivot" cx="115" cy="71.5" r="3"/></g></svg>
+<path class="crease" d="M62 62C80 62 91 56 98 48M101 79L113 64.5C119 66 122 70 124 74"/><circle class="pivot" cx="115" cy="71.5" r="3"/></g></svg>`;
+const shifter = (s, side) => `<div class="card shifter">${drawing(side)}
 ${buttonSelect(s, side, "X")}${buttonSelect(s, side, "Y")}</div>`;
+
+function pressShifters(s) {
+  const waiting = unread(s);
+  const card = side => {
+    const label = waiting.includes(side) ? `Press ${side}` : paired(s, side) ? "Loaded" : "Unpaired";
+    return `<div class="card shifter">${drawing(side)}
+${act("press", label, waiting.includes(side) ? "try main" : "try", `data-key="${side}"${waiting.includes(side) ? "" : " disabled"}`)}</div>`;
+  };
+  return `<p class="text" role="status">${waiting.length === 2 ? "Press one paddle on each shifter, once." : `Now press one paddle on the ${waiting[0]} shifter.`}</p>
+<div class="shifters">${card("left")}${card("right")}</div>
+<p class="fine">A shifter reports both its buttons when you press either paddle. On your bike, wait until Cyclist asks. Here, tap the buttons above.</p>`;
+}
 
 function scale(s, key) {
   const value = valueOf(s, key);
@@ -454,7 +514,7 @@ function searchButtons(s) {
 }
 
 const details = {
-  buttons: s => `<p class="text">X and Y follow Cyclist’s labels. Try a shift below. D-FLY and RD buttons show their assigned function.</p>
+  buttons: s => unread(s).length ? pressShifters(s) : `<p class="text">X and Y follow Cyclist’s labels. Try a shift below. D-FLY and RD buttons show their assigned function.</p>
 ${searchButtons(s)}<div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>
 ${buttonResult(s)}
 ${gearSummary(s)}`,
@@ -478,14 +538,22 @@ const backup = s => `<h2 tabindex="-1">Backups</h2>
 
 const change = s => {
   if (!s.pending || !profile(s)) return "";
-  const { key, from, to, done, title } = s.pending;
+  const { key, from, to, hold, holding, done, title } = s.pending;
   const heading = title ?? settings[key].name;
   const display = value => esc(title ? value : show(key, value));
   const duplicates = buttonKeys.includes(key) ? assigned(s, to).filter(name => name !== heading) : [];
+  const side = key?.startsWith("left") ? "left" : "right";
+  if (holding && !done) {
+    return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="Hold one ${side} paddle"><h3 tabindex="-1">Hold one ${side} paddle</h3>
+<p>Hold either paddle on the ${side} shifter for a second, then release. This sets ${heading} to ${display(to)}.</p>
+<div class="acts">${act("write", `Hold ${side} paddle`, "main")}${act("cancel", "Cancel")}</div>
+<p class="fine">Demo only. On your bike, wait until Cyclist asks.</p></div>`;
+  }
   return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="${heading}"><h3 tabindex="-1">${done ? "Demo setting changed" : heading}</h3>
 <p class="swap"><span>${done ? "Before" : "Now"}<b>${display(from)}</b></span>${icon("arrow")}<span>${done ? "Now" : "Proposed"}<b class="new">${display(to)}</b></span></p>
 <div class="acts">${done ? act("keep", "Keep it", "main") + act("undo", "Put it back") : act("write", "Change it", "main") + act("cancel", "Leave it")}</div>
 ${duplicates.length ? `<p>Also assigned to ${duplicates.join(" and ")}. Check availability in Cyclist.</p>` : ""}
+${done && hold ? "<p class=\"fine\">On your bike, reconnect and press both shifters again to check the change.</p>" : ""}
 <p class="fine">Demo only. Changes reset when you leave.</p></div>`;
 };
 

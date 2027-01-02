@@ -53,6 +53,8 @@ class TrialTest(unittest.TestCase):
             return b"private"
         if args == ("shell", "getprop", "ro.product.model"):
             return b"Pixel 9 Pro"
+        if args == ("shell", "dumpsys", "package", c.PACKAGE):
+            return b"  versionName=5.4.8"
         if args == ("shell", "dumpsys", "window"):
             return self.focus
         self.assertEqual(args, ("shell", "input", "tap", "50", "410"))
@@ -115,6 +117,25 @@ class TrialTest(unittest.TestCase):
         self.screen.side_effect = [form(CHANGED), form(CHANGED | {"Left Y": "Front up"})]
         with self.assertRaises(ValueError):
             trial.run(None, "change", "Left X", "Front next")
+        self.assertEqual(self.taps(), 0)
+
+    def test_changed_app_version_stops_before_tap(self):
+        def changed(*args):
+            if args == ("shell", "dumpsys", "package", c.PACKAGE):
+                return b"versionName=5.4.9"
+            return self.phone(*args)
+        self.adb.side_effect = changed
+        with self.assertRaises(ValueError):
+            trial.run(None, "change", "Left X", "Front next")
+        self.assertEqual(self.taps(), 0)
+
+    def test_ambiguous_window_or_package_suffix_never_taps(self):
+        for focus in [self.focus + b"\nmCurrentFocus= other", self.focus.replace(b"Window ", b"Window other.")]:
+            self.focus = focus
+            self.answers.side_effect = ["", "APPLY"]
+            self.read.side_effect = [trial.ORIGINAL]
+            with self.assertRaises(ValueError):
+                trial.run(None, "change", "Left X", "Front next")
         self.assertEqual(self.taps(), 0)
 
     def test_different_foreground_app(self):

@@ -68,13 +68,19 @@ The simulator implements the same link interface, so the web app runs the same p
 [`main.js`](../website/app/main.js) holds one state object. A click changes it and `draw()` renders it with
 [`views.js`](../website/app/views.js), which turns state into HTML strings and touches no DOM. Node can test every screen that way.
 Scroll position and focus are restored after each draw. [`readings.js`](../website/app/readings.js) filters repeated
-notifications first and delays brief length warnings by 500 ms.
+notifications first and delays brief length warnings by 500 ms. Its `sessionStats` counts gear visits and keeps the
+last five battery levels and packet warnings. They reset when the connection ends.
 
 **Demo changes** live in `state.changes` and disappear on leaving. A live bike has no demo profile,
-so the views offer no controls and `ask()` refuses changes.
+so the views offer no controls and `ask()` refuses changes. `state.pressed` lists the demo shifters pressed so far.
+The Buttons screen waits for both, and a button change waits for a hold, [as Cyclist does](../spec/backup.md#pixel-change-and-restore).
+Other settings need no press.
 
 **Files** go through [`observations.js`](../website/app/observations.js), which accepts only listed fields and formats.
 [`backup.js`](../website/app/backup.js) requires two matching readings and compares all fields after a change.
+It also builds [operation files](../spec/backup.md#operation-files), which keep their source readings so the checks run again on reopening.
+[`maintenance.js`](../website/app/maintenance.js) validates gear use and fault records in a separate format.
+It never mixes them with settings or packet warnings.
 
 **Security.** The page loads only its own files. Its policy blocks inline scripts and `eval`, which is why the
 library is linked with `DYNAMIC_EXECUTION=0`. Text from the bike is escaped.
@@ -101,9 +107,12 @@ read requests against a fixed list before setup. It requires the observed setup 
 matches one response at a time. No unit request comes from a file or command-line bytes.
 The [layout](../spec/settings.md#rear-unit-reads) comes from Cyclist and still needs a bike check.
 
+**Offline checkers.** [`setting_trial.py`](../tools/setting_trial.py) and [`front_settings.py`](../tools/front_settings.py)
+decode recorded samples with the library. They never open Bluetooth.
+
 **Local Chrome setup.** The [unpacked extension](../tools/extension/) has no network access.
 Its [host](../tools/browser_host.py) accepts six actions. It runs one isolated worker per session.
-A file lock excludes other browser workers. Closing the tab before the send check cancels a
+A shared lock excludes overlapping browser, Mac and Pixel setup sessions in this checkout. Closing the tab before the send check cancels a
 pending change. The worker can finish setup exit independently if Chrome ends the host.
 Only fixed prompts and recognized fields go back to Chrome. The passkey stays in the Mac process.
 The public website does not load the extension.
@@ -121,7 +130,7 @@ The public website does not load the extension.
 The [Pixel command](../tools/buttons.py) checks one edit and taps Apply in Cyclist. Cyclist owns the wireless exchange.
 For a direct Bluetooth write, follow [step 2b of the plan](../PLAN.md#2b-back-up-the-affected-settings) first.
 The [native Mac command](../tools/native_buttons.py) checks the original backup, reads both levers and
-saves the current assignments. It sends one change. A matching exchange triggers a separate read.
+saves the current assignments. It sends one change. A matching exchange triggers fresh reads of both levers.
 An uncertain result requires a fresh check in Cyclist. The command never retries.
 
 Build and test commands are in the [README](../README.md#build-and-test-the-library).

@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 from tools import check_login as login
 from tools.native_buttons import NativeButtons, main
-from tools.switches import LEVER_COMMAND, CheckError, LeverCheck
+from tools.switches import LEVER_COMMAND, LEVER_RESPONSE, CheckError, LeverCheck
 
 CHANGE = "0013412001011121ff4000"
 RESTORE = "0013412001011101ff0000"
@@ -38,7 +38,7 @@ RIGHT_RD = [RIGHT[0], RIGHT_UNDO[1], RIGHT[2], RIGHT_SET[3]]
 class NativeTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.provider = SimpleNamespace(
-            PCE_COMMAND=LEVER_COMMAND, PCE_RESPONSE="reply", SESSION_CLOSER=[("exit", b"close")]
+            PCE_COMMAND=LEVER_COMMAND, PCE_RESPONSE=LEVER_RESPONSE, SESSION_CLOSER=[("exit", b"close")]
         )
         self.link = SimpleNamespace(send_opener=AsyncMock(side_effect=self.opener), write=AsyncMock())
         self.enterContext(patch.object(LeverCheck, "make_link", return_value=self.link))
@@ -49,7 +49,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.client = SimpleNamespace(is_connected=True, start_notify=AsyncMock(side_effect=self.battery),
                                       stop_notify=AsyncMock(), write_gatt_char=AsyncMock(side_effect=self.send))
         self.reader = NativeButtons(self.provider, "change")
-        self.records = [UP, RIGHT, SET, NEXT]
+        self.records = [UP, RIGHT, SET, NEXT, RIGHT]
         self.layout = bytes.fromhex("06121100000f")
         self.version = bytes.fromhex("33012e44000000000000")
         self.sent = []
@@ -86,10 +86,10 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             ("restore", RIGHT_RD, RIGHT_UNDO, RIGHT, (5, 4)),
         ):
             self.reader = NativeButtons(self.provider, action, "Right Y", "RD function", self.recording)
-            self.records = [UP, old, write, new]
+            self.records = [UP, old, write, UP, new]
             self.sent.clear()
-            self.assertEqual(await self.reader.read(self.client), result)
-            self.assertEqual(self.sent, [UP[0], RIGHT[0], write[0], RIGHT[0]])
+            self.assertEqual(await self.reader.read(self.client), ((2, 3), result))
+            self.assertEqual(self.sent, [UP[0], RIGHT[0], write[0], UP[0], RIGHT[0]])
             self.assertIn("Right Y", self.reader.description)
             self.assertFalse(self.records)
 
@@ -119,22 +119,22 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.sent)
 
     async def test_apply_once_and_read_back(self):
-        self.assertEqual(await self.reader.read(self.client), (15, 3))
-        self.assertEqual(self.sent, [UP[0], RIGHT[0], SET[0], NEXT[0]])
+        self.assertEqual(await self.reader.read(self.client), ((15, 3), (5, 4)))
+        self.assertEqual(self.sent, [UP[0], RIGHT[0], SET[0], NEXT[0], RIGHT[0]])
         self.link.write.assert_awaited_once_with(self.client, "exit", b"close")
         self.assertFalse(self.records)
 
     async def test_explicit_restore_and_y_read(self):
         self.reader = NativeButtons(self.provider, "restore")
-        self.records = [NEXT, RIGHT, UNDO, [UP[0], SET[1], UP[2], UNDO[3]]]
-        self.assertEqual(await self.reader.read(self.client), (2, 3))
-        self.assertEqual(self.sent, [NEXT[0], RIGHT[0], UNDO[0], UP[0]])
+        self.records = [NEXT, RIGHT, UNDO, [UP[0], SET[1], UP[2], UNDO[3]], RIGHT]
+        self.assertEqual(await self.reader.read(self.client), ((2, 3), (5, 4)))
+        self.assertEqual(self.sent, [NEXT[0], RIGHT[0], UNDO[0], UP[0], RIGHT[0]])
 
     async def test_x_press_with_hold_and_new_assignment_before_release(self):
         press = UP[1]
         hold = bytes.fromhex("334118014fe3e0e001ff")
         self.records[2] = [SET[0], press, SET[2], hold, NEXT[3]]
-        self.assertEqual(await self.reader.read(self.client), (15, 3))
+        self.assertEqual(await self.reader.read(self.client), ((15, 3), (5, 4)))
         self.assertEqual(self.sent.count(SET[0]), 1)
 
     async def test_mixed_press_and_release_are_uncertain(self):
@@ -161,6 +161,25 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.reader.read(self.client), ((2, 3), (5, 4)))
         self.assertEqual(self.sent, [UP[0], RIGHT[0]])
 
+    async def test_wrong_response_characteristic_stops_before_session(self):
+        self.provider.PCE_RESPONSE = "other"
+        with self.assertRaises(CheckError):
+            await self.reader.read(self.client)
+        self.link.send_opener.assert_not_awaited()
+        self.assertFalse(self.sent)
+
+    async def test_second_readback_failure_is_uncertain(self):
+        self.records[-1] = [*RIGHT[:2], bytes(10), RIGHT[3]]
+        def stop_after_bad_frame(char, request, response):
+            self.send(char, request, response)
+            if not self.records:
+                self.reader.disconnected(None)
+        self.client.write_gatt_char.side_effect = stop_after_bad_frame
+        with self.assertRaises(CheckError):
+            await self.reader.read(self.client)
+        self.assertEqual(self.sent.count(SET[0]), 1)
+        self.assertEqual(self.sent[-2:], [UP[0], RIGHT[0]])
+
     async def test_unexpected_characteristic_stops_before_opening(self):
         self.provider.PCE_COMMAND = "other"
         with self.assertRaises(CheckError):
@@ -176,7 +195,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
         self.link.write.assert_awaited_once()
 
     async def test_readback_overrides_matching_echo(self):
-        self.records[-1] = UP
+        self.records[3] = UP
         output = StringIO()
 
         async def check(choice, provider, key, *, switches):
@@ -195,7 +214,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             await main("change", Path("test"))
         self.assertIn("Left X · Front shift up → Front shift up", output.getvalue())
         self.assertIn("No retry", output.getvalue())
-        self.assertEqual(self.sent, [UP[0], RIGHT[0], SET[0], UP[0]])
+        self.assertEqual(self.sent, [UP[0], RIGHT[0], SET[0], UP[0], RIGHT[0]])
         self.link.write.assert_awaited_once()
 
     async def test_wrong_version_and_layout_stop_before_request(self):
@@ -234,7 +253,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             self.loss = loss
             self.client.is_connected = True
             self.reader = NativeButtons(self.provider, "change")
-            self.records = [UP, RIGHT, SET, NEXT]
+            self.records = [UP, RIGHT, SET, NEXT, RIGHT]
             self.sent.clear()
             with self.assertRaises(CheckError):
                 await asyncio.wait_for(self.reader.read(self.client), 1)

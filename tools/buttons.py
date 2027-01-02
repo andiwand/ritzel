@@ -4,12 +4,14 @@ import argparse
 from datetime import datetime, timezone
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
 from tools import cyclist as c
+from tools.session_lock import owner_session
 
 VERSIONS = {
     "RD-R7150": "4.4.0", "FD-R7150": "4.2.0", "BT-DN300": "4.2.0",
@@ -65,6 +67,18 @@ def pending(root, expected):
     return str((left + right) // 2), str((top + bottom) // 2)
 
 
+def check_version():
+    package = c.adb("shell", "dumpsys", "package", c.PACKAGE).decode(errors="replace")
+    versions = re.findall(r"^\s*versionName=(\S+)", package, re.MULTILINE)
+    c.require(versions == ["5.4.8"])
+
+
+def check_focus():
+    focus = c.adb("shell", "dumpsys", "window").decode(errors="replace")
+    windows = [line for line in focus.splitlines() if "mCurrentFocus=" in line]
+    c.require(len(windows) == 1 and re.search(r"\s" + re.escape(c.PACKAGE) + "/", windows[0]))
+
+
 def run(backup, action, button, function, *, original_only=False):
     c.require(action in ("change", "restore") and button in ORIGINAL and function in LABELS)
     original = button_backup(backup)
@@ -81,6 +95,7 @@ def run(backup, action, button, function, *, original_only=False):
     c.require(device and device != "unknown")
     os.environ["ANDROID_SERIAL"] = device
     c.require(c.adb("shell", "getprop", "ro.product.model").strip() == b"Pixel 9 Pro")
+    check_version()
     print("Use the same bike as the backup, stationary on a stand. Shifting pauses during setup.")
     current = read_current()
     if current != before:
@@ -92,9 +107,9 @@ def run(backup, action, button, function, *, original_only=False):
     point = pending(c.screen(), target)
     if input("Type APPLY to tap Apply once on this bike > ") != "APPLY":
         sys.exit("Cancelled. Discard the pending edit in Cyclist.")
+    check_version()
     c.require(pending(c.screen(), target) == point)
-    focus = c.adb("shell", "dumpsys", "window").decode(errors="replace")
-    c.require(any("mCurrentFocus=" in line and c.PACKAGE + "/" in line for line in focus.splitlines()))
+    check_focus()
     c.adb("shell", "input", "tap", *point)
     print(f"Hold a {side.lower()} paddle when Cyclist asks. Wait for completion, disconnect and reconnect.")
     after = read_current()
@@ -118,7 +133,8 @@ def main(*, left_x=False):
         parser.add_argument("function", choices=LABELS, help="The changed function, also when restoring")
     args = parser.parse_args()
     try:
-        run(args.backup, args.action, args.button, args.function, original_only=left_x)
+        with owner_session():
+            run(args.backup, args.action, args.button, args.function, original_only=left_x)
     except (OSError, EOFError, ValueError, ET.ParseError, subprocess.SubprocessError, KeyboardInterrupt):
         sys.exit("Stopped. No automatic retry. Reconnect and verify assignments if Apply may have been sent.")
     finally:

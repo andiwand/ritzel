@@ -11,3 +11,5 @@ input{max-width:100%;margin-bottom:1rem;box-sizing:border-box}
 #progress{border-left:6px solid #ffc524}
 li:last-child{font-weight:600}
 #recovery{background:#ffdf80}
+select{max-width:100%;padding:.4rem;font:inherit}
+[data-images-result]{overflow-wrap:anywhere}

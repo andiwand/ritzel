@@ -1,6 +1,7 @@
 import { parseFile } from "./app/backup.js";
-import { openFiles } from "./app/records.js";
-import { observationTable } from "./app/views.js";
+import { download, openFiles } from "./app/records.js";
+import { updateEditor } from "./app/updates.js";
+import { observationTable, updatePanel } from "./app/views.js";
 
 const get = id => document.getElementById(id);
 const marker = "ritzel.pending";
@@ -56,6 +57,11 @@ async function start(action) {
       request.backup = parseFile(await file.text());
       if (!request.backup.observations?.every(r => r.capturedAt)) throw new Error();
     }
+    // Another tab may have started while the backup was being read.
+    if (localStorage.getItem(marker)) {
+      say("Another setup session needs attention. No request sent.");
+      return;
+    }
     localStorage.setItem(marker, action);
     say("Looking for one bike. Check the name in the Mac dialog.");
     const result = await connect(request);
@@ -63,8 +69,9 @@ async function start(action) {
     if (result.cancelled) {
       say("Cancelled before login.");
     } else if (writes.includes(action)) {
-      for (const [i, key] of ["X", "Y"].entries()) {
-        say(`Left ${key} · Before ${result.before[i]} · Readback ${result.readback[i]}`);
+      if (result.before.length !== 4 || result.readback.length !== 4) throw new Error();
+      for (const [i, key] of ["Left X", "Left Y", "Right X", "Right Y"].entries()) {
+        say(`${key} · Before ${result.before[i]} · Readback ${result.readback[i]}`);
       }
       say(result.matched ? "Readback matched. Check persistence in Cyclist." : "Readback differs. Check both levers in Cyclist.");
     } else if (result.record) {
@@ -90,6 +97,8 @@ get("clear").onclick = () => {
   controls();
 };
 get("original").onchange = controls;
+document.querySelector("main").insertAdjacentHTML("beforeend", updatePanel);
+updateEditor(document.querySelector(".updates"), download);
 document.addEventListener("change", openFiles);
 addEventListener("storage", controls);
 addEventListener("beforeunload", event => {

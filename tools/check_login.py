@@ -14,6 +14,7 @@ from bleak.exc import BleakError
 from ritzel_di2 import uuid
 from ritzel_di2.ble import LinkError, scan
 
+from tools.session_lock import owner_session
 from tools.cyclist import SWITCH_LABELS, save
 from tools.switches import ButtonCheck, CheckError, LeverCheck, SettingsCheck
 from tools.unit_settings import RearSettingsCheck
@@ -309,8 +310,9 @@ if __name__ == "__main__":
         parser.error("--compare and --save-switches require --switches or --lever-versions")
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings,
-                         versions=args.lever_versions, units=args.unit_settings))
+        with owner_session():
+            asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings,
+                             versions=args.lever_versions, units=args.unit_settings))
     except CheckError as error:
         sys.exit(str(error))
     except TimeoutError:

@@ -37,7 +37,9 @@ The web app comes first and should do everything if browsers allow it. Android a
 | `website/` | The website and web app in one page, for GitHub Pages: plain HTML, CSS and JavaScript. `build.py` adds the library and the offline files. `icon.svg` is the logo; `ic_cog.xml` in the Android app has the same shape. |
 | `website/app/` | The app. `views.js` turns state into HTML, `main.js` holds the state and the bike. Settings only change on the demo bike. |
 | `website/protocol.html` | The interactive protocol guide. Its content is in `website/protocol/data.js`. Keep it in step with `spec/protocol.md`. |
-| `docs/` | How the code works. |
+| `tools/` | Local owner tools for the Mac and Cyclist, and offline checkers. The only code that can change a real bike. Tests are in `di2/python/tests/`. |
+| `tools/extension/` | The optional Chrome setup tab. It reaches the Mac tools through `browser_host.py`. Keep it out of the public site. |
+| `docs/` | How the code works, and the release review. |
 | `design/` | The design. Follow it. `node design/build.mjs` draws `ritzel.html` from `views.js`; run it after changing a screen. |
 | `spec/` | What is known of the bike. Change the spec and the code together. |
 

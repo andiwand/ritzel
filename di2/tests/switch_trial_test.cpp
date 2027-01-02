@@ -81,11 +81,13 @@ void replay(SwitchTrial trial, const std::array<Event, 4>& events) {
             auto truncated = trial;
             truncated.observe(event.first(n));
             check(truncated.result() == TrialResult::conflict, "Truncated event");
-            auto wrong = trial;
-            std::vector<std::uint8_t> altered(event.begin(), event.end());
-            altered[n] ^= 1;
-            wrong.observe(altered);
-            check(wrong.result() == TrialResult::conflict, "Unexpected byte");
+            for (unsigned bit = 0; bit < 8; ++bit) {
+                auto wrong = trial;
+                std::vector<std::uint8_t> altered(event.begin(), event.end());
+                altered[n] ^= static_cast<std::uint8_t>(1U << bit);
+                wrong.observe(altered);
+                check(wrong.result() == TrialResult::conflict, "Unexpected bit");
+            }
         }
         auto read = trial;
         read.observe(version);

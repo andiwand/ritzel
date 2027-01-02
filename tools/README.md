@@ -180,7 +180,7 @@ left X shortcut. Follow the indicated side for other buttons.
    and target in the login dialog. Shifting pauses during setup.
 3. Follow the prompts for both levers. The tool saves and reopens the current functions before
    sending one request. Hold one requested paddle for a second, then release. After a matching reply,
-   press again when prompted for readback.
+   tap one paddle on each lever when prompted. All four assignments must match.
 4. Wait for disconnect. Reconnect in Cyclist, load both levers and compare with the backup.
    Only left X should have changed to Front Shift Next. Disconnect and check shifting.
 5. To undo, use `python -m tools.native_left_x restore data/backup.json` with the original
@@ -274,3 +274,48 @@ may total slightly more or less than 100%.
 Open the JSON in **Gear use and fault history** on the website. To record a fault manually,
 enter its date and E or W code, then download the file. Reopen it before adding more entries.
 The journal never reads or clears device faults or resets counters.
+
+## Review firmware locally
+
+Use a base APK from your own Cyclist installation, Java and Android SDK build tools.
+Put `apksigner` and `aapt` on your path or install build tools 36.0.0 in `ANDROID_HOME`.
+
+```sh
+python -m tools.firmware data/etube/play/base.apk
+```
+
+The tool checks the package and the reference signing certificate, then saves a small JSON
+v2 inventory in `data/`. It checks embedded versions, hardware fields and lengths, then
+records metadata and SHA-256 digests. Generate inventories yourself. The browser checks
+image bytes against this editable file and cannot authenticate the signer itself.
+
+### Find a downloaded image
+
+In Cyclist, use the download icon on **Update**. The app keeps downloaded images private.
+In Professional on Windows, use **Setting / Help → Latest version check**. Some V5 installations
+report a folder at `%ProgramData%\E-TUBE PROJECT Professional V5\FW`. See the
+[source and limits](../spec/firmware.md#where-updates-come-from). Leave the files unchanged.
+
+In the website or local Chrome tab, open **Plan or verify a firmware update → Find and inspect
+firmware files**. Select original `.dat` files or their immediate folder. The browser checks up
+to 32 images locally. For the five known images it requires an exact reference digest. For other
+versions, even a matching name, header and size cannot verify origin.
+
+### Check one component
+
+1. Open a timestamped backup and, optionally, an APK inventory. Save a check for one unit.
+   Reopen the check alone. Keep the backup. Neither file can roll back firmware.
+2. Select the connection. For a lever, Professional supports USB via the SM-PCE02 directly
+   or through the wired network. Cyclist uses Bluetooth with the lever wired through the
+   battery or a junction. The optional **Wiring and USB adapter check** only inspects the
+   device information reported by the browser. It then asks the browser to forget the adapter.
+3. For an optional memory rehearsal select each original `.dat` or the APK and its v2
+   inventory together. Rehearsal does not test the protocol or hardware recovery.
+4. Compare the unit and both versions shown by E-TUBE with the saved check. Verify pairing
+   compatibility in E-TUBE before any installation. Only Shimano’s software performs the update.
+5. After reconnecting, enter the unit and reported version to check that one value.
+   For a full comparison open the saved check with a fresh 23-field Cyclist reading.
+   Check pairing and shifting separately before riding or making another change.
+
+See [firmware evidence and limits](../spec/firmware.md). Updating either ST-R7170 lever
+disables Ritzel’s current button write checks until that firmware is verified separately.

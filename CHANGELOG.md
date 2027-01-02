@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Firmware review and write checks
+
+- Inspect local Cyclist firmware inventories and compare one target version and 22 other fields after an update.
+- Check firmware headers and rehearse a transfer and restore in browser memory.
+- Inspect local .dat files and compare known images with the reference APK.
+- Check SM-PCE02 visibility, select a wiring route and compare versions shown by E-TUBE.
+- Keep Bluetooth LE versions separate from component releases.
+- Simulate pressing each shifter to read its buttons and holding a paddle to apply or undo a change.
+- Read back both levers after a native change and prevent concurrent local setup sessions.
+- Verify Cyclist 5.4.8 and the foreground window before tapping Apply on the Pixel.
+
 ### Local setup and recovery
 
 - Add optional Chrome setup on macOS with owner login, paddle identification and the experimental Left X trial.
@@ -66,6 +77,8 @@
 
 ### Demo and apps
 
+- Follow steps on the start screen to change a setting in Cyclist, including the press on both shifters for buttons.
+- Press each demo shifter once to load its buttons, then hold a paddle to apply or undo a change.
 - Try a five-component demo with S1/S2 profiles, 46/36 chainrings, shift points, timed multi-shifts,
   simulated pairing, wireless settings, maintenance and all 37 adjustment positions.
 - Use Cyclist’s X/Y labels and match the test bike’s right-hand assignments.

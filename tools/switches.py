@@ -7,6 +7,7 @@ from ritzel_di2 import PaddleReader, lever_request, parse_setting, read_lever, s
 SLOT_WAIT = 5
 TAP_TIMEOUT = 60
 SETTLE_TIME = 1
+LEVER_RESPONSE = "00002af9-5348-494d-414e-4f5f424c4500"
 LEVER_COMMAND = "00002afa-5348-494d-414e-4f5f424c4500"
 
 
@@ -214,8 +215,9 @@ class LeverCheck(ButtonCheck):
         self.client = None
 
     async def prepare(self, client):
-        if self.client is not None or self.provider.PCE_COMMAND != LEVER_COMMAND:
-            raise CheckError("Expected a fresh session and the Shimano command characteristic.")
+        if (self.client is not None or self.provider.PCE_COMMAND != LEVER_COMMAND or
+                self.response != LEVER_RESPONSE or self.provider.PCE_RESPONSE != self.response):
+            raise CheckError("Expected a fresh session and both Shimano lever characteristics.")
         await super().prepare(client)
         self.client = client
 
