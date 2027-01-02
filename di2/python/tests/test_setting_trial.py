@@ -77,3 +77,35 @@ class SettingTrialTest(unittest.TestCase):
         for bad in (steps[:-1], steps + [[]], {}, None):
             with self.assertRaises(ValueError):
                 review(bad)
+
+    def test_mode_needs_a_full_status_reading(self):
+        original, changed = "000b0000ffffffffffff", "000b0005ffffffffffff"
+        steps = [[tag] for tag in (original, original, "0b0005", changed, "0b0000", original)]
+        self.assertEqual(review(steps), ("Active shift mode", "Manual", "S1", "Manual"))
+        steps[4] = ["0a0000"]
+        with self.assertRaisesRegex(ValueError, "rear unit"):
+            review(steps)
+        steps[4] = ["0b0000"]
+        steps[3] = ["0b0005"]
+        with self.assertRaises(ValueError):
+            review(steps)
+
+    def test_one_rear_step(self):
+        steps = [[tag] for tag in ("0b14ff12", "0b14ff12", "0b1000120000", "0b140012", "0b10ff120000", "0b14ff12")]
+        self.assertEqual(review(steps), ("Rear adjustment", "-1", "0", "-1"))
+        steps[2], steps[3] = ["0b1001120000"], ["0b140112"]
+        with self.assertRaisesRegex(ValueError, "one rear adjustment"):
+            review(steps)
+
+    def test_semi_compensation_keeps_both_directions(self):
+        original = ["0ab40600", "0bb40201", "0b7c01020a02", "0b7c0202ff00", "0a9c00",
+                    "32ac0001fe02", "32ac0102fe02", "32ac10010705", "32ac11020204",
+                    "32ec00010705", "32ec01020204", "32ec10010705", "32ec11020204"]
+        changed = original.copy()
+        changed[5] = "32ac0001fe03"
+        steps = [original, original.copy(), ["32a80001fe03"], changed, ["32a80001fe02"], original.copy()]
+        self.assertEqual(review(steps), ("Semi 1 up", "2", "3", "2"))
+        for index in (0, 1, 3, 5):
+            steps[index][6] = "32ac01020204"
+        with self.assertRaises(ValueError):
+            review(steps)

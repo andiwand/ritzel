@@ -101,6 +101,13 @@ read requests against a fixed list before setup. It requires the observed setup 
 matches one response at a time. No unit request comes from a file or command-line bytes.
 The [layout](../spec/settings.md#rear-unit-reads) comes from Cyclist and still needs a bike check.
 
+**Local Chrome setup.** The [unpacked extension](../tools/extension/) has no network access.
+Its [host](../tools/browser_host.py) accepts six actions. It runs one isolated worker per session.
+A file lock excludes other browser workers. Closing the tab before the send check cancels a
+pending change. The worker can finish setup exit independently if Chrome ends the host.
+Only fixed prompts and recognized fields go back to Chrome. The passkey stays in the Mac process.
+The public website does not load the extension.
+
 ## Adding a reading
 
 1. Describe the bytes and their evidence in `spec/`.

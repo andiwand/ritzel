@@ -122,8 +122,9 @@ values on the application slot. Only simulations have exercised these requests.
 | `32 AC` `32 EC` | Synchro and secondary map | Request | [Mode, direction and positions](settings.md#shift-maps) |
 | `0A B4` `0B B4` | Chainrings and cassette | Request | Cyclist uses separate front and rear destinations |
 | `0B 7C` | Gear-position rules | Request | One row per chainring. Read-out interpretation unverified |
-| `33 04` | Gear usage | Request | Only an empty reply seen |
-| `32 CC` | Error log | Request | Only an empty reply seen |
+| `0A 9C` | Front shift interval | Request | [Shift limit](settings.md#shift-maps) |
+| `33 04` | Gear usage | Request | Cyclist requests a history sequence. Only an empty reply seen |
+| `32 CC` | Error log | Request | Cyclist requests a failure history entry. Only an empty reply seen |
 | `41 18` | Button functions | Press | Measured on this bike |
 | `0A 14` `0B 14` | Adjustment | Request | Current and maximum in Cyclist. Setup interpretation provisional |
 | `0B 54` `0B 64` `0B 6C` | Multi-shift | Request | Speed, two limits and switch mask. [Cyclist model](settings.md#cyclist-command-model) |

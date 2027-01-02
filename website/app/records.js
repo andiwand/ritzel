@@ -1,20 +1,43 @@
 // Local files only. Rehearsals change a temporary copy and never open Bluetooth.
-import { cyclist, isLive, isSettings } from "./observations.js";
-import { baseline, checkChange, makeBackup, parseFile, proposals, rehearse, reviewPair, reviewTrial } from "./backup.js";
-import { backupActions, backupPanel, observationTable, pairReview, trialReview } from "./views.js";
+import { cyclist, isLive, isSettings, paddles } from "./observations.js";
+import { baseline, checkChange, isOperation, makeBackup, operations, parseFile, proposals, rehearse, reviewPair, reviewTrial } from "./backup.js";
+import { backupActions, backupPanel, operationPanel, observationTable, pairReview, trialReview } from "./views.js";
 
-function downloadBackup(files) {
-  const saved = makeBackup(files);
+export function download(saved, name) {
   const json = JSON.stringify(saved, null, 2);
   const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `ritzel-backup-${baseline(saved).date}.json`;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 function openRecords(output, files) {
+  const operation = files.find(isOperation);
+  if (operation) {
+    if (files.length > 2) throw new Error();
+    output.innerHTML = operationPanel(operation, files.find(file => file !== operation));
+    return;
+  }
+  const available = operations(files);
+  if (available.length) {
+    const [a, b] = available[0].samples;
+    output.innerHTML = (isLive(a) ? observationTable([a, b]) : pairReview(reviewPair(files))) +
+      "<p>Use readings from the same bike. Save matching groups for comparison only.</p>";
+    for (const item of available) {
+      const button = document.createElement("button");
+      button.textContent = "Save " + item.group;
+      button.onclick = () => download(item, `ritzel-${item.group.toLowerCase().replaceAll(" ", "-")}-${b.date}.json`);
+      output.append(button);
+    }
+    return;
+  }
+  if (files.length === 3 && files.some(file => file.observations) && files.filter(isLive).length === 2) {
+    output.innerHTML = observationTable(files.filter(isLive)) +
+      "<p>No group saved. Check all four functions against the backup and use two distinct, later sessions.</p>";
+    return;
+  }
   const pair = reviewPair(files);
   if (pair) {
     output.innerHTML = pairReview(pair);
@@ -29,7 +52,10 @@ function openRecords(output, files) {
   if (!backup) {
     output.innerHTML = backupActions(files) + observationTable(files);
     const save = output.querySelector("[data-save-backup]");
-    if (save) save.onclick = () => downloadBackup(files);
+    if (save) save.onclick = () => {
+      const saved = makeBackup(files);
+      download(saved, `ritzel-backup-${baseline(saved).date}.json`);
+    };
     return;
   }
   openBackup(output, backup, files.find(file => file !== backup));
@@ -61,9 +87,12 @@ function openBackup(output, backup, after) {
   }
   function preview() {
     const copy = rehearse(before, selected());
+    const { field, value } = selected();
+    const shared = paddles.filter(name => name !== field && copy.readings[name] === value);
+    const warning = paddles.includes(field) && shared.length ? `. Also assigned to ${shared.join(", ")}.` : "";
     result.textContent = Object.entries(copy.readings)
       .filter(([name, value]) => value !== before.readings[name])
-      .map(([name, value]) => `${name} · ${before.readings[name]} → ${value}`).join(". ");
+      .map(([name, value]) => `${name} · ${before.readings[name]} → ${value}`).join(". ") + warning;
   }
   field.onchange = () => {
     select.replaceChildren(...choices.filter(c => c.field === field.value).map(c => new Option(c.value)));
@@ -113,8 +142,8 @@ export async function openFiles({ target }) {
       const error = document.createElement("p");
       error.setAttribute("role", "status");
       error.textContent = files.length >= 3
-        ? "Choose a backup and two later Cyclist readings, live paddles followed by Cyclist, or two Di2 settings files. Each needs a capture time."
-        : "Choose one or two compatible readings. Compare a backup with one Cyclist, paddle or Di2 settings file.";
+        ? "Use a timestamped backup and two later readings. Check their sources, times and paddle assignments."
+        : "Select compatible files. An operation needs a later reading from the same source.";
       output.replaceChildren(error);
     }
   }

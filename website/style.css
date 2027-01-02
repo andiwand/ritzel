@@ -67,3 +67,7 @@ body{margin:0;overflow-x:clip}
 .trial select{width:100%;font:inherit;padding:8px;border:1px solid #1d202380;border-radius:8px;background:#fff}
 .trial [data-result]{font-weight:600}
 .observations tr.different{background:#ffdf80;font-weight:600}
+.service meter{width:100%}
+.service [data-history] h3{margin-top:16px}
+.service [data-history] li{list-style:none;padding-block:4px}
+.observations button{margin:4px 4px 4px 0}

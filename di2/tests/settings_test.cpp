@@ -32,6 +32,18 @@ int main() {
     const auto write = [](std::initializer_list<std::uint8_t> bytes) {
         return di2::parse_unit_write(bytes);
     };
+    const std::array<std::uint8_t, 6> front{0x32, 0xac, 0, 1, 0, 0};
+    const std::array<std::uint8_t, 4> semi{0, 1, 0xfe, 2};
+    if (di2::parse_front_exchange(front, semi) != Setting{"Semi 1 up", "2"} ||
+        di2::parse_front_exchange(front, {}) ||
+        write({0x32, 0xa8, 1, 2, 0xfe, 0}) != Setting{"Semi 1 down", "0"} ||
+        write({0x32, 0xa8, 1, 2, 0xfe, 5}) || write({0x32, 0xe8, 1, 2, 0xfe, 2}) ||
+        write({10, 0x98, 1}) != Setting{"Front shift interval", "Slow"} || write({10, 0x98, 3}) ||
+        write({11, 0, 5}) != Setting{"Active shift mode", "S1"} || write({10, 0, 3}) ||
+        write({11, 0x10, 255, 18, 0, 0}) != Setting{"Rear adjustment", "-1"} ||
+        write({11, 0x10, 19, 18, 0, 0}) || write({11, 0x10, 1, 18, 1, 0})) {
+        return EXIT_FAILURE;
+    }
     if (write({0x40, 0x50, 2}) != Setting{"Wireless", "Bluetooth LE"} ||
         write({11, 0x50, 4, 0, 0, 0}) != Setting{"Interval", "Fast"} ||
         write({11, 0x60, 2, 255, 0, 0}) != Setting{"Multi-shift limits", "2 / No limit"} ||

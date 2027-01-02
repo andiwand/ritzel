@@ -113,3 +113,10 @@ container:frame / size;height:100dvh;background:var(--bg);color:var(--ink);font:
 .frame .try{width:100%;margin-top:5px;padding:0 6px;min-height:40px;font-size:14px}
 .preview .acts{margin:12px 0}.frame .preview button{padding:0 12px}
 .frame label.card{font-weight:600}.frame label.card select{margin-top:10px}
+
+.frame .manage{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px}
+.frame .manage input{display:block;width:100%;margin-top:5px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:inherit;font:inherit;padding:10px}
+.frame .manage button{padding-inline:14px}
+.frame .history{display:grid;gap:10px}
+.frame .history table{width:100%;text-align:center;font-variant-numeric:tabular-nums}
+.frame .history th,.frame .history td{border-bottom:1px solid var(--line)}

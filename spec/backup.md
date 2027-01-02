@@ -266,3 +266,27 @@ paddle and packs C and S as NONE. The [Mac tool](../tools/native_buttons.py) req
 from the verified live values and compares it byte for byte before sending. Only the original
 pairing and four starting assignments are supported. A simulated right Y change and restore
 exercise the second high-bit field. No additional write has been measured on the bike.
+
+## Operation files
+
+**Source.** The [file reader](../website/app/backup.js) builds `ritzel-operation-v1` from a
+timestamped Cyclist backup for the reference firmware and two later, separately timed readings.
+It retains all three inputs and rechecks the selected group on reopen. Each listed value must
+agree across both readings. Shared Cyclist fields must also match.
+
+| Group | Required readings |
+|---|---|
+| Paddles | All four live functions |
+| Rear adjustment | Rear offset |
+| Wireless | Transmission mode |
+| Multi-shift | Interval, up and down limits, raw switch mask |
+| Gear position control | Cassette and both front rules |
+
+**Guess.** The comparison uses the visible Cyclist limit for the up direction only.
+A matching group cannot establish the meaning of individual mask bits, prove both sessions
+came from one bike or establish the full effects of a change. Only the original Cyclist
+backup is accepted by the Left X tool.
+
+**Measured offline.** The capture filter rejects short switch values, partial switch prefixes
+on an identified handle and inconsistent packet lengths in synthetic trials. It cannot
+establish what an interrupted write did on the bike.

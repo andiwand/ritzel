@@ -137,3 +137,18 @@ describes loss of normal operation while connected to E-TUBE and how to disconne
 `spec/shifting.md`, `ShiftingTest.kt`, `SettingsScreen.kt` and `Format.kt` describe the assumptions and display.
 Kinora shows front then rear, for example `2-7`, or just `7` when the front is unknown. These are display
 examples, not measurements.
+
+## Maintenance history
+
+**Measured offline.** The [Mac importer](../tools/maintenance.py) matched both front percentages
+and all twelve rear percentages on the saved English Cyclist 5.4.8 screen with both rings selected.
+It reads rounded totals per rear gear. It cannot recover the per-ring split from those totals.
+
+**Source.** Cyclist’s `GearUsageRateLoader` calls `EtubeDataLinksMemoryData`. Its normal
+`getUsageHistory` request uses `33 04` with four parameters including a sequence number and
+transfer mode. `requestFailureHistoryData` uses `32 CC` with one parameter. The app expects one
+extra reply byte beyond the requested failure data length.
+
+**Unknown.** No populated device history response has been verified for this pairing.
+A browser gear visit counts the initial reported position or a change during one connection.
+Packet warnings and manually entered Cyclist faults are separate.

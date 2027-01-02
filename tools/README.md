@@ -194,7 +194,7 @@ Check the other fields, disconnect and confirm normal shifting before riding.
 
 Run `python -m tools.setting_trial data/trial.json` with the local Python binding.
 Use six lists of [Cyclist model samples](../spec/settings.md#cyclist-command-model) in order.
-Each hex string contains a two-byte tag and just its parameters. The example is synthetic.
+Use tags with their parameters, except for the ten-byte mode report. The example is synthetic.
 
 ```json
 [
@@ -211,12 +211,66 @@ Use the same group for both original reads, readback and recheck.
 
 - Multi-shift includes speed, both limits and the switch mask.
 - Wireless includes only the mode.
+- Rear adjustment requires a single step and maximum 18.
+- Active mode uses the complete ten-byte `00 0B 00` status report for all four readings. The trial checker accepts rear mode changes only.
 - The drivetrain model includes chainrings, cassette, two gear-position rows and eight
-  [map rows](../spec/settings.md#shift-maps). It requires all twelve samples in each read.
+  [map rows](../spec/settings.md#shift-maps). Include all twelve samples in each read.
+  Both primary directions of a mode must use the same representation. Include the front interval
+  in every reading when checking it.
 
 The original reads must agree. The checker compares the recorded change with readback,
 then checks the undo and final reading against the original. It rejects changes to both
 limit directions, multiple bits or multiple fields. It cannot verify independent sessions,
 bike identity, the full scope of a hardware change or whether a shift map is rideable.
 
-Keep raw logs private. This tool neither accepts Bluetooth frames nor sends commands.
+Keep raw logs private. The tool never sends commands.
+
+## Local Chrome setup on macOS
+
+This optional unpacked extension opens a separate setup tab. Its only permission is
+[Chrome native messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging).
+There is no local server. The published website has no access to the host.
+
+1. Complete [Prepare](#prepare) and install Node.js 22.12 or newer. Activate that Python environment.
+2. Run `python -m tools.browser_setup`. In `chrome://extensions`, enable developer mode and
+   load `build/ritzel-extension` as an unpacked extension.
+3. Copy the extension ID shown by Chrome. Run `python -m tools.browser_setup --register EXTENSION_ID`
+   with that ID. Keep the project and environment in place. Rebuild and reload after changes.
+4. Open Ritzel from the toolbar. Follow the [stationary bike checks](#run-one-check).
+   Choose one action and confirm the bike and passkey in the Mac dialog. For paddle identification,
+   tap one button per side when prompted. Files go to `data/` after disconnect.
+
+The only change offered is the [tested Left X trial](#change-a-button-directly-on-macos).
+Use the original timestamped Cyclist backup in either direction. A separate Mac confirmation
+is required each time. The tab remembers an unresolved session across reloads. If interrupted,
+let the worker exit, read both levers in Cyclist, check the backup and verify normal shifting.
+Never repeat an uncertain change. The browser flow has only been simulated.
+
+To remove the integration, remove the extension and the two files created by registration.
+
+- `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/at.stefl.ritzel.json`
+- `build/ritzel-host`
+
+## Compare front recordings
+
+Run `python -m tools.front_settings BACKUP FIRST SECOND` with two independent JSON files.
+This offline tool accepts eleven pairs of hex strings per file. Each pair contains a
+[front request body](../spec/settings.md#shift-maps) and the reply parameters only.
+For instance, `["32ac00010000", "0001fe02"]` represents two compensation steps.
+
+Include chainrings, adjustment, interval and both directions of both modes in both map families.
+The reference projection expects semi-synchronized S1 and synchronized S2. Both recordings must
+agree on every row. The tool compares six projected values with the Cyclist backup. It cannot
+establish device identity, session independence or the front unit’s transport address.
+
+## Import gear use on macOS
+
+Save a full English Cyclist 5.4.8 **Gear usage rate** screenshot with TOP and LOW selected.
+Run `python -m tools.maintenance data/screen.png YYYY-MM-DD` with the capture date.
+Swift and Apple Vision read the image locally. The output contains only the date, percentages,
+format and an empty fault list. Check all 14 percentages against the image. Rounded rear values
+may total slightly more or less than 100%.
+
+Open the JSON in **Gear use and fault history** on the website. To record a fault manually,
+enter its date and E or W code, then download the file. Reopen it before adding more entries.
+The journal never reads or clears device faults or resets counters.

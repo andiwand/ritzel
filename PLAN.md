@@ -1,76 +1,63 @@
 # Plan
 
 Match [E-TUBE PROJECT Cyclist’s bike functions](spec/cyclist.md) on the Shimano 105 Di2 2×12
-with RD-R7150. Build for the web first. Keep data local and leave firmware updates to Shimano.
+with RD-R7150. Build for the web first. Keep data local. Leave firmware installation to Shimano.
 
-**Current limit.** The web app reads the bike and edits the demo. Separate tools changed
-and restored left X on one pairing [directly on macOS](spec/backup.md#native-left-x-trial)
-and [through Cyclist](spec/backup.md#pixel-change-and-restore). Other writes remain unverified.
+**Current limit.** The public site reads the bike and edits the demo. Optional
+[Chrome setup on Mac](tools/README.md#local-chrome-setup-on-macos) runs the local owner tools.
+That integration has only been simulated. Left X is the only change measured in both directions
+on one pairing [directly on macOS](spec/backup.md#native-left-x-trial) and
+[through Cyclist](spec/backup.md#pixel-change-and-restore).
 
 ## 0. Record the reference bike
 
-[Done](spec/bike.md). Cyclist and Kinora established the components, firmware, gearing,
-lever assignments, shift profiles, multi-shift, adjustments and gear usage.
+[Done](spec/bike.md). The reference covers components, firmware, gearing, buttons,
+shift profiles, multi-shift, adjustments and gear use.
 
 ## 1. Read the bike
 
 [Chrome and Bleak](spec/access.md) received gears and battery data. Shifter levels are intermittent.
-Check rear shifts in the browser, sleep, link loss, explicit reconnect and clean disconnect.
-Verify the component inventory and firmware separately from the Bluetooth LE version.
-Keep connection errors and packet warnings separate from the bike’s fault history.
+The site counts gear visits and keeps packet warnings separate from recorded faults.
+Check rear shifts, sleep, link loss, explicit reconnect and clean disconnect. Verify component
+inventory and firmware separately from the Bluetooth LE version.
 
 ## 2a. Verify a setting
 
-The [Mac check](spec/access.md#live-buttons) detected a remapped lever after owner login.
-Two [setup reads](spec/settings.md#bike-check) agreed with live mode and positions. Neither supplied gearing.
-Check the battery tags at a different charge level.
-See the [next measurement](spec/protocol.md#next-measurement).
-Both levers reported 4.3.0 with their assignments. Verify slot mapping on a second pairing.
-Test recovery after Bluetooth loss and app exit. Normal shifting must return in each case.
-Never reconnect to setup automatically.
+[Two Cyclist sessions](spec/backup.md) agreed on 23 visible fields. Two [setup reads](spec/settings.md#bike-check)
+matched live mode and positions. Neither supplied gearing. Recheck battery tags at another charge level.
 
 ## 2b. Back up the affected settings
 
-Repeat this step for each operation. [Two Cyclist sessions](spec/backup.md) agreed on 23 visible
-fields. A partial backup cannot restore the entire bike.
-
-- Identify every field the operation can change, including fields sent together.
-- Save and reopen two independent readings from the same bike. Compare every affected setting,
-  model and firmware version with Cyclist. Exclude timestamps and live readings from this comparison.
-- Verify how to restore each affected value. Keep the operation read-only until its scope and
-  recovery are known. Unrelated gaps in the full backup do not block it.
+- Compare the [eight rear reads](spec/settings.md#rear-unit-reads) across two independent sessions.
+  Save and reopen [matching groups](spec/backup.md#operation-files). Check every affected field,
+  including values sent together, and verify recovery before enabling a change.
+- Confirm the [front route and reply format](spec/settings.md#shift-maps). Check two recordings
+  against Cyclist. A partial backup cannot restore the entire bike.
 
 ## 3. Buttons
 
-**Verified on one pairing.** Both native writes persisted. After restoration all 23 Cyclist
-fields matched. The first checker expected a Y press. The revised checker accepts X or Y
-with a matching release and echo. It has passed replay and simulation.
+Both native Left X writes persisted. After restoration all 23 Cyclist fields matched. The revised
+checker accepts X or Y with matching release and echo. Both levers reported 4.3.0.
 
-- Verify the revised checker and separate readback on the bike. Confirm normal shifting after exit.
-- Before expanding support, verify wireless destinations, model identification and recovery after
-  link loss. Review short writes and Shimano’s terms and warranty.
-- All four [pickers](spec/backup.md#wireless-buttons) offered the same ten functions. Test duplicate
-  restrictions and button search. Verify the remaining codes and physical mapping on the bike.
-- Check each new change and its undo through Cyclist. Compare the [recorded exchanges](tools/README.md#verify-a-recording)
-  before a direct trial.
+- Verify the updated checker, tap identification and separate readback on the bike.
+- Test setup exit after Bluetooth loss and app exit. Confirm normal shifting. Never reconnect automatically.
+- Verify model and slot detection on a second pairing, duplicate rules, remaining function codes
+  and physical mapping. [Check both directions](tools/README.md#verify-a-recording) before each new trial.
 
-Change one setting on a stationary bike. Show the original and the readback. Reconnect in
-Cyclist to verify persistence. Restore and recheck all affected values. Never retry automatically.
+## 4–6. Settings, maintenance and release
 
-## 4–6. Remaining settings
+The demo supports profile management, naming and pairing. The [offline checker](tools/README.md#review-a-settings-trial-offline)
+covers gearing, compensation, mode, multi-shift, rear adjustment and wireless samples.
 
-The web app rehearses the 18 visible settings and compares changes and restores offline.
-The [trial checker](tools/README.md#review-a-settings-trial-offline) covers drivetrain,
-multi-shift and wireless samples. Check the [eight rear reads](spec/settings.md#rear-unit-reads)
-in two independent sessions. Compare with Cyclist, confirm the front route separately and
-verify the scope of each operation before enabling writes.
-
-| Area | Verify before a trial |
+| Area | Remaining work |
 |---|---|
-| Shift modes | Tooth counts, S1/S2 maps, compensation, intervals, position control and active mode |
-| Multi-shift | Both directional limits, speed and enablement |
-| Fine adjustment | Battery and setup requirements, then a single step with the original offset visible |
-| Wireless and maintenance | Recovery after a connection change, pairing, naming, gear usage and error history |
+| Shift profiles | Verify maps, profile intervals, mode selection and position control on the correct units |
+| Multi-shift | Match both limits, speed and individual switch bits with Cyclist |
+| Adjustment | Confirm battery requirements, setup, front parameters, one step and undo |
+| Wireless | Establish restore paths before changing pairing, names or transmission |
+| Maintenance | Verify device history formats against Cyclist. The site imports gear use and records faults manually |
+| Release | Verify the applicable Cyclist agreement, distribution rights and name availability. See [release review](docs/release.md) |
 
-Keep protocol logic in [di2](di2/). Test each binding with the same samples. Native apps may
-follow if browser support falls short. Confirm the name and Android package before publishing.
+Keep protocol logic in [di2](di2/). Test bindings with shared examples. Change one setting on
+a stationary bike. Show the original and readback. Reconnect in Cyclist, check persistence,
+restore and recheck all affected values. Never retry automatically.

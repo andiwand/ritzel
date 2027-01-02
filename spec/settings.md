@@ -39,7 +39,8 @@ be checked separately. Only the optional rear reader sends additional queries.
 |---|---|---|---|
 | Chainrings and cassette | `0A B4`, `0B B4` | `0A B0`, `0B B0` | `getFcTeethPtn` and `getCsTeethPtn` combine two parameters as `first OR (second << 4)` |
 | Shift mode | Unverified | `0A 00` or `0B 00` | `setShiftMode` selects the unit family and supplies one byte |
-| Front and rear adjustment | `0A 14`, `0B 14` | Unverified | `MUUnitDataLink.getAdjustLevel` returns current and maximum as signed bytes. Both derailleur readers use the first byte |
+| Front shift interval | `0A 9C` | `0A 98` | `getShiftInterval` and `setShiftInverval` use one byte |
+| Front and rear adjustment | `0A 14`, `0B 14` | `0A 10`, `0B 10` | `MUUnitDataLink.getAdjustLevel` returns current and maximum as signed bytes. Both derailleur readers use the first byte |
 | Multi-shift speed | `0B 54` | `0B 50` | `getLumpShiftPattern` supplies the first byte to `SynchroShiftIntervalType` |
 | Multi-shift limits | `0B 64` | `0B 60` | `LumpShiftLimit` takes up then down. Its writer sends both together |
 | Multi-shift switches | `0B 6C` | `0B 68` | `getLumpShiftSwOnOff` supplies a bit mask. Interpretation depends on the connected switches |
@@ -105,19 +106,36 @@ The decoder displays both values and checks the requested front position on each
 uses command plus two. A reply with command plus three supplies no value. A matching
 setup version alone cannot identify the destination. No bike trial has verified these requests.
 
+**Source.** `MUUnitDataLink.setAdjust` sends two arguments followed by two zeros.
+`MaintenanceRDAdjustSelectorPresenter` passes the desired level and maximum. The offline
+checker accepts only rear levels from −18 to +18 with maximum 18, and checks for one step.
+Front parameters and the separate setup and completion sequences remain unverified.
+
 ## Shift maps
 
 **Source.** `FDUnitReadWriter` uses the front unit for chainrings, front adjustment and
 Synchro data. `SynchroMode` gives modes 1 and 2 command values `00` and `10`.
 `SynchroDirection` gives up and down values 0 and 1. Cyclist combines the two with OR.
 The next parameter is the front position. For 2×12, the reader accepts up from 1 or down from 2.
-The two remaining parameters are the starting and target rear positions. A read request
+The two remaining parameters describe an absolute shift or relative compensation. A read request
 uses zeros there. Cyclist consumes reply parameters 2 and 3 as the rear positions.
 
 **Source.** The offline format retains the selector and front position from the request.
 For example, `32 AC 10 01 07 05` describes a mode 2 upshift from rear 7 to 5.
-`32 EC` selects a separate map family. No mapping between that family and S1 compensation
-has been confirmed. The Mac reader sends neither front nor map requests.
+`32 EC` selects a separate map family. The Mac reader sends neither front nor map requests.
+
+**Source.** `SynchroCommons.canUseSynchroItemsInSemiSynchro` checks rear position 254
+and a target of 0–4. `SemiSynchronizedShiftSettingPresenter` edits that target by direction.
+In a primary row, `32 AC 00 01 FE 02` describes mode 1 up with two compensation steps.
+Keep the secondary map separate. `FDUnitReadWriter.readShiftLimit` uses `0A 9C 00`.
+`ShiftLimit` maps 0, 1 and 2 to Normal, Slow and Very slow. The single byte cannot verify
+two independent profile intervals.
+
+**Guess.** The [offline comparison](../tools/README.md#compare-front-recordings) pairs
+`0A B4 00`, `0A 14 00`, `0A 9C 00` and eight map requests with isolated response parameters.
+It requires the map selectors to be echoed. It projects S1 compensation opposite the front
+direction and converts S2 positions using the saved cassette. Check those assumptions, the
+front slot and actual reply framing before using any of these results on a bike.
 
 **Measured offline.** Simulated sessions exercised eight requests, duplicate and mismatched
 replies, missing values, timeout, cancellation and exit failure. Synthetic trials checked

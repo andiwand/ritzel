@@ -1,7 +1,7 @@
 // Shared by the app and design/build.mjs.
 import { checked, firmwareStatus, releases } from "./firmware.js";
-import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
-import { backupIssue, buttonRecovery } from "./backup.js";
+import { assigned, buttonKeys, cassettes, paired, preview, profile, profileLabel, ratio, settings, shiftPoints, show, storageKey, valueOf } from "./demo.js";
+import { backupIssue, buttonRecovery, operationRows } from "./backup.js";
 import { compareObservations, isLive, isSettings, isUnitRead, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
@@ -128,6 +128,21 @@ function unitSummary(rows, before) {
   return `<p>${esc(note)}</p>`;
 }
 
+export function operationPanel(operation, after) {
+  const rows = operationRows(operation, after);
+  const differences = rows.filter(r => r.saved !== r.current);
+  const body = rows.map(({ name, saved, current }) =>
+    `<tr${after && current !== saved ? ' class="different"' : ""}><th scope="row">${name}</th>` +
+    `<td>${esc(saved)}</td><td>${esc(current ?? "–")}</td></tr>`).join("");
+  const message = !after ? "Add one later reading from the same source to check recovery." :
+    !differences.length ? "Every listed value matches. Check the other settings in Cyclist and confirm normal shifting." :
+    "Values differ or are missing. Stop changes. Read the group in Cyclist and compare with the saved values before restoring.";
+  return `<h3>${esc(operation.group)} · partial backup</h3>
+<p>${operation.samples.map(r => esc(r.capturedAt)).join(" · ")}</p>
+<table><thead><tr><th>Setting</th><th>Saved</th><th>Later</th></tr></thead><tbody>${body}</tbody></table>
+<p>${message}</p><p>Only these fields were compared. The file cannot verify bike identity or authorize a write.</p>`;
+}
+
 export function pairReview([before, first, second]) {
   const direct = isSettings(first);
   const units = isUnitRead(first);
@@ -207,9 +222,16 @@ export function start(s) {
 ${firmwareCheck()}
 <details class="versions observations"><summary>Back up or compare Cyclist readings</summary>
 <p>Open two matching Cyclist readings to save a partial backup. Compare it with Di2 settings, live paddles or another Cyclist reading from the same bike. Files stay on this device.</p>
-<p>To check a restore, open the backup with two later Cyclist readings. To compare setup sessions, add two Di2 settings files to the backup instead.</p>
+<p>To check a restore, open the backup with two later Cyclist readings. For a partial backup, add two later rear or paddle readings. Reopen a saved group with one newer reading to check recovery.</p>
 <input type="file" aria-label="Bike readings and backups" accept=".json,application/json" multiple data-observations>
-<div data-records></div></details>`;
+<div data-records></div></details>
+<details class="versions observations service"><summary>Gear use and fault history</summary>
+<p>Open a Ritzel maintenance file or start a local record. Copy fault codes from Cyclist. Browser warnings stay separate.</p>
+<input type="file" aria-label="Maintenance record" accept=".json">
+<div data-history></div>
+<div class="trial"><label>Date<input type="date"></label><label>Fault code<input type="text" maxlength="7" autocomplete="off"></label>
+<button data-add>Add code</button> <button disabled data-export>Download record</button>
+<p role="status"></p></div></details>`;
 }
 
 function gearButtons(s, gear) {
@@ -271,16 +293,29 @@ function gearLabels({ shiftMode, chainrings, cassette }) {
   return labels.length ? `<p class="fine">Provisional · ${labels.join(" · ")}</p>` : "";
 }
 
+function diagnostics({ visits, warnings, levels }) {
+  const rows = visits[0].map((small, i) => [i + 1, small, visits[1][i]]).filter(([, a, b]) => a || b);
+  const usage = !rows.length ? "Waiting for both gear positions." :
+    `<table><thead><tr><th>Rear</th><th>Small</th><th>Large</th></tr></thead><tbody>` +
+    rows.map(([gear, a, b]) => `<tr><th>${gear}</th><td>${a}</td><td>${b}</td></tr>`).join("") + "</tbody></table>";
+  return `<section class="card history"><h3>This connection</h3>
+<p>Gear visits · Counts the first position and each reported change on a 2×12. Front position is provisional.</p>
+${usage}<p>System battery · ${levels.map(n => n + "%").join(" ← ") || "Unknown"}</p>
+<p>Packet warnings · ${warnings.map(w => w === "invalidLength" ? "Length" : "Value").join(" ← ") || "None"}</p>
+<small>Newest first. Check stored faults and lifetime gear use in E-TUBE Maintenance.</small></section>`;
+}
+
 function bike(s) {
   const { battery, model, firmware, leftCell, rightCell, unverifiedFront: front } = s.link.snapshot;
   const parts = profile(s)?.components ?? [{ role: "rearDerailleur", model, firmware }];
   const problem = ["invalidLength", "invalidValue"].includes(s.link.snapshot.problem);
-  return `<h2 tabindex="-1">${bikeTitle(battery, s.demo)}</h2>
+  return `<h2 tabindex="-1">${profile(s) ? esc(valueOf(s, "bikeName")) : bikeTitle(battery, s.demo)}</h2>
 ${problem ? '<p class="text" role="status">Invalid reading. Values shown may be out of date.</p>' : ""}
 ${profile(s) ? gearSummary(s) : ""}
 ${s.demo ? "" : frontPosition(front, s.link.snapshot.rear) + gearLabels(s.link.snapshot)}
 <ul class="card list">${parts.map(component).join("")}${s.demo ? "" : cellRow("Left", leftCell) + cellRow("Right", rightCell)}</ul>
 ${!s.demo && (!leftCell || !rightCell) ? '<p class="fine">Missing a shifter level? Disconnect, refresh Status in E-TUBE Maintenance, then disconnect E-TUBE and reconnect here.</p>' : ""}
+${!s.demo && s.stats ? diagnostics(s.stats) : ""}
 <p class="fine">${s.demo ? "Example versions only." : "The reported version may be Bluetooth LE firmware."} ${firmwareNote}</p>
 <div class="acts">${act("disconnect", s.demo ? "Leave the demo" : "Disconnect")}</div>
 ${s.demo ? "" : "<p class=\"fine\">Disconnect when you're done, and check that the bike shifts before you ride.</p>"}`;
@@ -318,6 +353,20 @@ function modeName(s, slot) {
   return slot === "manual" ? "Manual" : `${slot} · ${show("type", valueOf(s, "type", slot))}`;
 }
 
+function profileControls(s, mode) {
+  const file = valueOf(s, mode);
+  const labels = Object.keys(settings[mode].choices).map(id => [id, esc(profileLabel(s, id))]);
+  const options = labels.filter(([id]) => id !== file)
+    .map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
+  const name = esc(s.changes[storageKey(s, "profileName")] ?? "");
+  return `${dropdown(s, mode, labels)}
+<div class="card manage"><label>Profile name<input id="${s.id ?? ""}profile-name" maxlength="24" value="${name}" placeholder="Profile ${file}"></label>
+${act("profile", "Rename", "", 'data-value="rename"')}
+<label>Copy settings to<select id="${s.id ?? ""}copy-to">${options}</select></label>
+${act("profile", "Copy", "", 'data-value="copy"')}
+${act("profile", "Reset this profile", "", 'data-value="reset"')}</div>`;
+}
+
 function modes(s) {
   const buttons = choices(s, "mode", slot => {
     const type = slot === "manual" ? slot : valueOf(s, "type", slot);
@@ -330,7 +379,7 @@ function modes(s) {
     ? dropdown(s, "frontUp") + dropdown(s, "frontDown")
     : dropdown(s, "up", shiftPoints(s, "up")) + dropdown(s, "down", shiftPoints(s, "down"));
   return `${picker}<p class="fine">Six demo profiles per drivetrain. S1 and S2 share edits if they use the same profile.</p>
-${dropdown(s, mode)}${dropdown(s, "type")}${pattern}${dropdown(s, "interval")}${choice(s, "control")}
+${profileControls(s, mode)}${dropdown(s, "type")}${pattern}${dropdown(s, "interval")}${choice(s, "control")}
 <p class="fine">Position control limits the small chainring to rear gears 1–10 in this preview.</p>
 ${previewControls(s)}`;
 }
@@ -392,9 +441,21 @@ function shifterStatus(s, side) {
   return `<li>${roles[side + "Shifter"]}<span>${status}</span></li>`;
 }
 
+function searchButtons(s) {
+  const choices = Object.entries(settings.leftX.choices);
+  const options = choices.map(([value, name]) =>
+    `<option value="${value}"${s.search === value ? " selected" : ""}>${name}</option>`).join("");
+  const results = s.search ? assigned(s, s.search).join(", ") || "Unassigned" : "";
+  const repeated = new Set(buttonKeys.map(key => valueOf(s, key)));
+  const warnings = [...repeated].filter(value => assigned(s, value).length > 1)
+    .map(value => `<p>Shared function · ${show("leftX", value)} on ${assigned(s, value).join(" and ")}. Check availability in Cyclist.</p>`);
+  return `<div class="card"><label>Find a button<select id="${s.id ?? ""}button-search"><option value="">Choose a function</option>${options}</select></label>
+<p role="status">${results}</p>${warnings.join("")}</div>`;
+}
+
 const details = {
   buttons: s => `<p class="text">X and Y follow Cyclist’s labels. Try a shift below. D-FLY and RD buttons show their assigned function.</p>
-<div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>
+${searchButtons(s)}<div class="shifters">${shifter(s, "left")}${shifter(s, "right")}</div>
 ${buttonResult(s)}
 ${gearSummary(s)}`,
   drivetrain: s => `${choice(s, "rings")}${choice(s, "cassette")}
@@ -402,8 +463,9 @@ ${gearSummary(s)}`,
   modes,
   multi: s => `<p class="text">Set how the rear derailleur responds to a long press.</p>${choice(s, "multi")}
 ${valueOf(s, "multi") === "on" ? dropdown(s, "speed") + choice(s, "limit") : ""}${previewControls(s)}`,
-  wireless: s => `${dropdown(s, "wireless")}${choice(s, "leftPair")}${choice(s, "rightPair")}
-<p class="text">This only changes the demo. Manage pairing, device names and passkeys in E-TUBE.</p>`,
+  wireless: s => `<div class="card manage"><label>Bike name<input id="${s.id ?? ""}bike-name" maxlength="24" value="${esc(valueOf(s, "bikeName"))}"></label>
+${act("name", "Rename")}</div>${dropdown(s, "wireless")}${choice(s, "leftPair")}${choice(s, "rightPair")}
+<p class="text">Demo only. On the bike, use E-TUBE for pairing and naming. If the link drops, close other bike apps, wake the bike and reconnect manually. Check both shifters before riding.</p>`,
   maintenance: s => `<p class="text">Simulated checks only. Use E-TUBE for real diagnostics.</p>
 <ul class="card list">${shifterStatus(s, "left")}${shifterStatus(s, "right")}<li>Error log<span>No demo errors</span></li></ul>
 ${act("open", "Check buttons", "", 'data-key="buttons"')}${act("open", "Fine adjustment", "", 'data-key="adjust"')}`,
@@ -416,10 +478,14 @@ const backup = s => `<h2 tabindex="-1">Backups</h2>
 
 const change = s => {
   if (!s.pending || !profile(s)) return "";
-  const { key, from, to, done } = s.pending;
-  return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="${settings[key].name}"><h3 tabindex="-1">${done ? "Demo setting changed" : settings[key].name}</h3>
-<p class="swap"><span>${done ? "Before" : "Now"}<b>${show(key, from)}</b></span>${icon("arrow")}<span>${done ? "Now" : "Proposed"}<b class="new">${show(key, to)}</b></span></p>
+  const { key, from, to, done, title } = s.pending;
+  const heading = title ?? settings[key].name;
+  const display = value => esc(title ? value : show(key, value));
+  const duplicates = buttonKeys.includes(key) ? assigned(s, to).filter(name => name !== heading) : [];
+  return `<div class="shade" data-act="cancel"></div><div class="change" role="dialog" aria-modal="true" aria-label="${heading}"><h3 tabindex="-1">${done ? "Demo setting changed" : heading}</h3>
+<p class="swap"><span>${done ? "Before" : "Now"}<b>${display(from)}</b></span>${icon("arrow")}<span>${done ? "Now" : "Proposed"}<b class="new">${display(to)}</b></span></p>
 <div class="acts">${done ? act("keep", "Keep it", "main") + act("undo", "Put it back") : act("write", "Change it", "main") + act("cancel", "Leave it")}</div>
+${duplicates.length ? `<p>Also assigned to ${duplicates.join(" and ")}. Check availability in Cyclist.</p>` : ""}
 <p class="fine">Demo only. Changes reset when you leave.</p></div>`;
 };
 

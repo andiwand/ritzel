@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Local setup and recovery
+
+- Add optional Chrome setup on macOS with owner login, paddle identification and the experimental Left X trial.
+- Save matching groups from two rear or paddle readings and compare them after a change.
+- Search demo buttons, flag shared functions and rename, copy or reset shift profiles with undo.
+- Show gear visits, battery readings and packet warnings. Import Cyclist gear use and record faults locally.
+- Check front recordings, relative compensation, mode changes and single rear adjustment steps offline.
+
 ### Rear derailleur settings
 
 - Request eight provisional readings on macOS and compare two sessions with a Cyclist backup.

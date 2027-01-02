@@ -38,6 +38,17 @@ class FilterTest(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 switch_events(BytesIO(log))
 
+    def test_short_switch_writes_cannot_disappear(self):
+        start = HEADER + record(FRAMES[0], 10) + record(FRAMES[1], 20)
+        for sample in (FRAMES[8], FRAMES[9]):
+            for length in range(2, len(sample), 2):
+                with self.assertRaises(ValueError):
+                    switch_events(BytesIO(start + record(sample[:length], 30)))
+        fragment = bytearray(record(FRAMES[8], 30))
+        fragment[29] += 1
+        with self.assertRaises(ValueError):
+            switch_events(BytesIO(start + fragment))
+
     async def test_only_a_complete_offline_replay_can_save(self):
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch("tools.native_buttons.Path", return_value=folder))

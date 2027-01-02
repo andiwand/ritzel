@@ -50,6 +50,10 @@ export async function createDi2(options = {}) {
       if (!(command instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
       return wasm.parseUnitWrite(command);
     },
+    parseFrontExchange(request, parameters) {
+      if (!(request instanceof Uint8Array && parameters instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
+      return wasm.parseFrontExchange(request, parameters);
+    },
     parseRearResponse(request, response) {
       if (!(request instanceof Uint8Array && response instanceof Uint8Array)) throw new TypeError("Expected Uint8Array");
       return wasm.parseRearResponse(request, response);

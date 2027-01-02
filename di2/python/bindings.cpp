@@ -84,6 +84,10 @@ PYBIND11_MODULE(_native, module) {
     bind_setting("parse_setting", di2::parse_setting);
     bind_setting("parse_unit_reply", di2::parse_unit_reply);
     bind_setting("parse_unit_write", di2::parse_unit_write);
+    module.def("parse_front_exchange",
+               [setting_value](const py::bytes& request, const py::bytes& parameters) {
+                   return setting_value(di2::parse_front_exchange(view(request), view(parameters)));
+               });
     module.def("rear_queries", [] {
         py::list result;
         for (const auto& query : di2::rear_queries()) {

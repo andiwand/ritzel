@@ -199,3 +199,17 @@ test("map selectors and position rules retain the original row", () => {
   assert.deepEqual(di2.parseUnitWrite(Uint8Array.of(0x32, 0xa8, 16, 1, 7, 5)), up);
   assert.equal(di2.parseUnitWrite(Uint8Array.of(0x32, 0xa8, 16, 2, 7, 5)), null);
 });
+
+test("front exchanges keep compensation separate from absolute gears", () => {
+  const request = Uint8Array.of(0x32, 0xac, 0, 1, 0, 0);
+  const parse = (...bytes) => di2.parseFrontExchange(request, Uint8Array.of(...bytes));
+  assert.deepEqual(parse(0, 1, 254, 2), { name: "Semi 1 up", value: "2" });
+  assert.deepEqual(parse(0, 1, 7, 5), { name: "Synchro 1 up", value: "7 -> 5" });
+  for (const bad of [[16, 1, 7, 5], [0, 2, 7, 5], [0, 1, 254, 5], [], [0, 1, 7, 5, 0]]) {
+    assert.equal(parse(...bad), null);
+  }
+  assert.throws(() => di2.parseFrontExchange([], request), TypeError);
+  assert.deepEqual(di2.parseFrontExchange(Uint8Array.of(10, 156, 0), Uint8Array.of(2)),
+    { name: "Front shift interval", value: "Very slow" });
+  assert.deepEqual(di2.parseUnitWrite(Uint8Array.of(11, 0, 6)), { name: "Active shift mode", value: "S2" });
+});

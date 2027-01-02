@@ -7,7 +7,7 @@ export const cassettes = {
 const functions = {
   frontUp: "Front up", frontDown: "Front down", frontNext: "Front shift next",
   rearUp: "Rear up", rearDown: "Rear down", rd: "RD function",
-  fly1: "D-FLY 1", fly2: "D-FLY 2", fly3: "D-FLY 3", fly4: "D-FLY 4", none: "Nothing",
+  fly1: "D-FLY 1", fly2: "D-FLY 2", fly3: "D-FLY 3", fly4: "D-FLY 4",
 };
 const onOff = { on: "On", off: "Off" };
 const options = (values, label = String) => Object.fromEntries(values.map(v => [v, label(v)]));
@@ -44,6 +44,7 @@ export const settings = {
   rightPair: { name: "Right shifter", choices: { paired: "Paired", removed: "Unpaired" }, at: () => "paired" },
   wireless: { name: "Wireless transmission", choices: { both: "ANT + Bluetooth LE", ant: "ANT", ble: "Bluetooth LE", off: "Off" },
     at: () => "both" },
+  bikeName: { name: "Bike name", at: () => "Demo bike" },
   rear: { name: "Rear adjustment", at: p => p.settings.adjustment.rear, range: 18 },
   front: { name: "Front adjustment", at: p => p.settings.adjustment.front, range: 18 },
 };
@@ -53,8 +54,12 @@ const fileSettings = new Set(["type", "frontUp", "frontDown", "up", "down", "int
 
 // Six reusable profiles per tooth combination. S1 and S2 may share a profile.
 export function storageKey(s, key, slot) {
-  if (!fileSettings.has(key)) return key;
+  if (key !== "profileName" && !fileSettings.has(key)) return key;
   const file = valueOf(s, slot ?? valueOf(s, "mode"));
+  return fileKey(s, file, key);
+}
+
+function fileKey(s, file, key) {
   return [valueOf(s, "rings"), valueOf(s, "cassette"), file, key].join("/");
 }
 
@@ -65,6 +70,7 @@ export function valueOf(s, key, slot) {
 }
 
 export function show(key, value) {
+  if (key === "bikeName") return value;
   if (settings[key].choices) return settings[key].choices[value];
   return value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0";
 }
@@ -140,4 +146,42 @@ export function holdSteps(s, action) {
     gear = next;
   }
   return steps;
+}
+
+export function profileLabel(s, file) {
+  const name = s.changes[fileKey(s, file, "profileName")];
+  return name ? `${file} · ${name}` : files[file];
+}
+
+// Return one reversible edit, even when replacing a profile shared by both modes.
+export function profileEdit(s, action, target) {
+  if (!profile(s) || valueOf(s, "mode") === "manual") return null;
+  const source = valueOf(s, valueOf(s, "mode"));
+  const file = action === "copy" ? target : source;
+  if (!Object.hasOwn(files, file) || (action === "copy" && source === file)) return null;
+  const after = { ...s.changes };
+  const path = key => fileKey(s, file, key);
+  let title;
+  if (action === "rename") {
+    const name = target.trim();
+    if (!name || name.length > 24) return null;
+    after[path("profileName")] = name;
+    title = "Rename profile";
+  } else if (action === "reset" || action === "copy") {
+    if (action === "reset") delete after[path("profileName")];
+    for (const key of fileSettings) {
+      if (action === "reset") delete after[path(key)];
+      else after[path(key)] = valueOf(s, key);
+    }
+    title = action === "reset" ? "Reset profile" : "Replace profile";
+  } else return null;
+  const from = profileLabel(s, file);
+  const to = action === "copy" ? `Copy of ${profileLabel(s, source)}` :
+    action === "reset" ? "Defaults" : target.trim();
+  return { title, from, to, before: s.changes, after };
+}
+
+export const buttonKeys = ["leftX", "leftY", "rightX", "rightY"];
+export function assigned(s, value) {
+  return buttonKeys.filter(key => valueOf(s, key) === value).map(key => settings[key].name);
 }

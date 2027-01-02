@@ -68,6 +68,13 @@ std::optional<Setting> unit_value(int tag, std::uint8_t a, std::uint8_t b) {
         }
         break;
     }
+    case 0x0a9c: {
+        constexpr std::array labels{"Normal", "Slow", "Very slow"};
+        if (a < labels.size()) {
+            return Setting{"Front shift interval", labels[a]};
+        }
+        break;
+    }
     case 0x0b54: {
         constexpr std::array speeds{"Very slow", "Slow", "Normal", "Fast", "Very fast"};
         if (a >= 1 && a <= speeds.size()) {
@@ -103,15 +110,22 @@ std::optional<Setting> unit_value(int tag, std::uint8_t a, std::uint8_t b) {
 std::optional<Setting> map_row(std::span<const std::uint8_t> row, bool secondary) {
     const auto selector = row[2];
     const bool down = (selector & 1) != 0;
-    if ((selector & 0xee) != 0 || row[3] != (down ? 2 : 1) || row[4] < 1 || row[4] > 12 ||
-        row[5] < 1 || row[5] > 12) {
+    if ((selector & 0xee) != 0 || row[3] != (down ? 2 : 1)) {
+        return std::nullopt;
+    }
+    const std::size_t index = ((selector >> 4) * 2U) + (selector & 1U);
+    // FE marks a relative semi-synchronized shift in the primary map.
+    if (!secondary && row[4] == 0xfe && row[5] <= 4) {
+        constexpr std::array offsets{"Semi 1 up", "Semi 1 down", "Semi 2 up", "Semi 2 down"};
+        return Setting{offsets[index], std::to_string(row[5])};
+    }
+    if (row[4] < 1 || row[4] > 12 || row[5] < 1 || row[5] > 12) {
         return std::nullopt;
     }
     constexpr std::array primary{"Synchro 1 up", "Synchro 1 down", "Synchro 2 up",
                                  "Synchro 2 down"};
     constexpr std::array other{"Secondary 1 up", "Secondary 1 down", "Secondary 2 up",
                                "Secondary 2 down"};
-    const std::size_t index = ((selector >> 4) * 2U) + (selector & 1U);
     return Setting{secondary ? other[index] : primary[index],
                    std::to_string(row[4]) + " -> " + std::to_string(row[5])};
 }
@@ -170,7 +184,19 @@ std::optional<Setting> parse_unit_reply(std::span<const std::uint8_t> reply) {
 }
 
 std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command) {
+    if (command.size() == 3 && command[0] == 0x0a && command[1] == 0x98) {
+        return unit_value(0x0a9c, command[2], 0);
+    }
+    if (command.size() == 3 && (command[0] == 0x0a || command[0] == 0x0b) && command[1] == 0) {
+        if (const auto label = shift_mode(command[2]); !label.empty()) {
+            return Setting{"Active shift mode", std::string(label)};
+        }
+        return std::nullopt;
+    }
     if (command.size() == 6) {
+        if (command[0] == 0x0b && command[1] == 0x10 && command[4] == 0 && command[5] == 0) {
+            return unit_value(0x0b14, command[2], command[3]);
+        }
         if (command[0] == 0x32 && (command[1] == 0xa8 || command[1] == 0xe8)) {
             return map_row(command, command[1] == 0xe8);
         }
@@ -198,6 +224,27 @@ std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command) {
         return std::nullopt;
     }
     return unit_value(command[1] == 0x50 ? 0x0b54 : 0x0b6c, command[2], 0);
+}
+
+std::optional<Setting> parse_front_exchange(std::span<const std::uint8_t> request,
+                                            std::span<const std::uint8_t> parameters) {
+    // No transport header. Require both selectors to match before accepting a map row.
+    if (request.size() == 6 && parameters.size() == 4 && request[0] == 0x32 &&
+        (request[1] == 0xac || request[1] == 0xec) && request[4] == 0 && request[5] == 0 &&
+        request[2] == parameters[0] && request[3] == parameters[1]) {
+        return parse_unit_reply(std::array{request[0], request[1], parameters[0], parameters[1],
+                                           parameters[2], parameters[3]});
+    }
+    if (request.size() != 3 || request[0] != 0x0a || request[2] != 0) {
+        return std::nullopt;
+    }
+    if (request[1] == 0x9c && parameters.size() == 1) {
+        return parse_unit_reply(std::array{request[0], request[1], parameters[0]});
+    }
+    if ((request[1] == 0x14 || request[1] == 0xb4) && parameters.size() == 2) {
+        return parse_unit_reply(std::array{request[0], request[1], parameters[0], parameters[1]});
+    }
+    return std::nullopt;
 }
 
 std::span<const RearQuery> rear_queries() {
@@ -297,7 +344,7 @@ std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame) {
         break;
     }
     // A setup FF may be missing even when an explicit reply would mean -1 or no limit.
-    if (tag == 0x0b64 && b == 0xff) {
+    if (tag == 0x0a9c || (tag == 0x0b64 && b == 0xff)) {
         return std::nullopt;
     }
     return unit_value(tag, a, b);

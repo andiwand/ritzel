@@ -45,6 +45,21 @@ template <auto parse> emscripten::val parse_unit(const emscripten::val& reply) {
     return setting_object(parse(std::span(bytes).first(size)));
 }
 
+emscripten::val parse_front_exchange(const emscripten::val& request,
+                                     const emscripten::val& parameters) {
+    std::array<std::uint8_t, 6> query{};
+    std::array<std::uint8_t, 4> data{};
+    const auto n = request["length"].as<unsigned int>();
+    const auto m = parameters["length"].as<unsigned int>();
+    if ((n != 3 && n != 6) || m == 0 || m > data.size() ||
+        !copy_event(request, std::span(query).first(n)) ||
+        !copy_event(parameters, std::span(data).first(m))) {
+        return emscripten::val::null();
+    }
+    return setting_object(
+        di2::parse_front_exchange(std::span(query).first(n), std::span(data).first(m)));
+}
+
 emscripten::val parse_rear_response(const emscripten::val& request,
                                     const emscripten::val& response) {
     std::array<std::uint8_t, 8> query{};
@@ -174,6 +189,7 @@ EMSCRIPTEN_BINDINGS(ritzel) {
     emscripten::function("parseSetting", &parse_setting);
     emscripten::function("parseUnitReply", &parse_unit<di2::parse_unit_reply>);
     emscripten::function("parseUnitWrite", &parse_unit<di2::parse_unit_write>);
+    emscripten::function("parseFrontExchange", &parse_front_exchange);
     emscripten::function("parseRearResponse", &parse_rear_response);
     emscripten::function("readLever", &read_lever);
     emscripten::function("checkSwitch", &check_switch);

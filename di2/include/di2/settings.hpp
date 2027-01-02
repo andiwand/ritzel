@@ -28,6 +28,10 @@ struct Setting {
 // Decode a recorded tag and parameters only. No transport header or destination.
 [[nodiscard]] std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command);
 
+// Offline only. A front request body and the corresponding reply parameters.
+[[nodiscard]] std::optional<Setting> parse_front_exchange(std::span<const std::uint8_t> request,
+                                                          std::span<const std::uint8_t> parameters);
+
 // Only requests addressed to the wireless rear derailleur on the application slot.
 struct RearQuery {
     std::string_view name;

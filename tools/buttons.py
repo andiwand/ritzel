@@ -22,13 +22,17 @@ LABELS = c.SWITCH_LABELS
 def button_backup(path):
     with path.open("rb") as file:
         data = file.read(16385)
+    return {key: value for key, value in backup_values(data).items() if key in ORIGINAL}
+
+
+def backup_values(data):
     c.require(len(data) <= 16384)
     validator = Path(__file__).with_name("buttons_backup.mjs")
     result = subprocess.run(["node", str(validator)], input=data, capture_output=True, timeout=10, check=True)
     backup = json.loads(result.stdout)
     c.require(all(backup.get(k) == v for k, v in VERSIONS.items()))
     c.require(all(backup.get(k) in LABELS for k in ORIGINAL))
-    return {key: backup[key] for key in ORIGINAL}
+    return backup
 
 
 def check_backup(path):

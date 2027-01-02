@@ -59,6 +59,11 @@ def parse_unit_write(command: bytes) -> tuple[str, str] | None:
     return _native.parse_unit_write(command)
 
 
+def parse_front_exchange(request: bytes, parameters: bytes) -> tuple[str, str] | None:
+    """Check a recorded front request body and its reply parameters offline."""
+    return _native.parse_front_exchange(request, parameters)
+
+
 def rear_queries() -> tuple[tuple[str, bytes], ...]:
     """Return the fixed rear derailleur read requests in order."""
     return _native.rear_queries()

@@ -140,3 +140,45 @@ class RearReadTest(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(parse_rear_response(request, frame[:-1]))
             self.assertIsNone(parse_rear_response(request[2:], frame))
             self.assertIsNone(parse_unit_write(request))
+
+
+class FrontTests(unittest.TestCase):
+    def test_recorded_exchanges_only(self):
+        from ritzel_di2 import parse_front_exchange
+
+        for query, params, expected in [
+            ("0ab400", "0600", ("Chainrings", "50 - 34T")),
+            ("0a1400", "ff12", ("Front adjustment", "-1")),
+            ("0a9c00", "02", ("Front shift interval", "Very slow")),
+            ("32ac00010000", "0001fe02", ("Semi 1 up", "2")),
+            ("32ac11020000", "1102fe00", ("Semi 2 down", "0")),
+            ("32ec11020000", "11020406", ("Secondary 2 down", "4 -> 6")),
+            ("32ac00010000", "1001fe02", None),
+            ("32ac00010000", "0001fe05", None),
+            ("32ec00010000", "0001fe02", None),
+            ("32ac00010705", "00010705", None),
+            ("0a9c00", "03", None),
+        ]:
+            request, data = bytes.fromhex(query), bytes.fromhex(params)
+            self.assertEqual(parse_front_exchange(request, data), expected)
+            self.assertIsNone(parse_front_exchange(request, data[:-1]))
+            self.assertIsNone(parse_front_exchange(request + b"\0", data))
+
+    def test_compare_two_recordings_with_cyclist(self):
+        from tools.front_settings import compare, VERSIONS
+        readings = VERSIONS | {
+            "Cassette": "11 - 34T", "Chainrings": "50 - 34T", "Front adjustment": "0",
+            "S1 front up": "Rear down 2", "S1 front down": "Rear up 2",
+            "S2 up": "34×17 → 50×21", "S2 down": "50×30 → 34×24",
+        }
+        records = [["0ab400", "0600"], ["0a1400", "0012"], ["0a9c00", "00"]]
+        for tag in ("32ac", "32ec"):
+            prefix = "fe02" if tag == "32ac" else "0705"
+            for selector, values in [("0001", prefix), ("0102", prefix), ("1001", "0705"), ("1102", "0204")]:
+                records.append([tag + selector + "0000", selector + values])
+        rows = compare(readings, records, records[::-1])
+        self.assertEqual(len(rows), 6)
+        self.assertTrue(all(a == b for _, a, b in rows))
+        for bad in (records[:-1], [records[0]] + records[:-1], records[:-1] + [["32ec11020000", "11020205"]]):
+            with self.assertRaises(ValueError):
+                compare(readings, records, bad)

@@ -60,6 +60,7 @@ export interface Di2 {
   parseSetting(frame: Uint8Array): { name: string; value: string } | null;
   parseUnitReply(reply: Uint8Array): { name: string; value: string } | null;
   parseUnitWrite(command: Uint8Array): { name: string; value: string } | null;
+  parseFrontExchange(request: Uint8Array, parameters: Uint8Array): { name: string; value: string } | null;
   parseRearResponse(request: Uint8Array, response: Uint8Array): { name: string; value: string } | null;
   readLever(slot: number, events: readonly Uint8Array[]):
     { slot: number; liveX: number; liveY: number; version: "4.3.0" } | null;

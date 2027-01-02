@@ -36,3 +36,31 @@ export function observeReadings(link, render) {
     clearTimeout(warning);
   };
 }
+
+// Count visits to a reported position, never elapsed time or the bike's lifetime counters.
+export function sessionStats() {
+  const visits = [Array(12).fill(0), Array(12).fill(0)];
+  let previous, problem, lastBattery;
+  const warnings = [];
+  const levels = [];
+  return snapshot => {
+    const { rear, unverifiedFront: front, battery } = snapshot;
+    if (snapshot.problem && snapshot.problem !== "none" && snapshot.problem !== problem) {
+      warnings.unshift(snapshot.problem);
+      warnings.length = Math.min(5, warnings.length);
+    }
+    problem = snapshot.problem;
+    if (Number.isInteger(battery) && battery >= 0 && battery <= 100 && battery !== lastBattery) {
+      levels.unshift(battery);
+      levels.length = Math.min(5, levels.length);
+      lastBattery = battery;
+    }
+    if ((!problem || problem === "none") && rear?.count === 12 && front?.count === 2 &&
+        [1, 2].includes(front.number) && Number.isInteger(rear.number) && rear.number >= 1 && rear.number <= 12) {
+      const current = [front.number, rear.number].join("/");
+      if (current !== previous) visits[front.number - 1][rear.number - 1]++;
+      previous = current;
+    }
+    return { visits, warnings, levels };
+  };
+}

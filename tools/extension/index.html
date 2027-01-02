@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ritzel · Local setup</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="setup.css">
+<main>
+<header><img width="42" height="42" src="icon-192.png" alt="">Ritzel · Mac setup</header>
+<h1>Stationary bike only</h1>
+<p>Secure your RD-R7150 bike on a stand. Check shifting, close E-TUBE and wake the bike.
+Shifting may pause. Keep this tab open. Enter the passkey only in the Mac dialog.</p>
+<section>
+<h2>Read the bike</h2>
+<p>Choose one session. Each reading is saved locally in the project’s data folder.</p>
+<div class="actions">
+<button data-action="login">Check login</button><button data-action="settings">Setup readings</button>
+<button data-action="units">Rear settings</button><button data-action="levers">Identify paddles</button>
+</div>
+</section>
+<details>
+<summary>Experimental · Left X</summary>
+<p>Only for the tested ST-R7170 pairing. Confirm the change and undo in Cyclist first.
+Choose the original timestamped Cyclist backup from this bike for either direction.</p>
+<input id="original" type="file" accept=".json" aria-label="Original backup">
+<div class="actions">
+<button disabled data-action="change">Change to Front Shift Next</button>
+<button disabled data-action="restore">Restore Front shift up</button>
+</div>
+</details>
+<section id="progress" aria-live="polite" hidden>
+<h2>Session</h2><ol></ol><div class="observations" id="reading"></div>
+</section>
+<section id="recovery" hidden>
+<h2>Check the bike before continuing</h2>
+<p id="previous"></p>
+<p>Leave the bike on the stand. Wait for setup to end. If interrupted, allow time for the paddle prompt to expire.
+Reconnect in Cyclist. Read both levers and compare with the original backup below. If only Left X changed,
+restore its saved function in Cyclist. If other values differ or shifting fails, stop and seek service.</p>
+<button id="clear">I checked the settings and shifting works</button>
+</section>
+<details class="versions observations"><summary>Compare readings and backups</summary>
+<p>Select a backup and one or two readings from this bike.</p>
+<input type="file" aria-label="Saved readings" accept=".json" multiple data-observations>
+<div data-records></div></details>
+</main>
+<script type="module" src="setup.js"></script>
+</html>

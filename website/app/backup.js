@@ -1,6 +1,6 @@
 // Offline only. A matching pair covers the visible Cyclist fields, never a full bike restore.
 import {
-  compareObservations, cyclist, cyclistLabels, isLive, isSettings, paddles, validateObservation,
+  compareObservations, cyclist, cyclistLabels, isLive, isSettings, isUnitRead, paddles, validateObservation,
 } from "./observations.js";
 import { availablePoints, cassettes, settings } from "./demo.js";
 
@@ -52,6 +52,15 @@ export function makeBackup(records) {
 
 export function parseFile(json) {
   const file = JSON.parse(json);
+  if (isOperation(file)) {
+    if (Object.keys(file).length !== 4 || !Array.isArray(file.samples) || file.samples.length !== 2 ||
+        file.backup?.format !== format) throw new Error();
+    const backup = parseFile(JSON.stringify(file.backup));
+    const samples = file.samples.map(validateObservation);
+    const operation = operations([backup, ...samples]).find(item => item.group === file.group);
+    if (!operation) throw new Error();
+    return operation;
+  }
   if (file?.format !== format) return validateObservation(file);
   if (Object.keys(file).length !== 4 || file.scope !== scope || !Array.isArray(file.observations) ||
       JSON.stringify(file.missing) !== JSON.stringify(gaps)) throw new Error();
@@ -121,6 +130,45 @@ const trialProfile = {
   "RD-R7150": "4.4.0", "FD-R7150": "4.2.0", "BT-DN300": "4.2.0",
   "ST-R7170-L": "4.3.0", "ST-R7170-R": "4.3.0",
 };
+
+const operationFormat = "ritzel-operation-v1";
+export const isOperation = file => file?.format === operationFormat;
+const rearGroups = {
+  "Multi-shift": ["Interval", "Multi-shift mask", "Multi-shift limits"],
+  "Rear adjustment": ["Rear adjustment"],
+  Wireless: ["Wireless"],
+  "Gear position control": ["Cassette", "Gear control front 1", "Gear control front 2"],
+};
+
+// Retain both source readings so the checks can be repeated after export.
+export function operations(files) {
+  const backup = files.find(file => file.observations);
+  const samples = files.filter(file => file !== backup);
+  if (!backup || samples.length !== 2 || backup.observations.some(r => !r.capturedAt)) return [];
+  const before = baseline(backup);
+  if (Object.entries(trialProfile).some(([name, version]) => before.readings[name] !== version)) return [];
+  if (!samples.every(isLive) && !samples.every(isUnitRead)) return [];
+  samples.sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
+  const [a, b] = samples;
+  if (!(before.capturedAt < a.capturedAt && a.capturedAt < b.capturedAt)) return [];
+  const groups = isLive(a) ? { Paddles: paddles } : rearGroups;
+  const matches = name => {
+    const value = a.readings[name];
+    if (value == null || value !== b.readings[name]) return false;
+    if (name === "Multi-shift limits") return value.split(" / ")[0] === before.readings.Limit.replace(" gears", "");
+    return before.readings[name] == null || before.readings[name] === value;
+  };
+  return Object.entries(groups).filter(([, names]) => names.every(matches))
+    .map(([group]) => ({ format: operationFormat, group, backup, samples }));
+}
+
+export function operationRows({ group, samples: [first, second] }, after) {
+  if (after && (after.source !== first.source || !(after.capturedAt > second.capturedAt))) throw new Error();
+  const names = group === "Paddles" ? paddles : rearGroups[group];
+  return names.map(name => ({
+    name, saved: first.readings[name], current: after?.readings[name] ?? null,
+  }));
+}
 
 export function buttonRecovery(backup, after, live) {
   const before = baseline(backup);

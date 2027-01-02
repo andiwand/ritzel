@@ -1,16 +1,17 @@
 // Real bikes are read-only. Demo edits last until the user leaves.
 import { bluetoothSupport, createDi2 } from "./di2/index.js";
-import { observeReadings } from "./readings.js";
-import { openFiles } from "./records.js";
+import { observeReadings, sessionStats } from "./readings.js";
+import { maintenanceEditor } from "./maintenance.js";
+import { download, openFiles } from "./records.js";
 import { firmwareStatus } from "./firmware.js";
 import { app, start } from "./views.js";
-import { holdSteps, paired, preview, profile, settings, storageKey, valueOf } from "./demo.js";
+import { holdSteps, paired, preview, profile, profileEdit, settings, storageKey, valueOf } from "./demo.js";
 
 const site = document.getElementById("site");
 const root = document.getElementById("app");
 const landing = document.getElementById("start");
 const idle = { status: "idle", snapshot: null, issue: null };
-const fresh = () => ({ tab: "bike", detail: null, gear: null, lastButton: null, changes: {}, pending: null });
+const fresh = () => ({ tab: "bike", detail: null, gear: null, lastButton: null, search: "", stats: null, changes: {}, pending: null });
 const state = { ...fresh(), support: bluetoothSupport(), demo: false, link: idle };
 
 // Initialize before the click so the Bluetooth chooser keeps its user gesture.
@@ -24,10 +25,14 @@ function use(kind) {
   state.demo = kind === "simulator";
   const link = di2[kind]();
   bike = link;
+  let track = sessionStats();
   stopObserving = observeReadings(link, next => {
     if (bike !== link) return;
     state.link = next;
-    if (next.status !== "connected") Object.assign(state, fresh());
+    if (next.status !== "connected") {
+      Object.assign(state, fresh());
+      track = sessionStats();
+    } else if (!state.demo) state.stats = track(next.snapshot);
     draw();
   });
   link.connect();
@@ -57,8 +62,12 @@ function draw() {
   if (!open) {
     root.replaceChildren();
     opener = null;
+    const historyPanel = landing.querySelector(".service");
     landing.innerHTML = start(state);
-    if (!di2) for (const button of landing.querySelectorAll("button")) button.disabled = true;
+    const panel = landing.querySelector(".service");
+    if (historyPanel) panel.replaceWith(historyPanel);
+    else maintenanceEditor(panel, download);
+    if (!di2) for (const button of landing.querySelectorAll("[data-act]")) button.disabled = true;
     if (shown) landing.querySelector("button")?.focus({ preventScroll: true });
     shown = "";
     return;
@@ -94,6 +103,7 @@ function selector(element) {
 function ask(key, value, from) {
   if (!profile(state)) return;
   const { range, choices } = settings[key];
+  if (key === "bikeName" && (!value.trim() || value.length > 24)) return;
   const to = range ? Number(value) : value;
   if (range && (!Number.isInteger(to) || Math.abs(to) > range)) return;
   if (choices && !Object.hasOwn(choices, to)) return;
@@ -120,16 +130,22 @@ const actions = {
     if (paired(state, key)) shift(valueOf(state, key));
   },
   set: ({ key, value }, element) => ask(key, value, element),
+  name: (_, element) => ask("bikeName", root.querySelector("#bike-name").value.trim(), element),
+  profile: ({ value }, element) => {
+    const target = root.querySelector(value === "copy" ? "#copy-to" : "#profile-name");
+    opener = selector(element);
+    state.pending = profileEdit(state, value, target.value);
+  },
   cancel: () => { state.pending = null; },
   write: () => {
     const { storage, to } = state.pending;
-    state.changes[storage] = to;
+    state.changes = state.pending.after ?? { ...state.changes, [storage]: to };
     state.lastButton = null;
     state.pending.done = true;
   },
   keep: () => { state.pending = null; },
   undo: () => {
-    state.changes[state.pending.storage] = state.pending.from;
+    state.changes = state.pending.before ?? { ...state.changes, [state.pending.storage]: state.pending.from };
     state.pending = null;
   },
 };
@@ -169,6 +185,11 @@ landing.addEventListener("input", ({ target }) => {
 landing.addEventListener("change", openFiles);
 
 document.addEventListener("change", event => {
+  if (event.target.id === "button-search") {
+    state.search = event.target.value;
+    draw();
+    return;
+  }
   const { key } = event.target.dataset;
   if (!key) return;
   clearTimeout(timer);
@@ -201,7 +222,7 @@ addEventListener("popstate", () => {
 draw();
 try {
   di2 = await createDi2();
-  for (const button of landing.querySelectorAll("button")) button.disabled = false;
+  for (const button of landing.querySelectorAll("[data-act]")) button.disabled = false;
 } catch {
   landing.querySelector(".acts").textContent = "The bike app couldn't start. You can still check firmware below.";
 }

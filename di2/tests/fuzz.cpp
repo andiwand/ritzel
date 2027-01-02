@@ -22,6 +22,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         std::abort();
     }
 
+    if (size >= 3) {
+        const std::span<const std::uint8_t> bytes(data, size);
+        const std::size_t split = size >= 7 ? 6 : 3;
+        if (di2::parse_front_exchange(bytes.first(split), bytes.subspan(split)) && size != 4 &&
+            size != 5 && size != 10) {
+            std::abort();
+        }
+    }
     for (const auto& query : di2::rear_queries()) {
         if (di2::parse_rear_response(query.request, {data, size}) && size != 10) {
             std::abort();

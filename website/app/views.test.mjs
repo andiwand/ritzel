@@ -705,3 +705,103 @@ test("rear unit replies preserve independent limits and compare four visible val
   delete b.readings.Interval;
   assert.match(observationTable([a, b]), /differ or are incomplete/);
 });
+
+test("operation backups require distinct later checks and revalidate every saved group", async () => {
+  const { operations, operationRows } = await import("./backup.js");
+  const { operationPanel } = await import("./views.js");
+  const saved = makeBackup(pair());
+  const sample = hour => ({ ...pair()[0], source: "Di2 unit replies", capturedAt: `2027-01-01T${hour}:00:00Z`,
+    readings: { Interval: "Normal", Cassette: "11 - 34T", "Rear adjustment": "-2", "Multi-shift mask": "9",
+      "Multi-shift limits": "No limit / 2", Wireless: "ANT/Bluetooth LE",
+      "Gear control front 1": "Max 10 / substitute 2", "Gear control front 2": "Max FF / substitute 0" } });
+  const a = sample(13), b = sample(14);
+  const groups = operations([b, saved, a]);
+  assert.equal(groups.length, 4);
+  assert.deepEqual(operations([saved, a, a]), []);
+  assert.deepEqual(operations([saved, sample(11), b]), []);
+  const multi = parseFile(JSON.stringify(groups[0]));
+  assert.match(operationPanel(multi, sample(15)), /Every listed value/);
+  assert.throws(() => operationRows(multi, b));
+  const later = sample(16);
+  delete later.readings["Multi-shift limits"];
+  assert.match(operationPanel(multi, later), /missing/);
+  b.readings["Multi-shift limits"] = "No limit / 3";
+  assert.equal(operations([saved, a, b]).length, 3);
+  assert.throws(() => parseFile(JSON.stringify(groups[0])));
+  a.readings["Multi-shift limits"] = b.readings["Multi-shift limits"] = "2 / 3";
+  assert.equal(operations([a, b, saved]).length, 3);
+  assert.throws(() => parseFile(JSON.stringify({ ...groups[1], extra: 1 })));
+  const live = [a, b].map(r => ({ ...r, source: "Live paddles", readings: {
+    "Left X": "Front up", "Left Y": "Front down", "Right X": "Rear down", "Right Y": "Rear up" } }));
+  const [paddles] = operations([saved, ...live]);
+  assert.equal(operationRows(parseFile(JSON.stringify(paddles))).length, 4);
+  live[1].readings["Left X"] = "Front next";
+  assert.throws(() => parseFile(JSON.stringify(paddles)));
+});
+
+test("profile edits are scoped, reversible and escaped", async () => {
+  const { profileEdit, profileLabel } = await import("./demo.js");
+  const s = demo("S1");
+  s.tab = "settings";
+  s.detail = "modes";
+  assert.equal(profileEdit(s, "copy", "1"), null);
+  s.changes[storageKey(s, "frontDown")] = "4";
+  s.changes = profileEdit(s, "rename", "<img src=x>").after;
+  assert.doesNotMatch(app(s), /<img src=x>/);
+  assert.equal(profileLabel(s, "1"), "1 · <img src=x>");
+  const copy = profileEdit(s, "copy", "2");
+  s.changes = copy.after;
+  assert.equal(valueOf(s, "frontDown", "S2"), "4");
+  assert.equal(valueOf(s, "type", "S2"), "semiSynchronized");
+  s.changes = copy.before;
+  assert.equal(valueOf(s, "type", "S2"), "synchronized");
+  s.changes = profileEdit(s, "reset").after;
+  assert.equal(profileLabel(s, "1"), "Profile 1");
+  assert.equal(valueOf(s, "frontDown"), "2");
+});
+
+test("duplicate warnings identify both buttons without guessing a prohibition", () => {
+  const s = demo();
+  s.tab = "settings";
+  s.detail = "buttons";
+  s.search = "frontNext";
+  s.link.snapshot.demoProfile.examples.buttons = {
+    leftX: "frontNext", leftY: "frontDown", rightX: "frontNext", rightY: "rearUp",
+  };
+  assert.match(app(s), /Shared function · Front shift next on Left X and Right X/);
+  assert.match(app(s), /Left X, Right X/);
+  s.pending = { key: "leftY", from: "frontDown", to: "frontNext" };
+  assert.match(app(s), /Also assigned to Left X and Right X/);
+});
+
+test("gear visits skip stale reports and keep battery and packet history separate", async () => {
+  const { sessionStats } = await import("./readings.js");
+  const update = sessionStats();
+  const first = { rear: { count: 12, number: 2 }, unverifiedFront: { count: 2, number: 1 }, battery: 60 };
+  update(first);
+  update({ ...first, battery: 59 });
+  update({ ...first, rear: { count: 12, number: 3 }, problem: "invalidLength", battery: 59 });
+  update({ ...first, unverifiedFront: null, battery: 59 });
+  const stats = update({ ...first, unverifiedFront: { count: 2, number: 2 }, battery: 59 });
+  assert.deepEqual(stats.visits.map(row => row.reduce((a, b) => a + b)), [1, 1]);
+  assert.deepEqual(stats.levels, [59, 60]);
+  assert.deepEqual(stats.warnings, ["invalidLength"]);
+  const html = app(real(first, { stats }));
+  assert.match(html, /Packet warnings · Length/);
+  assert.match(html, /stored faults/);
+});
+
+test("maintenance files keep reported faults separate and reject identifiers and bad percentages", async () => {
+  const { maintenanceFormat, maintenanceView, validateMaintenance } = await import("./maintenance.js");
+  const usage = { top: 50, low: 50, rear: [0, 0, 0, 0, 10, 20, 40, 20, 10, 0, 0, 0] };
+  const date = "2027-01-01";
+  const record = { format: maintenanceFormat, usage, date, faults: [{ date, code: "W123" }] };
+  assert.match(maintenanceView(record), /Gear 7/);
+  assert.match(maintenanceView(record), /W123/);
+  assert.throws(() => parseFile(JSON.stringify(record)));
+  for (const bad of [{ serial: 1 }, { date: "2027-02-29" }, { faults: [{ date, code: "<img>" }] },
+    { usage: { ...usage, low: 25 } }, { usage: { ...usage, rear: Array(12).fill(0) } },
+    { usage: { ...usage, rear: [100] } }]) {
+    assert.throws(() => validateMaintenance({ ...record, ...bad }));
+  }
+});

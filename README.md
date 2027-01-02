@@ -8,12 +8,13 @@
 
 | Mode | What you can do |
 |---|---|
-| Real bike | Read gear positions and available battery, model and firmware data. **No setting changes.** |
-| Demo bike | Try button assignments, S1/S2, multi-shift and adjustments. Edits expire when you leave. |
+| Public web app | Read gear positions and available battery, model and firmware data. **No setting changes.** |
+| [Local Chrome setup on Mac](tools/README.md#local-chrome-setup-on-macos) | Check login, request settings, identify paddles or run the experimental Left X trial. |
+| Demo bike | Search buttons, manage profiles, try pairing, naming, multi-shift and adjustments. Edits expire when you leave. |
 | Local files | Compare Cyclist readings, save a partial backup and rehearse a change on a copy. |
 
 Install the web app to use it offline. The [Cyclist checklist](spec/cyclist.md) tracks feature coverage.
-The Android app is a preview with no Bluetooth or internet access.
+The Android app is a preview with no Bluetooth or internet access. See the [release review](docs/release.md).
 
 [Button tools](tools/README.md#change-a-button-through-cyclist) can check and apply one paddle assignment
 through Cyclist on a Pixel. The [Mac tool](tools/README.md#change-a-button-directly-on-macos) requires
@@ -30,6 +31,10 @@ tested on the bike.** Both tools require a backup and a stationary bike on a sta
 Shifter levels can be intermittent. The [mode and gearing labels](spec/settings.md) are provisional.
 Without [Web Bluetooth](https://caniuse.com/web-bluetooth), use the demo
 or local files. The website never asks for a passkey.
+
+The live view counts visits to each reported 2×12 gear and lists recent system battery readings
+and packet warnings. These reset on disconnect. Use **Gear use and fault history** to open a
+[local Cyclist screenshot import](tools/README.md#import-gear-use-on-macos) or record fault codes manually.
 
 ## Check firmware offline
 
@@ -67,6 +72,10 @@ mode. Two files also show which setup readings agree across sessions.
 The experimental [rear derailleur reader](tools/README.md#run-one-check) requests eight
 specific values, including both multi-shift limits and a gear-position rule per chainring.
 The web app compares its files separately. Only simulations have exercised these requests.
+
+For an operation-specific file, select the original timestamped backup and two later, independent
+rear or paddle readings together. Save an agreeing group, then reopen it with a newer reading
+from the same source. Only the listed fields are compared. These files cannot authorize writes.
 
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify
