@@ -33,7 +33,7 @@ create a backup, verify a button change or authorize a write.
 
 **Source.** Local inspection of Cyclist 5.4.8 on Android identified the following unit command
 pairs. These are internal tags. Transport, destination, model support and reply framing must
-be checked separately. No new request is sent by the settings reader.
+be checked separately. Only the optional rear reader sends additional queries.
 
 | Field | Read | Write | Evidence in Cyclist |
 |---|---|---|---|
@@ -44,18 +44,21 @@ be checked separately. No new request is sent by the settings reader.
 | Multi-shift limits | `0B 64` | `0B 60` | `LumpShiftLimit` takes up then down. Its writer sends both together |
 | Multi-shift switches | `0B 6C` | `0B 68` | `getLumpShiftSwOnOff` supplies a bit mask. Interpretation depends on the connected switches |
 | Wireless mode | `40 54` | `40 50` | `EtubeDataLinksDccCommand.getWirelessMode` supplies one byte for `WirelessMode` |
-| Synchro and secondary map | `32 AC`, `32 EC` | `32 A8`, `32 E8` | `MUUnitDataLink` has separate Synchro and SubSynchroMap operations. Their relationship to S1 and S2 is unverified |
+| Gear-position rules | `0B 7C` | `0B 78` | `getSubstitutionMovementCnt` returns the front position, maximum front position, rear limit and substitute |
+| Synchro and secondary map | `32 AC`, `32 EC` | `32 A8`, `32 E8` | Each family has a mode selector and a direction bit. See [shift maps](#shift-maps) |
 
 **Source.** The [offline decoder](../di2/src/settings.cpp) takes a two-byte read tag followed
 by the parameters Cyclist consumes. Gearing, offsets and limits take two bytes each. Speed,
 switch mask and wireless mode take one. For explicit replies only, `FF` means −1 for an offset
-with maximum 18 and no limit for one shift direction. The gearing decoder accepts two nibbles.
-For example, `02 01` gives pattern 18. The mapping to tooth counts still needs a bike check.
+with maximum 18 and no limit for one shift direction. The gearing decoder accepts two nibbles
+or a complete pattern followed by zero. Both `02 01` and `12 00` give pattern 18.
+Cyclist’s `CSTeethPattern` assigns 18 and 20 to 12-speed 11–34 and 11–36. Its `FCTeethPattern`
+assigns 5, 6 and 11 to 52/36, 50/34 and 46/36. Check these values on the bike.
 
 **Source.** Cyclist's multi-shift writers use four parameters, with zeros after the speed,
 up/down pair or switch mask. The wireless writer uses one byte. The [trial checker](../tools/README.md#review-a-settings-trial-offline)
-accepts only these recorded write layouts. Gearing is separate. The chainring writer splits
-the pattern into nibbles while the cassette writer supplies one byte followed by zero.
+checks the whole group after each operation. The chainring writer splits the pattern into
+nibbles while the cassette writer supplies one byte followed by zero.
 
 **Unknown.** A unit read tag, a write tag and a setup notification can have different meanings
 even when they share bytes. No framing or destination for these operations has been verified
@@ -73,6 +76,52 @@ reply. The decoder accepts the following provisional readings for comparison onl
 **Unknown.** Verify these interpretations against fresh Cyclist readings. A single visible limit
 cannot back up two directions. See [multi-shift](backup.md#multi-shift). The web app cannot use
 these provisional readings to authorize changes.
+
+## Rear unit reads
+
+**Source.** Cyclist 5.4.8 uses the rear unit’s slot for `RDMUUnitReadWriter` reads.
+The [Mac reader](../tools/unit_settings.py) uses eight fixed requests after owner login.
+It keeps the passive `--settings` command separate. The [decoder](../di2/src/settings.cpp)
+accepts only a matching ten-byte response and discards trailing bytes.
+
+| Reading | Read tag and parameters | Expected data reply tag |
+|---|---|---|
+| Multi-shift interval | `0B 54 00` | `0B 56` |
+| Up and down limits | `0B 64 00` | `0B 66` |
+| Switch mask | `0B 6C 00` | `0B 6E` |
+| Cassette | `0B B4 00` | `0B B6` |
+| Rear adjustment | `0B 14 00` | `0B 16` |
+| Wireless | `40 54 FF` | `40 56` |
+| Front 1 rule | `0B 7C 01 02 00 00` | `0B 7E` |
+| Front 2 rule | `0B 7C 02 02 00 00` | `0B 7E` |
+
+**Source.** `UnitDataDefinitionsRD` requests each front position with maximum 2.
+In the 12-speed branch of `SynchroCommons.setProhibitionData`, an enabled restriction
+on front 1 uses rear maximum 10 and substitute 2. Unrestricted rows use `FF 00`.
+The decoder displays both values and checks the requested front position on each reply.
+
+**Guess.** The app slot on this pairing should reach the rear derailleur via the
+[single-request route](protocol.md#read-settings). The table assumes the data reply
+uses command plus two. A reply with command plus three supplies no value. A matching
+setup version alone cannot identify the destination. No bike trial has verified these requests.
+
+## Shift maps
+
+**Source.** `FDUnitReadWriter` uses the front unit for chainrings, front adjustment and
+Synchro data. `SynchroMode` gives modes 1 and 2 command values `00` and `10`.
+`SynchroDirection` gives up and down values 0 and 1. Cyclist combines the two with OR.
+The next parameter is the front position. For 2×12, the reader accepts up from 1 or down from 2.
+The two remaining parameters are the starting and target rear positions. A read request
+uses zeros there. Cyclist consumes reply parameters 2 and 3 as the rear positions.
+
+**Source.** The offline format retains the selector and front position from the request.
+For example, `32 AC 10 01 07 05` describes a mode 2 upshift from rear 7 to 5.
+`32 EC` selects a separate map family. No mapping between that family and S1 compensation
+has been confirmed. The Mac reader sends neither front nor map requests.
+
+**Measured offline.** Simulated sessions exercised eight requests, duplicate and mismatched
+replies, missing values, timeout, cancellation and exit failure. Synthetic trials checked
+both map families and both gear-position rows. The model cannot establish persistence.
 
 ## Bike check
 

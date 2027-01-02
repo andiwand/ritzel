@@ -61,6 +61,27 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
         reader.read.assert_not_called()
         self.client.disconnect.assert_awaited_once()
 
+    async def test_unit_reads_have_their_own_source_and_prompt(self):
+        reader = SimpleNamespace(preflight=Mock(), disconnected=Mock(), missing=["Cassette"],
+                                 read=AsyncMock(return_value={"Multi-shift limits": "2 / No limit"}))
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(login, "load_provider", return_value=self.provider),
+            patch.object(login, "RearSettingsCheck", return_value=reader),
+            patch.object(login, "ask_owner", return_value=self.credential) as prompt,
+            patch.object(login, "scan", return_value=[self.choice]),
+            patch.object(login, "Path", return_value=Path(folder)),
+            patch("sys.stdout", new_callable=StringIO) as output,
+        ):
+            await login.main(units=True)
+            self.assertTrue(prompt.call_args.kwargs["units"])
+            self.assertIn("Cassette · No recognized value", output.getvalue())
+            [path] = Path(folder).glob("units-*.json")
+            record = json.loads(path.read_text())
+            self.assertEqual(record["source"], "Di2 unit replies")
+            self.assertEqual(record["readings"], {"Multi-shift limits": "2 / No limit"})
+            self.assertIn("capturedAt", record)
+
     async def test_settings_save_only_after_disconnect(self):
         fields = {"Cassette": "11 - 34T"}
         reader = SimpleNamespace(preflight=Mock(), disconnected=Mock(), conflicts=set(),
@@ -101,7 +122,7 @@ class LoginTest(unittest.IsolatedAsyncioTestCase):
             patch("sys.stdout", new_callable=StringIO) as output,
         ):
             await login.main(switches=True)
-        prompt.assert_called_once_with(self.choice.name, switches=True, save_switches=False, settings=False)
+        prompt.assert_called_once_with(self.choice.name, switches=True, save_switches=False, settings=False, units=False)
         reader.read.assert_awaited_once_with(self.client)
         self.client.disconnect.assert_awaited_once()
         self.assertIn("Left X · Front shift up (2)", output.getvalue())

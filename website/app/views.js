@@ -2,7 +2,7 @@
 import { checked, firmwareStatus, releases } from "./firmware.js";
 import { cassettes, paired, preview, profile, ratio, settings, shiftPoints, show, valueOf } from "./demo.js";
 import { backupIssue, buttonRecovery } from "./backup.js";
-import { compareObservations, isLive, isSettings, paddles } from "./observations.js";
+import { compareObservations, isLive, isSettings, isUnitRead, paddles } from "./observations.js";
 import { picture } from "./picture.js";
 
 export const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -114,9 +114,25 @@ function headings(records, labels) {
   return records.map((r, i) => `<th scope="col">${esc(labels[i] ?? r.source)}<br>${esc(r.date)}${r.capturedAt ? `<br>${esc(r.capturedAt.slice(11))}` : ""}</th>`).join("");
 }
 
+function unitSummary(rows, before) {
+  const multi = rows.filter(row => ["Interval", "Multi-shift limits", "Multi-shift mask"].includes(row.name));
+  const agreed = multi.every(row => row.status === "Same");
+  let note = agreed ? "Both reads agree on the interval, switch mask and both limits." :
+    "The multi-shift readings differ or are incomplete.";
+  if (before && agreed) {
+    const [up, down] = multi.find(row => row.name === "Multi-shift limits").values[0].split(" / ");
+    const visible = before.readings.Limit.replace(" gears", "");
+    note += ` Cyclist shows ${visible}. Up is ${up} and down is ${down}.`;
+    if (up !== visible) note += " The up limit differs from Cyclist.";
+  }
+  return `<p>${esc(note)}</p>`;
+}
+
 export function pairReview([before, first, second]) {
   const direct = isSettings(first);
-  const labels = direct ? ["Backup", "Setup 1", "Setup 2"] : ["Backup", "Reading", "Recheck"];
+  const units = isUnitRead(first);
+  const labels = units ? ["Backup", "Rear 1", "Rear 2"] :
+    direct ? ["Backup", "Setup 1", "Setup 2"] : ["Backup", "Reading", "Recheck"];
   const rows = compareObservations([first, second]);
   const shared = rows.filter(row => before.readings[row.name] != null);
   const summary = index => {
@@ -135,10 +151,11 @@ export function pairReview([before, first, second]) {
   });
   const repeated = rows.filter(row => row.status === "Same").length;
   const note = direct
-    ? `${repeated} of ${rows.length} Di2 fields agree across both setup reads. Only ${shared.length} fields overlap with Cyclist. Masks and battery tags are raw. Limits are up / down. These readings are provisional.`
+    ? `${repeated} of ${rows.length} Di2 fields agree across both reads. Only ${shared.length} fields overlap with Cyclist. Limits are up / down. These readings are provisional.`
     : "Only visible Cyclist fields are checked. Hidden settings and the active mode remain unknown.";
-  return `<h3>${direct ? "Setup readings" : "Change and restore"}</h3>
+  return `<h3>${units ? "Rear derailleur replies" : direct ? "Setup readings" : "Change and restore"}</h3>
 ${summary(0)}${summary(1)}
+${units ? unitSummary(rows, before) : ""}
 <table><thead><tr><th scope="col">Setting</th>${headings([before, first, second], labels)}</tr></thead>
 <tbody>${body.join("")}</tbody></table>
 <p>${note} A dash means no reading. Use files from the same bike.</p>`;
@@ -159,6 +176,10 @@ export function observationTable(records, labels = []) {
 <table><thead><tr><th scope="col">Reading</th>${headings(records, labels)}<th scope="col">Check</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>`;
   if (direct) {
+    if (records.some(isUnitRead)) {
+      return table + (records.length === 2 && records.every(isUnitRead) ? unitSummary(checks) : "") +
+        "<p>Provisional rear derailleur replies. Limits are up / down. The switch mask shows raw bits. These files cannot verify a restore.</p>";
+    }
     const battery = checks.some(row => row.name.startsWith("Battery ") && row.values.some(v => v !== null));
     return table + "<p>Provisional Di2 readings. Compare gearing, interval, adjustments and wireless mode with Cyclist. The mask shows raw switch bits. Paired limits are up / down.</p>" +
       (battery ? "<p>Battery tags show raw values. Use the bike’s standard Bluetooth reading for charge.</p>" : "");

@@ -59,6 +59,16 @@ def parse_unit_write(command: bytes) -> tuple[str, str] | None:
     return _native.parse_unit_write(command)
 
 
+def rear_queries() -> tuple[tuple[str, bytes], ...]:
+    """Return the fixed rear derailleur read requests in order."""
+    return _native.rear_queries()
+
+
+def parse_rear_response(request: bytes, response: bytes) -> tuple[str, str] | None:
+    """Match one 2AF9 response to a supported rear read."""
+    return _native.parse_rear_response(request, response)
+
+
 def shifter_slots(payload: bytes) -> tuple[int, int] | None:
     """Return left and right battery report indices only when both sides are unique."""
     return _native.shifter_slots(payload)

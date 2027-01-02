@@ -96,6 +96,11 @@ allows only the login and the fixed session commands. Lever reads and button cha
 checks its request against the exact recorded bytes first. [`switches.py`](../tools/switches.py) finishes opening a session before
 closing it, even on Ctrl+C, because a half-open session can leave shifting paused.
 
+The experimental [rear reader](../tools/unit_settings.py) checks the installed library’s eight
+read requests against a fixed list before setup. It requires the observed setup version and
+matches one response at a time. No unit request comes from a file or command-line bytes.
+The [layout](../spec/settings.md#rear-unit-reads) comes from Cyclist and still needs a bike check.
+
 ## Adding a reading
 
 1. Describe the bytes and their evidence in `spec/`.

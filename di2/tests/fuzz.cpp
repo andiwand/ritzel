@@ -14,14 +14,19 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         std::abort();
     }
 
-    if (di2::parse_unit_reply({data, size}) && size != 3 && size != 4) {
+    if (di2::parse_unit_reply({data, size}) && size != 3 && size != 4 && size != 6) {
         std::abort();
     }
 
-    if (di2::parse_unit_write({data, size}) && size != 3 && size != 6) {
+    if (di2::parse_unit_write({data, size}) && size != 3 && size != 4 && size != 6) {
         std::abort();
     }
 
+    for (const auto& query : di2::rear_queries()) {
+        if (di2::parse_rear_response(query.request, {data, size}) && size != 10) {
+            std::abort();
+        }
+    }
     if (size >= 5) {
         const di2::LeverReading before{data[0], data[1], data[2]};
         const di2::LeverReading after{data[0], data[3], data[4]};

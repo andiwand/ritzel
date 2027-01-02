@@ -1,5 +1,6 @@
 #include <di2/settings.hpp>
 
+#include <algorithm>
 #include <array>
 
 namespace di2 {
@@ -97,9 +98,50 @@ std::optional<Setting> unit_value(int tag, std::uint8_t a, std::uint8_t b) {
     }
     return std::nullopt;
 }
+
+// Cyclist selects mode with bit 4 and direction with bit 0. Keep map families separate.
+std::optional<Setting> map_row(std::span<const std::uint8_t> row, bool secondary) {
+    const auto selector = row[2];
+    const bool down = (selector & 1) != 0;
+    if ((selector & 0xee) != 0 || row[3] != (down ? 2 : 1) || row[4] < 1 || row[4] > 12 ||
+        row[5] < 1 || row[5] > 12) {
+        return std::nullopt;
+    }
+    constexpr std::array primary{"Synchro 1 up", "Synchro 1 down", "Synchro 2 up",
+                                 "Synchro 2 down"};
+    constexpr std::array other{"Secondary 1 up", "Secondary 1 down", "Secondary 2 up",
+                               "Secondary 2 down"};
+    const std::size_t index = ((selector >> 4) * 2U) + (selector & 1U);
+    return Setting{secondary ? other[index] : primary[index],
+                   std::to_string(row[4]) + " -> " + std::to_string(row[5])};
+}
+
+// Only accept the two row forms used by the 12-speed branch of setProhibitionData.
+std::optional<Setting> position_rule(std::span<const std::uint8_t> row) {
+    if ((row[2] != 1 && row[2] != 2) || row[3] != 2) {
+        return std::nullopt;
+    }
+    const auto name = row[2] == 1 ? "Gear control front 1" : "Gear control front 2";
+    if (row[4] == 0xff && row[5] == 0) {
+        return Setting{name, "Max FF / substitute 0"};
+    }
+    if (row[2] == 1 && row[4] == 10 && row[5] == 2) {
+        return Setting{name, "Max 10 / substitute 2"};
+    }
+    return std::nullopt;
+}
 } // namespace
 
 std::optional<Setting> parse_unit_reply(std::span<const std::uint8_t> reply) {
+    if (reply.size() == 6) {
+        if (reply[0] == 0x32 && (reply[1] == 0xac || reply[1] == 0xec)) {
+            return map_row(reply, reply[1] == 0xec);
+        }
+        if (reply[0] == 0x0b && reply[1] == 0x7c) {
+            return position_rule(reply);
+        }
+        return std::nullopt;
+    }
     if (reply.size() != 3 && reply.size() != 4) {
         return std::nullopt;
     }
@@ -115,7 +157,7 @@ std::optional<Setting> parse_unit_reply(std::span<const std::uint8_t> reply) {
         return unit_value(tag, a, b);
     }
     // Cyclist combines the two parameters with a four-bit shift.
-    if (a > 15 || b > 15) {
+    if ((a > 15 && b != 0) || b > 15) {
         return std::nullopt;
     }
     const auto pattern = static_cast<std::uint8_t>(a | (b << 4));
@@ -128,6 +170,21 @@ std::optional<Setting> parse_unit_reply(std::span<const std::uint8_t> reply) {
 }
 
 std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command) {
+    if (command.size() == 6) {
+        if (command[0] == 0x32 && (command[1] == 0xa8 || command[1] == 0xe8)) {
+            return map_row(command, command[1] == 0xe8);
+        }
+        if (command[0] == 0x0b && command[1] == 0x78) {
+            return position_rule(command);
+        }
+    }
+    if (command.size() == 4 && command[1] == 0xb0) {
+        const auto a = command[2];
+        const auto b = command[3];
+        if ((command[0] == 0x0a && a <= 15 && b <= 15) || (command[0] == 0x0b && b == 0)) {
+            return parse_unit_reply(std::array{command[0], std::uint8_t{0xb4}, a, b});
+        }
+    }
     if (command.size() == 3 && command[0] == 0x40 && command[1] == 0x50) {
         return unit_value(0x4054, command[2], 0);
     }
@@ -141,6 +198,45 @@ std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command) {
         return std::nullopt;
     }
     return unit_value(command[1] == 0x50 ? 0x0b54 : 0x0b6c, command[2], 0);
+}
+
+std::span<const RearQuery> rear_queries() {
+    static constexpr std::uint8_t interval[]{0, 0x13, 0x0b, 0x54, 0};
+    static constexpr std::uint8_t limits[]{0, 0x13, 0x0b, 0x64, 0};
+    static constexpr std::uint8_t mask[]{0, 0x13, 0x0b, 0x6c, 0};
+    static constexpr std::uint8_t sprockets[]{0, 0x13, 0x0b, 0xb4, 0};
+    static constexpr std::uint8_t offset[]{0, 0x13, 0x0b, 0x14, 0};
+    static constexpr std::uint8_t wireless[]{0, 0x13, 0x40, 0x54, 0xff};
+    static constexpr std::uint8_t small[]{0, 0x13, 0x0b, 0x7c, 1, 2, 0, 0};
+    static constexpr std::uint8_t large[]{0, 0x13, 0x0b, 0x7c, 2, 2, 0, 0};
+    static constexpr RearQuery queries[] = {
+        {"Interval", interval},          {"Multi-shift limits", limits},
+        {"Multi-shift mask", mask},      {"Cassette", sprockets},
+        {"Rear adjustment", offset},     {"Wireless", wireless},
+        {"Gear control front 1", small}, {"Gear control front 2", large},
+    };
+    return queries;
+}
+
+std::optional<Setting> parse_rear_response(std::span<const std::uint8_t> request,
+                                           std::span<const std::uint8_t> response) {
+    const auto queries = rear_queries();
+    const auto query = std::ranges::find_if(queries, [request](const auto& entry) {
+        return std::ranges::equal(entry.request, request);
+    });
+    if (query == queries.end() || response.size() != 10 || response[0] != 0x33 ||
+        response[1] != request[2] || response[2] != request[3] + 2) {
+        return std::nullopt;
+    }
+    // Discard padding. A reply is meaningful only for its outstanding read.
+    const std::array sample{request[2],  request[3],  response[3],
+                            response[4], response[5], response[6]};
+    const bool pair = request[3] == 0x64 || request[3] == 0x14 || request[3] == 0xb4;
+    auto field = parse_unit_reply(std::span(sample).first(request[3] == 0x7c ? 6 : pair ? 4 : 3));
+    if (!field || field->name != query->name) {
+        return std::nullopt;
+    }
+    return field;
 }
 
 std::optional<Setting> parse_setting(std::span<const std::uint8_t> frame) {

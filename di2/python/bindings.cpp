@@ -5,6 +5,7 @@
 #include <di2/settings.hpp>
 #include <di2/switch_trial.hpp>
 #include <di2/telemetry.hpp>
+#include <optional>
 #include <pybind11/pybind11.h>
 #include <span>
 #include <string_view>
@@ -69,18 +70,31 @@ PYBIND11_MODULE(_native, module) {
         }
         return py::make_tuple(read->live_x, read->live_y);
     });
-    const auto bind_setting = [&module](const char* name, auto parse) {
-        module.def(name, [parse](const py::bytes& payload) -> py::object {
-            const auto setting = parse(view(payload));
-            if (!setting) {
-                return py::none();
-            }
-            return py::make_tuple(setting->name, setting->value);
+    const auto setting_value = [](const std::optional<di2::Setting>& setting) -> py::object {
+        if (!setting) {
+            return py::none();
+        }
+        return py::make_tuple(setting->name, setting->value);
+    };
+    const auto bind_setting = [&](const char* name, auto parse) {
+        module.def(name, [parse, setting_value](const py::bytes& payload) {
+            return setting_value(parse(view(payload)));
         });
     };
     bind_setting("parse_setting", di2::parse_setting);
     bind_setting("parse_unit_reply", di2::parse_unit_reply);
     bind_setting("parse_unit_write", di2::parse_unit_write);
+    module.def("rear_queries", [] {
+        py::list result;
+        for (const auto& query : di2::rear_queries()) {
+            result.append(py::make_tuple(query.name, to_bytes(query.request)));
+        }
+        return py::tuple(result);
+    });
+    module.def("parse_rear_response",
+               [setting_value](const py::bytes& request, const py::bytes& response) {
+                   return setting_value(di2::parse_rear_response(view(request), view(response)));
+               });
     module.def("shifter_slots", [](const py::bytes& payload) -> py::object {
         const auto cells = di2::parse_shifter_cells(view(payload));
         if (!cells || !cells->left || !cells->right) {

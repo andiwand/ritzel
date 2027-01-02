@@ -675,3 +675,33 @@ test("setup review counts repeatability separately from matching the Cyclist bac
   assert.doesNotMatch(report(), /data-trial|data-save-backup/);
   assert.throws(() => reviewPair([first, first, saved]));
 });
+
+test("rear unit replies preserve independent limits and compare four visible values", async () => {
+  const saved = makeBackup(pair());
+  const readings = { Interval: "Normal", Cassette: "11 - 34T", "Rear adjustment": "-2",
+    "Multi-shift mask": "9", "Multi-shift limits": "No limit / 2", Wireless: "ANT/Bluetooth LE" };
+  const [a, b] = pair().map(o => ({ ...o, source: "Di2 unit replies", readings: { ...readings } }));
+  const parse = file => parseFile(JSON.stringify(file));
+  assert.match(observationTable([parse(a)]), /6 of 8 readings available/);
+  const control = { "Gear control front 1": "Max 10 / substitute 2", "Gear control front 2": "Max FF / substitute 0" };
+  assert.match(observationTable([parse({ ...a, readings: { ...readings, ...control } })]), /8 of 8 readings available/);
+  assert.throws(() => parse({ ...a, readings: { "Gear control front 2": "Max 10 / substitute 2" } }));
+  assert.throws(() => makeBackup([a, b]));
+  assert.throws(() => parse({ ...a, source: "Di2 settings" }));
+  assert.throws(() => parse({ ...a, capturedAt: undefined }));
+  for (const extra of [{ "Front adjustment": "0" }, { "Battery 26 10": "40" }, { "Multi-shift limits": "1 / 2" }]) {
+    assert.throws(() => parse({ ...a, readings: { ...readings, ...extra } }));
+  }
+  const output = { replaceChildren() {} };
+  const files = [b, saved, a].map(o => ({ size: 1024, text: async () => JSON.stringify(o) }));
+  await openFiles({ target: { matches: () => true, isConnected: true, files, nextElementSibling: output } });
+  assert.match(output.innerHTML, /4 of 4 match/);
+  assert.match(output.innerHTML, /Up is No limit and down is 2/);
+  assert.doesNotMatch(output.innerHTML, /data-save-backup|data-trial/);
+  b.readings["Multi-shift limits"] = "No limit / 3";
+  assert.match(pairReview(reviewPair([saved, a, b])), /differ or are incomplete/);
+  a.readings["Multi-shift limits"] = b.readings["Multi-shift limits"] = "2 / 3";
+  assert.match(pairReview(reviewPair([saved, b, a])), /up limit differs from Cyclist/);
+  delete b.readings.Interval;
+  assert.match(observationTable([a, b]), /differ or are incomplete/);
+});

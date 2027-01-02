@@ -64,6 +64,10 @@ The optional [Mac settings check](tools/README.md#run-one-check) saves a separat
 Open one or two with a backup to compare gearing, multi-shift interval, adjustments and wireless
 mode. Two files also show which setup readings agree across sessions.
 
+The experimental [rear derailleur reader](tools/README.md#run-one-check) requests eight
+specific values, including both multi-shift limits and a gear-position rule per chainring.
+The web app compares its files separately. Only simulations have exercised these requests.
+
 Files stay local and contain no bike identifier. Check that they belong to the same bike.
 A [partial backup](spec/backup.md) cannot restore the entire bike. Live taps alone cannot verify
 a saved setting. See the [trial results and limits](spec/backup.md#native-left-x-trial).

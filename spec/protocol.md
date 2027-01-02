@@ -105,7 +105,8 @@ The lever’s pairing position is a separate field in the switch command.
 request `01 2C` in the opener and version 4.4.0. We did not match it to the request.
 
 **Source.** The [Mac settings check](settings.md) decodes recognized `2AFD` fields during the
-existing opener. It sends no additional commands.
+existing opener. The separate [rear reader](settings.md#rear-unit-reads) requests eight
+values on the application slot. Only simulations have exercised these requests.
 
 | Tag | Setting | How | Notes |
 |---|---|---|---|
@@ -118,14 +119,16 @@ existing opener. It sends no additional commands.
 | `26 10` | Battery tag | Read-out | Measured 80 decimal while the standard level was 50% |
 | `26 40` | Battery tag | Read-out | Measured 50 decimal, meaning unknown |
 | `01 2C` | Firmware | Request | Reply `01 2E` |
-| `32 AC` | Synchro map | Request | Only an empty reply seen |
+| `32 AC` `32 EC` | Synchro and secondary map | Request | [Mode, direction and positions](settings.md#shift-maps) |
+| `0A B4` `0B B4` | Chainrings and cassette | Request | Cyclist uses separate front and rear destinations |
+| `0B 7C` | Gear-position rules | Request | One row per chainring. Read-out interpretation unverified |
 | `33 04` | Gear usage | Request | Only an empty reply seen |
 | `32 CC` | Error log | Request | Only an empty reply seen |
 | `41 18` | Button functions | Press | Measured on this bike |
 | `0A 14` `0B 14` | Adjustment | Request | Current and maximum in Cyclist. Setup interpretation provisional |
 | `0B 54` `0B 64` `0B 6C` | Multi-shift | Request | Speed, two limits and switch mask. [Cyclist model](settings.md#cyclist-command-model) |
 | `40 54` | Wireless mode | Request | One byte in Cyclist. Setup interpretation provisional |
-| `0B 0C` `0B 44` `0B 7C` `0A 10` `01 B0` `02 00` `40 48` | Unknown | Read-out | Not decoded |
+| `0B 0C` `0B 44` `0A 10` `01 B0` `02 00` `40 48` | Unknown | Read-out | Not decoded |
 
 ### Write a setting
 
@@ -148,4 +151,5 @@ preconditions are in the [plan](../PLAN.md#3-buttons).
 ## Next measurement
 
 **Measured.** [Two Mac sessions](settings.md#bike-check) agreed on seven readings. Neither supplied
-gearing to compare with the Cyclist backup. Repeat the battery comparison at a different charge level.
+gearing to compare with the Cyclist backup. Compare the eight rear queries with Cyclist
+on two independent connections. Repeat the battery comparison at a different charge level.

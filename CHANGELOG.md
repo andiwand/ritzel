@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Rear derailleur settings
+
+- Request eight provisional readings on macOS and compare two sessions with a Cyclist backup.
+- Check recorded gearing, gear-position rules and shift-map changes and restores offline.
+
 ### Offline settings
 
 - Rehearse all 18 non-firmware fields in the reference backup, including S1/S2 and gearing.

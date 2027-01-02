@@ -16,6 +16,7 @@ from ritzel_di2.ble import LinkError, scan
 
 from tools.cyclist import SWITCH_LABELS, save
 from tools.switches import ButtonCheck, CheckError, LeverCheck, SettingsCheck
+from tools.unit_settings import RearSettingsCheck
 
 REVISION = "d6c4da2bd07d02a42763b5bc860d784a047830ac"
 CHECKOUT = Path(__file__).resolve().parents[1] / "build" / "swift-click"
@@ -83,7 +84,7 @@ def load_provider():
     return etube
 
 
-def ask_owner(name, *, switches=False, save_switches=False, settings=False, assignment=None):
+def ask_owner(name, *, switches=False, save_switches=False, settings=False, units=False, assignment=None):
     from AppKit import (
         NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicyAccessory,
         NSSecureTextField,
@@ -99,10 +100,12 @@ def ask_owner(name, *, switches=False, save_switches=False, settings=False, assi
         if switches else "Shifting may pause."
     )
     storage = "Only the time and four functions will be saved locally." if save_switches else "Nothing will be saved."
-    if settings:
-        action = "Read Di2 settings"
+    if settings or units:
+        action = "Read rear derailleur settings" if units else "Read Di2 settings"
         notice = "Secure the RD-R7150 bike on a stand. Shifting pauses briefly. Leave the paddles alone."
         storage = "Only the time and recognized settings will be saved locally."
+    if units:
+        notice += " Experimental. Requests eight readings from the rear derailleur. No setting changes."
     if assignment:
         action = assignment
         notice = (
@@ -234,12 +237,14 @@ async def select_bike():
     return choice
 
 
-async def main(switches=False, compare=None, save_switches=False, *, settings=False, versions=False):
+async def main(switches=False, compare=None, save_switches=False, *, settings=False, versions=False, units=False):
     switches = switches or versions
     expected = reference(compare) if compare else None
     provider = load_provider()
     reader = None
-    if settings:
+    if units:
+        reader = RearSettingsCheck(provider)
+    elif settings:
         reader = SettingsCheck(provider)
     elif versions:
         reader = LeverCheck(provider)
@@ -247,23 +252,28 @@ async def main(switches=False, compare=None, save_switches=False, *, settings=Fa
         reader = ButtonCheck(provider, require_slots=save_switches or expected is not None)
     choice = await select_bike()
     passkey = ask_owner(
-        choice.name, switches=switches, save_switches=save_switches, settings=settings
+        choice.name, switches=switches, save_switches=save_switches, settings=settings, units=units
     )
     if passkey is None:
         raise CheckError("Cancelled before connecting.")
     print("Checking login once. Accept any pairing request only for your bike.", flush=True)
     result = await check(choice, provider, passkey, switches=reader)
-    if settings:
+    if settings or units:
         print("Bluetooth disconnected. Provisional settings")
         for name, value in sorted(result.items()):
             print(f"{name} · {value}")
         if "Battery 26 10" in result or "Battery 26 40" in result:
             print("Battery tags are raw values. Use the standard Bluetooth reading for charge.")
-        for name in sorted(reader.conflicts):
-            print(f"{name} · Conflicting readings omitted")
+        if units:
+            for name in reader.missing:
+                print(f"{name} · No recognized value")
+        else:
+            for name in sorted(reader.conflicts):
+                print(f"{name} · Conflicting readings omitted")
+        source = "Di2 unit replies" if units else "Di2 settings"
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         try:
-            path = save(Path("data"), result, stamp[:10], captured_at=stamp, source="Di2 settings")
+            path = save(Path("data"), result, stamp[:10], captured_at=stamp, source=source)
         except OSError:
             raise CheckError("Disconnected. Could not save the settings.") from None
         print("Partial reading saved in", path)
@@ -289,6 +299,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--settings", action="store_true", help="Pause shifting and save recognized setup readings")
+    mode.add_argument("--unit-settings", action="store_true", help="Request eight rear derailleur readings")
     mode.add_argument("--lever-versions", action="store_true", help="Check both ST-R7170 versions and functions")
     mode.add_argument("--switches", action="store_true", help="Pause shifting to read both levers")
     parser.add_argument("--compare", type=Path, help="Compare detected levers with a local Cyclist JSON file")
@@ -298,7 +309,8 @@ if __name__ == "__main__":
         parser.error("--compare and --save-switches require --switches or --lever-versions")
     logging.disable(logging.CRITICAL)
     try:
-        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings, versions=args.lever_versions))
+        asyncio.run(main(args.switches, args.compare, args.save_switches, settings=args.settings,
+                         versions=args.lever_versions, units=args.unit_settings))
     except CheckError as error:
         sys.exit(str(error))
     except TimeoutError:

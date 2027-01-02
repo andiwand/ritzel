@@ -13,7 +13,8 @@ export const cyclistLabels = {
 const assignment = { test: value => Object.hasOwn(cyclistLabels, value) };
 export const paddles = ["Left X", "Left Y", "Right X", "Right Y"];
 export const isLive = record => record?.source === "Live paddles";
-export const isSettings = record => record?.source === "Di2 settings";
+export const isUnitRead = record => record?.source === "Di2 unit replies";
+export const isSettings = record => record?.source === "Di2 settings" || isUnitRead(record);
 const interval = /^(Normal|Slow|Very slow)$/;
 const fields = new Map([
   ...[...releases.keys()].map(model => [model, version]),
@@ -39,6 +40,14 @@ const settings = new Map([
   ["Front positions", /^1 to 2$/], ["Rear positions", /^1 to 12$/],
   ["Rear adjustment range", /^-([2-9]|1[0-8]) to ([1-9]|1[0-8])$/],
   ["Battery 26 10", batteryValue], ["Battery 26 40", batteryValue],
+]);
+
+// Only an explicit unit reply can distinguish an unlimited direction from a missing value.
+const unitFields = new Map([
+  ...["Cassette", "Rear adjustment", "Interval", "Multi-shift mask", "Wireless"].map(k => [k, settings.get(k)]),
+  ["Gear control front 1", /^(Max FF \/ substitute 0|Max 10 \/ substitute 2)$/],
+  ["Gear control front 2", /^Max FF \/ substitute 0$/],
+  ["Multi-shift limits", /^(No limit|[23]) \/ (No limit|[23])$/],
 ]);
 
 // Earlier exports assigned unverified meanings and units to these two tags.
@@ -73,8 +82,8 @@ export function validateObservation(record) {
       paddles.some(name => !readings[name]))) throw new Error();
   const direct = isSettings(record);
   if (direct && !capturedAt) throw new Error();
-  const allowed = direct ? settings : fields;
-  const values = direct ? normalizeSettings(readings) : readings;
+  const allowed = isUnitRead(record) ? unitFields : direct ? settings : fields;
+  const values = allowed === settings ? normalizeSettings(readings) : readings;
   for (const [name, value] of Object.entries(values)) {
     if (!allowed.has(name) || ((direct || value !== null) &&
         (typeof value !== "string" || !allowed.get(name).test(value)))) {
@@ -88,7 +97,7 @@ export function compareObservations(records) {
   if (records.length !== 1 && records.length !== 2) throw new Error();
   const direct = records.some(isSettings);
   if (direct && records.some(isLive)) throw new Error();
-  const names = direct ? settings.keys() : fields.keys();
+  const names = records.some(isUnitRead) ? unitFields.keys() : direct ? settings.keys() : fields.keys();
   return [...names].map(name => {
     const values = records.map(record => record.readings[name] ?? null);
     let status = "";

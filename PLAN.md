@@ -60,9 +60,10 @@ Cyclist to verify persistence. Restore and recheck all affected values. Never re
 ## 4–6. Remaining settings
 
 The web app rehearses the 18 visible settings and compares changes and restores offline.
-The [trial checker](tools/README.md#review-a-settings-trial-offline) covers synthetic multi-shift
-and wireless trials. Verify the [unit replies](spec/settings.md#cyclist-command-model) and
-the scope of each operation on the bike. Missing or ambiguous values stay unknown.
+The [trial checker](tools/README.md#review-a-settings-trial-offline) covers drivetrain,
+multi-shift and wireless samples. Check the [eight rear reads](spec/settings.md#rear-unit-reads)
+in two independent sessions. Compare with Cyclist, confirm the front route separately and
+verify the scope of each operation before enabling writes.
 
 | Area | Verify before a trial |
 |---|---|

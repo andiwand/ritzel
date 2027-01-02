@@ -25,6 +25,8 @@ labels. Missing or unrecognized values are `None`. For a separate [setup notific
 For the offline [Cyclist model](../../spec/settings.md#cyclist-command-model), use
 `parse_unit_reply(bytes)` for a read tag and its reply parameters, or `parse_unit_write(bytes)`
 for a recorded write tag and parameters. Both return a name and value pair or `None`.
+`rear_queries()` lists the experimental rear reads. `parse_rear_response(request, response)`
+checks one complete request and notification. These helpers never connect to a bike.
 
 Use `parse_switch_report(payload)` for a [Shimano 2AF9 event](../../spec/telemetry.md#wireless-switch-reports).
 It returns the pairing slot and four optional samples, or `None` for an unrecognized packet.

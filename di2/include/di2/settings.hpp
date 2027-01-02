@@ -13,7 +13,7 @@ namespace di2 {
 [[nodiscard]] std::string_view chainrings(std::uint8_t low, std::uint8_t high);
 [[nodiscard]] std::string_view cassette(std::uint8_t low, std::uint8_t high);
 
-// One recognized field from a 2AFD notification. Never retain unknown parameters or padding.
+// One recognized field. Never retain unknown parameters or padding.
 struct Setting {
     std::string_view name;
     std::string value;
@@ -27,5 +27,15 @@ struct Setting {
 
 // Decode a recorded tag and parameters only. No transport header or destination.
 [[nodiscard]] std::optional<Setting> parse_unit_write(std::span<const std::uint8_t> command);
+
+// Only requests addressed to the wireless rear derailleur on the application slot.
+struct RearQuery {
+    std::string_view name;
+    std::span<const std::uint8_t> request;
+};
+
+[[nodiscard]] std::span<const RearQuery> rear_queries();
+[[nodiscard]] std::optional<Setting> parse_rear_response(std::span<const std::uint8_t> request,
+                                                         std::span<const std::uint8_t> response);
 
 } // namespace di2

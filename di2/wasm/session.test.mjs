@@ -175,3 +175,27 @@ test("normalized unit replies distinguish explicit FF values from missing setup 
   assert.equal(write(11, 0x64, 2, 255), null);
   assert.throws(() => di2.parseUnitReply([11, 0x54, 3]), TypeError);
 });
+
+test("rear replies require an exact read and a matching full notification", () => {
+  const request = Uint8Array.of(0, 0x13, 11, 0x64, 0);
+  const response = Uint8Array.of(0x33, 11, 0x66, 255, 3, 0, 1, 2, 3, 4);
+  assert.deepEqual(di2.parseRearResponse(request, response), { name: "Multi-shift limits", value: "No limit / 3" });
+  assert.equal(di2.parseRearResponse(request, response.slice(0, 9)), null);
+  request[3] = 0x60;
+  assert.equal(di2.parseRearResponse(request, response), null);
+  assert.deepEqual(di2.parseUnitWrite(Uint8Array.of(11, 0xb0, 18, 0)), { name: "Cassette", value: "11 - 34T" });
+  assert.throws(() => di2.parseRearResponse(request, []), TypeError);
+});
+
+test("map selectors and position rules retain the original row", () => {
+  const request = Uint8Array.of(0, 0x13, 11, 0x7c, 1, 2, 0, 0);
+  const response = Uint8Array.of(0x33, 11, 0x7e, 1, 2, 10, 2, 0, 0, 0);
+  assert.deepEqual(di2.parseRearResponse(request, response),
+    { name: "Gear control front 1", value: "Max 10 / substitute 2" });
+  request[4] = 2;
+  assert.equal(di2.parseRearResponse(request, response), null);
+  const up = { name: "Synchro 2 up", value: "7 -> 5" };
+  assert.deepEqual(di2.parseUnitReply(Uint8Array.of(0x32, 0xac, 16, 1, 7, 5)), up);
+  assert.deepEqual(di2.parseUnitWrite(Uint8Array.of(0x32, 0xa8, 16, 1, 7, 5)), up);
+  assert.equal(di2.parseUnitWrite(Uint8Array.of(0x32, 0xa8, 16, 2, 7, 5)), null);
+});

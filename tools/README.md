@@ -94,6 +94,16 @@ the start screen, or compare one with a Cyclist reading or backup. Compare geari
 Chainrings and cassette were missing in [two bike checks](../spec/settings.md#bike-check). For battery charge, use the
 standard Bluetooth reading. The two setup tags have no confirmed meaning.
 
+**Rear unit reads** — `python -m tools.check_login --unit-settings` is experimental.
+Use only the reference RD-R7150 setup. **Shifting pauses.** Leave the paddles alone.
+The tool requires the usual owner login and a setup reply matching 4.4.0. It requests
+[these eight values](../spec/settings.md#rear-unit-reads) once each, in order. A timeout,
+unexpected row or interrupted session stops the check. It sends no setting changes.
+
+After exit and disconnect, recognized values go to `data/units-*.json`. Open two files from
+separate sessions with the original Cyclist backup. Check both limit directions even when the
+visible limit matches. These are provisional readings. They cannot authorize a change.
+
 **Live paddles** — `python -m tools.check_login --switches` logs in, listens for shifter batteries
 for five seconds and opens [button mode](https://github.com/benoitzelsmann/swift-click/blob/d6c4da2bd07d02a42763b5bc860d784a047830ac/docs/DI2.md).
 **Shifting stops temporarily.** Wait for “Ready”. Tap one paddle per lever, releasing each fully.
@@ -197,9 +207,16 @@ Each hex string contains a two-byte tag and just its parameters. The example is 
 ]
 ```
 
-The two original reads must agree. Each read includes speed, both limits and the switch mask,
-or just wireless mode. The checker compares the recorded change with readback, then checks
-the undo and final reading against the original. It rejects changes to both directions,
-multiple bits or multiple settings. It cannot verify independent sessions or bike identity.
+Use the same group for both original reads, readback and recheck.
+
+- Multi-shift includes speed, both limits and the switch mask.
+- Wireless includes only the mode.
+- The drivetrain model includes chainrings, cassette, two gear-position rows and eight
+  [map rows](../spec/settings.md#shift-maps). It requires all twelve samples in each read.
+
+The original reads must agree. The checker compares the recorded change with readback,
+then checks the undo and final reading against the original. It rejects changes to both
+limit directions, multiple bits or multiple fields. It cannot verify independent sessions,
+bike identity, the full scope of a hardware change or whether a shift map is rideable.
 
 Keep raw logs private. This tool neither accepts Bluetooth frames nor sends commands.

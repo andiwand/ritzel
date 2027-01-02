@@ -49,6 +49,28 @@ class SettingTrialTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             review(steps)
 
+    def test_drivetrain_rechecks_both_maps_and_control_rows(self):
+        maps = [tag + row for tag in ("32ac", "32ec")
+                for row in ("00010705", "01020204", "10010705", "11020204")]
+        original = ["0ab40600", "0bb40201", "0b7c01020a02", "0b7c0202ff00", *maps]
+        for index, write, read, undo, name in [
+            (0, "0ab00500", "0ab40500", "0ab00600", "Chainrings"),
+            (1, "0bb01400", "0bb40401", "0bb01200", "Cassette"),
+            (2, "0b780102ff00", "0b7c0102ff00", "0b7801020a02", "Gear control front 1"),
+            (6, "32a810010806", "32ac10010806", "32a810010705", "Synchro 2 up"),
+            (9, "32e801020305", "32ec01020305", "32e801020204", "Secondary 1 down"),
+        ]:
+            changed = original.copy()
+            changed[index] = read
+            steps = [original, original[::-1], [write], changed, [undo], original.copy()]
+            self.assertEqual(review(steps)[0], name)
+            steps[-1].pop()
+            with self.assertRaisesRegex(ValueError, "final reading"):
+                review(steps)
+            steps[1].pop()
+            with self.assertRaisesRegex(ValueError, "original readings"):
+                review(steps)
+
     def test_wireless_mode(self):
         steps = [[tag] for tag in ("405403", "405403", "405002", "405402", "405003", "405403")]
         self.assertEqual(review(steps), ("Wireless", "ANT/Bluetooth LE", "Bluetooth LE", "ANT/Bluetooth LE"))

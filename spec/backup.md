@@ -16,6 +16,9 @@ alone cannot prove independence or bike identity. Device identifiers and passkey
 
 **Source.** The [direct settings file](settings.md) carries a separate set of up to 16 readings.
 Gearing, multi-shift interval, adjustments and wireless mode can be compared with the Cyclist backup.
+Separate [rear unit readings](settings.md#rear-unit-reads) cover eight fields. Four overlap with
+Cyclist. The web app compares the two limit directions separately and checks the up limit against
+the displayed value when the multi-shift group agrees across two sessions.
 
 **Measured.** Chromium and WebKit exported and reopened the same two records. Changing left X
 or the hold limit on an in-memory copy and undoing it left the file unchanged. Tests checked

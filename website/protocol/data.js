@@ -131,7 +131,11 @@ export const drawers = [
   entry("26 10", "Battery tag", "stream", "Measured", "Both sessions gave 80 in decimal. The standard Bluetooth battery level was 50%."),
   entry("26 40", "Battery tag", "stream", "Measured", "Both sessions gave 50 in decimal. One match with the standard level does not establish its meaning."),
   entry("01 2C", "Firmware", "ask", "Source", "The reply comes back as 01 2E. Our bike sent 01 2E 44 00 during setup, which fits firmware 4.4.0."),
-  entry("32 AC", "Synchro map", "ask", "Source", "The shift points for S1 and S2. Freehub only saw an empty reply, so the contents are unknown."),
+  entry("32 AC", "Synchro map", "ask", "Source", "Cyclist selects a mode, direction and front position. The reply supplies two rear positions."),
+  entry("32 EC", "Secondary map", "ask", "Source", "This uses a separate map with the same row layout. Its role on this bike is unverified."),
+  entry("0A B4", "Chainring pattern", "ask", "Source", "Cyclist asks the front derailleur. Pattern 6 means 50/34."),
+  entry("0B B4", "Cassette pattern", "ask", "Source", "Cyclist asks the rear derailleur. For 12 speeds, pattern 18 means 11–34."),
+  entry("0B 7C", "Gear-position rules", "ask", "Source", "Each chainring has a row with a rear limit and a substitute value. The setup stream remains unverified."),
   entry("33 04", "Gear usage", "ask", "Source", "Minutes spent in each gear. Only an empty reply has been seen."),
   entry("32 CC", "Error log", "ask", "Source", "Only an empty reply has been seen."),
   entry("41 18", "Button functions", "press", "Measured", "A lever reports its functions when you tap it. We found no way to ask without a press."),
@@ -141,6 +145,6 @@ export const drawers = [
   entry("0B 64", "Multi-shift limits", "ask", "Source", "Up and down have separate values."),
   entry("0B 6C", "Multi-shift switches", "ask", "Source", "The meaning of the bits depends on the switches."),
   entry("40 54", "Wireless mode", "ask", "Source", "Cyclist uses one byte for Off, ANT, Bluetooth LE or both."),
-  ...["0B 0C", "0B 44", "0B 7C", "0A 10", "01 B0", "02 00", "40 48"].map(tag =>
+  ...["0B 0C", "0B 44", "0A 10", "01 B0", "02 00", "40 48"].map(tag =>
     entry(tag, "Unknown", "mystery", "Source", "It arrives in the read-out, but nobody has worked out what it means. Ritzel skips this tag.")),
 ];

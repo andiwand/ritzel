@@ -7,11 +7,19 @@ from pathlib import Path
 from ritzel_di2 import parse_unit_reply, parse_unit_write
 
 MULTI = {"Interval", "Multi-shift mask", "Multi-shift limits"}
+CONTROL = {"Gear control front 1", "Gear control front 2"}
+MAPS = {
+    f"{family} {mode} {direction}"
+    for family in ("Synchro", "Secondary")
+    for mode in (1, 2)
+    for direction in ("up", "down")
+}
+DRIVETRAIN = MAPS | CONTROL | {"Chainrings", "Cassette"}
 
 
 def decode(samples, parser):
-    if not isinstance(samples, list) or not 1 <= len(samples) <= 3:
-        raise ValueError("Expected one to three tagged samples per step.")
+    if not isinstance(samples, list) or not 1 <= len(samples) <= len(DRIVETRAIN):
+        raise ValueError("Expected one to twelve tagged samples per step.")
     values = {}
     for sample in samples:
         if not isinstance(sample, str) or len(sample) > 17:
@@ -33,7 +41,7 @@ def review(steps):
         decode(samples, parse_unit_write if i in (2, 4) else parse_unit_reply)
         for i, samples in enumerate(steps)
     ]
-    if before.keys() not in (MULTI, {"Wireless"}) or before != repeat:
+    if before.keys() not in (MULTI, {"Wireless"}, DRIVETRAIN) or before != repeat:
         raise ValueError("Both original readings must agree and cover the entire group.")
     if not change.keys() <= before.keys() or not undo.keys() <= before.keys():
         raise ValueError("Operation outside the recorded group.")
